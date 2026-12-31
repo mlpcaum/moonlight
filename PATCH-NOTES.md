@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 48 · 31/12/2026
+- Reações no estilo do Discord: passando o mouse na mensagem aparece uma barrinha com ❤️ 🔥 😂 e ☺ para escolher outras. As reações ficam pequenas embaixo da mensagem e a mensagem não aumenta à toa.
+
 ## Versão 47 · 31/12/2026
 - Chat com reações: passe o mouse na mensagem e clique em ☺+. Tem duas abas: Ragnarok (carinhas animadas em balão, estilo /heh /omg /lv /swt /gg) e Emojis. Clique numa reação para reagir também ou tirar a sua; passando o mouse (ou com o botão direito) aparece quem reagiu. Funciona também no chat por cima do jogo.
 

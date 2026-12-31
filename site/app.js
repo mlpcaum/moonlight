@@ -1472,7 +1472,8 @@ const CHAT = (() => {
   const rxHtml = m => { if (m.pend || !m.mid || String(m.mid).startsWith('local-')) return ''; const rx = m.rx || {};
     const chips = Object.entries(rx).filter(([, us]) => Object.keys(us).length).map(([k, us]) => { const names = Object.values(us).map(x => x || 'sem nick'); const mine = !!us[SYN.uid];
       return `<button class="rx${mine ? ' me' : ''}" data-react="${esc(m.mid)}|${esc(k)}" data-who="${esc(RXN.name(k) + ': ' + names.join(', '))}">${RXN.icon(k)}<b>${names.length}</b></button>`; }).join('');
-    return `<div class="rxs">${chips}<button class="radd" data-rpick="${esc(m.mid)}" title="Reagir">☺+</button></div>`; };
+    const bar = `<div class="rhov">${['❤️', '🔥', '😂'].map(k => `<button data-react="${esc(m.mid)}|${k}" data-who="">${k}</button>`).join('')}<button data-rpick="${esc(m.mid)}" title="Mais reações">☺</button></div>`;
+    return bar + (chips ? `<div class="rxs">${chips}</div>` : ''); };
   const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
       : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
@@ -1651,7 +1652,7 @@ const CHAT = (() => {
     w.addEventListener('dragover', e => e.preventDefault()); w.addEventListener('drop', e => { e.preventDefault(); fromFiles(e.dataTransfer && e.dataTransfer.files); });
     w.addEventListener('click', e => { const rp = e.target.closest('[data-rpick]'); if (rp) { picker(rp, rp.dataset.rpick); return; } const rc = e.target.closest('[data-react]'); if (rc) { const [mid, k] = rc.dataset.react.split('|'); sendReact(mid, k); } });
     w.addEventListener('contextmenu', e => { const rc = e.target.closest('[data-react]'); if (rc) { e.preventDefault(); e.stopPropagation(); showWho(rc); } });
-    w.addEventListener('mouseover', e => { const rc = e.target.closest('[data-react]'); if (rc) showWho(rc); });
+    w.addEventListener('mouseover', e => { const rc = e.target.closest('.rx[data-react]'); if (rc) showWho(rc); });
     w.addEventListener('mouseout', e => { if (e.target.closest('[data-react]')) { const t = $('#rwho'); if (t) t.hidden = true; } });
     w.addEventListener('click', e => { const a = e.target.closest('a.cimg'); if (!a) return; e.preventDefault(); openModal(`<div style="padding:44px 16px 16px;text-align:center"><img src="${esc(a.dataset.img)}" style="max-width:100%;max-height:80vh;border:2px solid var(--line)"></div>`); });
     const inp = $('#chattx');
