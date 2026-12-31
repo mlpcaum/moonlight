@@ -573,7 +573,7 @@ RENDER.itens = () => {
   const draw = () => {
     const F = {q: $('#iq').value, d: $('#idq').value, t: $('#it').value, l: $('#il').value, s: $('#is').value, o: $('#io').value}; store.set('mr-fi', F);
     const q = norm(F.q), dq = norm(F.d);
-    let L = ITEMS.filter(i => (!q || norm(i.n).includes(q) || String(i.id) === q.trim()) && (!dq || norm(i.d).includes(dq)) && (!F.t || i.t === F.t) && (!F.l || i.loc.includes(F.l)) && (!F.s || i.sl >= +F.s));
+    let L = ITEMS.filter(i => (!q || norm(i.n).includes(q) || String(i.id) === q.trim()) && (!dq || norm(i.d).includes(dq)) && (!F.t || i.t === F.t) && (!F.l || locMatch(i, F.l)) && (!F.s || i.sl >= +F.s));
     const O = {n: (a, b) => a.n.localeCompare(b.n), id: (a, b) => a.id - b.id, a: (a, b) => b.a - a.a, df: (a, b) => b.df - a.df, lv: (a, b) => b.lv - a.lv, drop: (a, b) => (best(b)?.[1] || 0) - (best(a)?.[1] || 0)};
     L.sort(O[F.o]);
     $('#icount').textContent = fmt(L.length) + ' itens';
@@ -936,6 +936,10 @@ function artImg(i, sz = 150) {
   }
   return `<span class="artph" data-art="${i.id}" data-sz="${sz}">${itSp(i, 48)}</span>`;
 }
+const HEADS = ['Topo', 'Meio', 'Baixo'];
+// chapéu que ocupa mais de um espaço aparece só no espaço de cima (Topo > Meio > Baixo)
+const headMain = i => HEADS.find(h => (i.loc || []).includes(h));
+const locMatch = (i, l) => HEADS.includes(l) && i.t !== 'Carta' ? headMain(i) === l : (i.loc || []).includes(l);
 let IMPSET = null;
 const MINIHIDE = new Set([1320, 1700, 1701, 1702, 1703, 1709, 1710, 1711, 1712, 1720, 1783, 1833, 1870, 1918, 1919, 1920, 1921, 1932, 1933, 1640, 1641, 1642, 1643, 1644, 1645, 1681, 1704, 1705, 1706, 1707, 1754, 1755, 1765, 1829, 1830, 1831, 1839, 1990, 1991, 1626]);
 const IMPMOB = new Set([1096, 1582, 1120, 1388, 1289, 1765, 1302, 1090, 1093, 1092, 1091, 1089, 1203, 1204, 1205, 1259, 1262]);
@@ -1296,7 +1300,7 @@ const BC = (() => {
   }
   let EQL = null, curPh = 'early';
   const eqFor = slot => { if (!EQL) EQL = ITEMS.filter(i => (i.t === 'Equipamento' || i.t === 'Arma') && (i.loc || []).length);
-    const loc = SLOTS.find(s => s[0] === slot)[1]; return EQL.filter(i => slot === 'Arma' ? i.loc.includes('Arma') || i.loc.includes('Duas mãos') : i.loc.includes(loc)); };
+    const loc = SLOTS.find(s => s[0] === slot)[1]; return EQL.filter(i => slot === 'Arma' ? i.loc.includes('Arma') || i.loc.includes('Duas mãos') : locMatch(i, loc)); };
   const cardsFor = slot => ITEMS.filter(i => i.t === 'Carta' && (i.loc || []).includes(CARDLOC[slot]));
   function paintEq() {
     const b = cur, E = phEq(b, curPh); const box = $('#beeq'); const two = isTwo(IT.get(+(E.Arma || {}).i));

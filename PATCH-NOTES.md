@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 46 · 31/12/2026
+- Itens: chapéu que ocupa mais de um espaço (como Chapéu de Munak e máscaras de rosto inteiro) aparece só no filtro Topo. Meio e Baixo mostram só o que é daquele espaço. Vale também no criador de builds.
+
 ## Versão 45 · 31/12/2026
 - Página inicial nova: build do dia em destaque (da guild ou recomendada), Agora (eventos e timers), Novidades, Online agora e atalhos, com textos em painéis para ler melhor.
 - Rádio nova em janela estilo Spotify: lista das músicas da pasta com busca, clique para tocar, aleatório, repetir e volume. Ela não abre mais sozinha, só pelo botão Rádio.

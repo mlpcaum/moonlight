@@ -1,5 +1,12 @@
 [
  {
+  "v": 46,
+  "data": "31/12/2026",
+  "itens": [
+   "Itens: chapéu que ocupa mais de um espaço (como Chapéu de Munak e máscaras de rosto inteiro) aparece só no filtro Topo. Meio e Baixo mostram só o que é daquele espaço. Vale também no criador de builds."
+  ]
+ },
+ {
   "v": 45,
   "data": "31/12/2026",
   "itens": [
