@@ -1066,19 +1066,31 @@ const SYN = (() => {
     }
     if (typeof paintTimers === 'function') paintTimers(); popPush();
   }
+  let synBound = false, failT = 0;
+  const DESK = !!window.moonDesk, NEW = !!(window.moonDesk && window.moonDesk.synStart);
+  function onMsgs(list) { for (const x of list) { try { const b = JSON.parse(x.message); apply({...b, mid: x.id, time: x.time}); } catch (er) {} } }
   function connect() {
     if (es) { es.close(); es = null; }
+    if (NEW) window.moonDesk.synStop();
     if (!cfg().on) { setSt('Compartilhamento desligado. Seus timers ficam só neste computador.'); return; }
+    if (!DESK) { setSt('Os timers da guild funcionam no programa da Moonlight para PC. Aqui no navegador eles ficam só para você.'); return; }
     setSt('Conectando...');
+    if (NEW) {
+      if (!synBound) { synBound = true; window.moonDesk.onSyn(d => { if (!d.ok) { setSt('Sem conexão com a guild agora. Tentando de novo...'); return; } setSt('Conectado: os timers que alguém da guild marcar aparecem aqui.'); onMsgs(d.msgs || []); }); }
+      window.moonDesk.synStart(URL0); return;
+    }
     es = new EventSource(URL0 + '/sse?since=12h');
-    es.onopen = () => setSt('Conectado: os timers que alguém da guild marcar aparecem aqui na hora.');
+    es.onopen = () => setSt('Recebendo os timers da guild. Para enviar os seus, instale o programa 1.8.');
     es.onerror = () => setSt('Sem conexão com a guild agora. Tentando de novo...');
-    es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); apply({...b, mid: x.id, time: x.time}); } catch (er) {} };
+    es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; onMsgs([x]); } catch (er) {} };
   }
-  function send(k, t) {
-    if (!cfg().on) return;
+  async function send(k, t) {
+    if (!cfg().on || !DESK) return;
     const body = JSON.stringify({k, u: uid, d: {id: t.id, map: t.map, t: t.t, r: t.r, by: t.by || cfg().nick || ''}});
-    fetch(URL0, {method: 'POST', body}).catch(() => toast('Não consegui enviar o timer para a guild agora.'));
+    let ok = false;
+    if (window.moonDesk.synPost) ok = await window.moonDesk.synPost(URL0, body);
+    else { try { ok = (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { ok = false; } }
+    if (!ok && Date.now() - failT > 30000) { failT = Date.now(); toast(window.moonDesk.synPost ? 'Não consegui enviar o timer para a guild agora. Confira a internet.' : 'Para enviar timers para a guild, instale o programa 1.8 (aparece o aviso "Baixar instalador").'); }
   }
   function bindUI() {
     const on = document.getElementById('synon'), nk = document.getElementById('synnick'); if (!on || on.dataset.b) return; on.dataset.b = 1;

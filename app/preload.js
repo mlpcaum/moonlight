@@ -14,5 +14,9 @@ contextBridge.exposeInMainWorld('moonDesk', {
   popCmd: (cmd, arg) => ipcRenderer.send('pop-cmd', cmd, arg),
   popSize: h => ipcRenderer.send('pop-size', h),
   onPopState: cb => ipcRenderer.on('pop-state', (e, d) => cb(d)),
+  synPost: (url, body) => ipcRenderer.invoke('syn-post', url, body),
+  synStart: url => ipcRenderer.send('syn-start', url),
+  synStop: () => ipcRenderer.send('syn-stop'),
+  onSyn: cb => ipcRenderer.on('syn', (e, d) => cb(d)),
   onPopCmd: cb => ipcRenderer.on('pop-cmd', (e, c, a) => cb(c, a))
 });

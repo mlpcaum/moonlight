@@ -2,6 +2,10 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 20 · 31/12/2026
+- Programa 1.8: arrumado o envio dos timers da guild ("Não consegui enviar o timer"). Agora o envio e o recebimento passam pelo próprio programa.
+- No navegador, o guia avisa que os timers da guild funcionam só no programa do PC.
+
 ## Versão 19 · 31/12/2026
 - MVPs e timers: o botão do MVP com timer rodando fica cinza e mostra "Morto · nasce em X". Quando a janela abre, mostra "Pode ter nascido".
 

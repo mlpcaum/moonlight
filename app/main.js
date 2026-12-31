@@ -135,6 +135,31 @@ ipcMain.on('pop-cmd', (e, cmd, arg) => {
   if (win && !win.isDestroyed()) win.webContents.send('pop-cmd', cmd, arg);
 });
 
+// ---------- timers da guild (ntfy.sh pelo processo principal, sem CORS) ----------
+const SYN_OK = /^https:\/\/ntfy\.sh\/moonlight-guild-[a-z0-9]+$/;
+ipcMain.handle('syn-post', async (e, url, body) => {
+  if (!SYN_OK.test(url) || typeof body !== 'string' || body.length > 2000) return false;
+  try { const r = await net.fetch(url, { method: 'POST', body }); return r.ok; } catch (er) { return false; }
+});
+let synTimer = null, synSince = '12h', synUrl = null;
+async function synPoll() {
+  if (!synUrl) return;
+  try {
+    const r = await net.fetch(`${synUrl}/json?poll=1&since=${encodeURIComponent(synSince)}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const lines = (await r.text()).split('\n').filter(Boolean);
+    const msgs = [];
+    for (const l of lines) { try { const x = JSON.parse(l); if (x.event === 'message') { msgs.push(x); synSince = x.id; } } catch (er) {} }
+    send('syn', { ok: true, msgs });
+  } catch (er) { send('syn', { ok: false }); }
+}
+ipcMain.on('syn-start', (e, url) => {
+  if (!SYN_OK.test(url)) return;
+  synUrl = url; synSince = '12h';
+  clearInterval(synTimer); synPoll(); synTimer = setInterval(synPoll, 15000);
+});
+ipcMain.on('syn-stop', () => { clearInterval(synTimer); synTimer = null; synUrl = null; });
+
 // ---------- atualização automática do guia ----------
 function unpack(buf, dest) {
   const hl = buf.readUInt32LE(0); const head = JSON.parse(buf.slice(4, 4 + hl).toString('utf8')); const base = 4 + hl;

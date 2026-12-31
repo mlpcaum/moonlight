@@ -10,7 +10,7 @@ const gid = groups.length ? groups[0].id : 1, lang = groups.length ? groups[0].l
 ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, gid, lang, ico.icons.map(i => i.data));
 const vi = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0];
 for (const l of vi.getAllLanguagesForStringValues()) vi.setStringValues(l, { ProductName: 'Moonlight', FileDescription: 'Moonlight · Guia do MoonRO', CompanyName: 'Guild Moonlight', LegalCopyright: 'Guild Moonlight', OriginalFilename: 'Moonlight.exe', InternalName: 'Moonlight' });
-vi.setFileVersion(1, 1, 0, 0); vi.setProductVersion(1, 1, 0, 0);
+vi.setFileVersion(1, 8, 0, 0); vi.setProductVersion(1, 8, 0, 0);
 vi.outputToResourceEntries(res.entries);
 res.outputResource(exe);
 fs.writeFileSync(exePath, Buffer.from(exe.generate()));
