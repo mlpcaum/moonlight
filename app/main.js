@@ -190,7 +190,7 @@ ipcMain.on('ov-to-win', (e, d) => { if (d && d.t === 'open') showWin(); send('ov
 const SYN_OK = /^https:\/\/ntfy\.sh\/moonlight-guild-[a-z0-9]+$/;
 ipcMain.handle('syn-img', async (e, url, b64, head) => {
   if (!SYN_OK.test(url) || typeof b64 !== 'string' || b64.length > 6e6 || typeof head !== 'string' || head.length > 3500 || !/^[\x20-\x7e]+$/.test(head)) return false;
-  try { const r = await net.fetch(url, { method: 'PUT', body: Buffer.from(b64, 'base64'), headers: { 'Filename': 'print.jpg', 'Message': head } }); return r.ok; } catch (er) { return false; }
+  try { const r = await net.fetch(url, { method: 'PUT', body: Buffer.from(b64, 'base64'), headers: { 'Filename': b64.startsWith('R0lGOD') ? 'print.gif' : b64.startsWith('iVBOR') ? 'print.png' : 'print.jpg', 'Message': head } }); return r.ok; } catch (er) { return false; }
 });
 ipcMain.handle('shot', async () => {
   const ovV = alive(ov) && ov.isVisible(), wV = alive(win) && win.isVisible() && !win.isMinimized() && win.isFocused();
@@ -205,9 +205,11 @@ ipcMain.handle('shot', async () => {
   } catch (er) { return null; }
   finally { if (ovV) ov.showInactive(); if (wV) win.restore(); }
 });
+let synLast = 0;
+ipcMain.handle('syn-status', () => synLast);
 ipcMain.handle('syn-post', async (e, url, body) => {
   if (!SYN_OK.test(url) || typeof body !== 'string' || body.length > 3900) return false;
-  try { const r = await net.fetch(url, { method: 'POST', body }); return r.ok; } catch (er) { return false; }
+  try { const r = await net.fetch(url, { method: 'POST', body }); synLast = r.status; return r.ok; } catch (er) { synLast = 0; return false; }
 });
 let synTimer = null, synSince = '12h', synUrl = null;
 async function synPoll() {

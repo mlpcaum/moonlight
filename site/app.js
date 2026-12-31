@@ -840,76 +840,125 @@ function calcInit() {
 
 // Agenda
 RENDER.zeny = () => {
-  const cfg = Object.assign({dps: 3000, lv: 99, oc: 24, eq: 1, area: 0, ag: 1}, store.get('mr-zeny', {}));
+  // skills de farm por classe: [nome, monstros acertados por vez]
+  const AR = [['Rajada de Flechas', 1], ['Chuva de Flechas', 3], ['Ataque normal', 1]];
+  const SK = {
+    '': [['Ataque normal', 1], ['Skill em área', 3]],
+    'Lorde': [['Impacto de Tyr', 2.5], ['Brandir Lança', 2.5], ['Perfurar', 1], ['Ataque normal', 1]],
+    'Paladino': [['Crux Magnum', 3], ['Escudo Bumerangue', 1], ['Ataque normal', 1]],
+    'Sumo Sacerdote': [['Magnus Exorcismus', 3], ['Ataque normal', 1]],
+    'Arquimago': [['Tempestade de Raios', 4], ['Nevasca', 4], ['Lanças (um alvo)', 1]],
+    'Professor': [['Fúria da Terra', 1.8], ['Lanças (um alvo)', 1]],
+    'Mestre-Ferreiro': [['Cart Revolution', 2.5], ['Mammonita', 1], ['Ataque normal', 1]],
+    'Criador': [['Terror Ácido', 1], ['Fogo Grego', 1.8]],
+    'Atirador de Elite': [['Rajada de Flechas', 1], ['Chuva de Flechas', 3], ['Ataque do Falcão', 2.5], ['Ataque normal', 1]],
+    'Menestrel': [['Rajada de Flechas', 1], ['Estilingue', 1], ['Chuva de Flechas', 3], ['Vulcão de Flechas', 1]],
+    'Cigana': [['Rajada de Flechas', 1], ['Estilingue', 1], ['Chuva de Flechas', 3], ['Vulcão de Flechas', 1]],
+    'Algoz': [['Lâminas Destruidoras', 2.5], ['Ataque normal', 1]],
+    'Desordeiro': [['Ataque normal', 1], ['Rajada de Flechas', 1]],
+    'Mestre': [['Combo', 1], ['Asura', 1]],
+    'Ninja': [['Arremessar Huuma', 3], ['Arremessar Kunai', 1]],
+    'Justiceiro': [['Disparo Espalhado', 2.8], ['Tiro de Rastreamento', 1]],
+    'Mestre Taekwon': [['Chutes', 1]],
+    'Espiritualista': [['Magias de um alvo', 1]],
+    'Super Aprendiz': [['Ataque normal', 1]],
+  };
+  const ZCLS = Object.keys(SK).map(k => [k, k || 'Qualquer classe']);
+  const MERC = ['Mestre-Ferreiro', 'Criador', 'Super Aprendiz'];
+  const cfg = Object.assign({dps: 3000, lv: 99, oc: 0, eq: 1, ag: 1, cls: '', min: 60, sk: 0, hit: 1}, store.get('mr-zeny3', {}));
   $('#v-zeny').innerHTML = `<style>
-  .zf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}.zf label{display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700}.zf input,.zf select{height:40px}
+  .zf label[hidden]{display:none!important}.zf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}.zf label{display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700}.zf input,.zf select{height:40px}
   .zt{width:100%;border-collapse:collapse;font-size:14px}.zt th{text-align:left;font-size:12px;color:var(--dim);padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}.zt td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
   .zt td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.zt th.n{text-align:right}.zt tr:hover td{background:#ffffff08}.zt a{color:var(--ink);text-decoration:none}.zt a:hover{color:var(--moon)}
   .zt .zz{color:var(--moon);font-weight:800}.zt .rk{font-family:var(--px);color:var(--dim);width:28px}.zt .ms{display:flex;align-items:center;gap:8px}.zt .ms .sp{flex:none}.zsub{font-size:12px;color:var(--dim)}
   .ztabs{display:flex;gap:6px;margin:8px 0 12px}.ztabs button{height:38px;padding:0 14px;border:2px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer;font-weight:700}.ztabs button.on{border-color:var(--moon);color:var(--moon)}
+  .zgot{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;margin-top:6px}.zgot a{display:flex;align-items:center;gap:6px;font-size:13px}.zgot .ic{flex:none}.zgot span:not(.ic){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zgot em{font-style:normal;color:var(--moon);font-size:12px;white-space:nowrap}.zt tr.zdet td{background:#ffffff06}
   .zbest{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 18px}.zbest>div{border:2px solid var(--line);background:var(--card);padding:12px 14px}.zbest b{display:block;font-family:var(--px);color:var(--moon);font-size:22px}.zbest span{font-size:13px;color:var(--dim)}
-  </style><div class="wrap"><h2 class="h2">Farmar zeny</h2><p class="lead">Ranking de onde dá mais zeny vendendo os drops para o NPC, com os drops do servidor (${RATE}x). Diga quanto de dano você tira por segundo e o programa estima quanto você faz em 30 minutos, 1 hora e 2 horas.</p>
+  </style><div class="wrap"><h2 class="h2">Farmar zeny</h2><p class="lead">Ranking de onde dá mais zeny vendendo TUDO o que cai para o NPC (etc, lixo, equipamentos, itens [Q]), com os drops do servidor (${RATE}x). Escolha a classe, a skill que vai usar e o seu dano, e veja quanto dá em 10 min, 30 min, 1 h e 2 h. Clique num mapa para ver o que pegar lá.</p>
   <div class="zf">
+   <label>Classe que vai farmar<select id="zcls">${ZCLS.map(c => `<option value="${esc(c[0])}">${esc(c[1])}</option>`).join('')}</select></label>
    <label>Seu dano por segundo<select id="zdps"><option value="500">Iniciante (~500/s)</option><option value="3000">Médio (~3 mil/s)</option><option value="12000">Forte (~12 mil/s)</option><option value="40000">Muito forte (~40 mil/s)</option><option value="c">Outro valor</option></select></label>
    <label id="zdpsc" hidden>Dano por segundo<input id="zdpsv" type="number" min="50" step="100"></label>
    <label>Nível máximo do monstro<input id="zlv" type="number" min="1" max="99"></label>
    <label>Overcharge (Mercador)<select id="zoc">${[0, 7, 9, 11, 13, 15, 17, 19, 21, 23, 24].map(v => `<option value="${v}">${v ? '+' + v + '%' : 'Não tenho'}</option>`).join('')}</select></label>
-   <label>Jeito de matar<select id="zarea"><option value="0">Um por um</option><option value="1">Em área (puxa vários)</option></select></label>
-   <label>Contar equipamentos<select id="zeq"><option value="1">Sim, vendo tudo</option><option value="0">Só itens comuns</option></select></label>
+   <label>Skill que vai usar<select id="zsk"></select></label>
+   <label title="Quantos monstros a skill acerta em média de uma vez, quando o mapa tem bastante">Monstros por golpe<input id="zhit" type="number" min="1" max="8" step="0.1"></label>
+   <label>Equipamentos e armas<select id="zeq"><option value="1">Vendo tudo no NPC</option><option value="0">Guardo (não conta)</option></select></label>
+   <label>Vou farmar por<select id="zmin"><option value="10">10 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="180">3 horas</option></select></label>
    <label>Monstros agressivos<select id="zag"><option value="1">Pode incluir</option><option value="0">Só passivos</option></select></label>
   </div>
-  <div class="zbest" id="zbest"></div>
+  <p class="small muted" id="zcn" style="margin:-4px 0 12px"></p><div class="zbest" id="zbest"></div>
   <div class="ztabs"><button data-zt="map" class="on">Melhores mapas</button><button data-zt="mob">Melhores monstros</button><button data-zt="item">Itens que mais valem</button></div>
   <div style="overflow-x:auto"><table class="zt" id="ztab"></table></div>
-  <p class="small muted" style="margin-top:14px">É uma estimativa: conta só a venda para o NPC (cartas e itens raros valem bem mais vendendo para jogador), considera que você pega todo o loot e não para para vender. O tempo de andar entre um monstro e outro sai de quantos nascem no mapa.</p></div>`;
+  <p class="small muted" style="margin-top:14px">É uma estimativa: conta só a venda para o NPC (cartas e itens raros valem bem mais vendendo para jogador), considera que você pega todo o loot e não para para vender. O tempo de andar sai de quantos monstros nascem no mapa, e monstros com tempo de renascer (como os da Torre de Thanatos) contam só as vezes que nascem por hora. MVPs ficam de fora.</p></div>`;
   let tab = 'map';
   const sell = it => Math.floor((it.buy || 0) / 2);
   function calc() {
-    const dps = Math.max(50, +cfg.dps || 3000), oc = 1 + (+cfg.oc || 0) / 100;
-    const mobs = MOBS.filter(m => !m.b && m.lv <= cfg.lv && (cfg.ag || m.ag !== 1) && natural(m).length);
+    const dps = Math.max(50, +cfg.dps || 3000), oc = 1 + (+cfg.oc || 0) / 100; const C = ZCLS.find(c => c[0] === cfg.cls) || ZCLS[0];
+    const pull = Math.max(1, Math.min(8, +cfg.hit || 1));
+    const mobs = MOBS.filter(m => m.b !== 2 && m.lv <= cfg.lv && (cfg.ag || m.ag !== 1) && natural(m).length);
     const per = new Map();
     for (const m of mobs) {
       let z = 0, w = 0; const parts = [];
-      for (const [id, r] of m.dr) { const it = IT.get(id); if (!it || it.t === 'Carta' || it.t === 'Cash' || (!cfg.eq && /Equipamento|Arma/.test(it.t))) continue; const p = Math.min(100, r * dropMul()) / 100; const v = sell(it) * oc; if (!v) continue; z += p * v; w += p * (it.w || 0) / 10; parts.push([it, p * v]); }
-      parts.sort((a, b) => b[1] - a[1]);
-      per.set(m.id, {m, z, w, parts, kt: m.hp / dps + 0.8});
+      for (const [id, r] of m.dr) { const it = IT.get(id); if (!it || it.t === 'Carta' || it.t === 'Cash' || (!cfg.eq && /Equipamento|Arma/.test(it.t))) continue; const p = Math.min(100, r * dropMul()) / 100; const v = sell(it) * oc; if (!v) continue; z += p * v; w += p * (it.w || 0) / 10; parts.push([it, p * v, p]); }
+      per.set(m.id, {m, z, w, parts, kt: m.hp / dps + 0.6});
     }
-    const travel = n => Math.max(1.2, 26 / Math.sqrt(Math.max(1, n)));
-    const areaMul = n => cfg.area ? Math.min(4, 1 + n / 25) : 1;
+    const travel = n => Math.max(1, 24 / Math.sqrt(Math.max(1, n)));
+    // simula 1 hora num mapa: quem renasce na hora divide o tempo; quem tem tempo de renascer conta só quantas vezes nasce
+    function sim(groups, n) {
+      const tv = travel(n), area = k => Math.min(pull, 1 + k / 15); let used = 0, zh = 0, wh = 0, kills = 0; const got = new Map();
+      const add = (x, k) => { zh += x.z * k; wh += x.w * k; kills += k; for (const [it, , p] of x.parts) { const g = got.get(it.id) || {it, q: 0}; g.q += p * k; got.set(it.id, g); } };
+      const ar = area(n); const G = groups.map(([x, c, r]) => ({x, c, cap: r > 0 ? c * 60 / r : Infinity, t: (x.kt + tv) / ar, k: 0}));
+      let free = G.slice(), time = 3600;
+      for (let it = 0; it < 6 && free.length && time > 0; it++) {
+        const cs = free.reduce((s, g) => s + g.c, 0); const avgT = free.reduce((s, g) => s + g.t * g.c, 0) / cs; const K = time / avgT;
+        const over = free.filter(g => K * g.c / cs >= g.cap);
+        if (!over.length) { for (const g of free) g.k = K * g.c / cs; time = 0; break; }
+        for (const g of over) { g.k = g.cap; time -= g.cap * g.t; } free = free.filter(g => !over.includes(g));
+      }
+      for (const g of G) add(g.x, g.k);
+      return {zh, wh, kph: kills, got: [...got.values()].map(g => ({...g, zh: g.q * sell(g.it) * oc})).sort((a, b) => b.zh - a.zh)};
+    }
     const mapRows = [];
     for (const [code] of ONMAP) {
-      const L = []; for (const x of per.values()) { const e = x.m.mp.find(q => q[0] === code && q[1] > 0); if (e) L.push([x, e[1]]); }
-      if (!L.length) continue; const n = L.reduce((s, [, c]) => s + c, 0); if (n < 5) continue;
-      const zk = L.reduce((s, [x, c]) => s + x.z * c, 0) / n, kt = L.reduce((s, [x, c]) => s + x.kt * c, 0) / n, wk = L.reduce((s, [x, c]) => s + x.w * c, 0) / n;
-      const kph = 3600 / (kt / areaMul(n) + travel(n)); mapRows.push({code, n, L: L.sort((a, b) => b[1] - a[1]), zk, kph, zh: zk * kph, wh: wk * kph});
+      if (isInst(code)) continue; const G = []; for (const x of per.values()) for (const e of x.m.mp) if (e[0] === code && e[1] > 0) G.push([x, e[1], e[2] || 0]);
+      if (!G.length) continue; const n = G.reduce((s, g) => s + g[1], 0); if (n < 3) continue;
+      const r = sim(G, n); mapRows.push({code, n, L: G.slice().sort((a, b) => b[0].z * b[1] - a[0].z * a[1]), ...r});
     }
     mapRows.sort((a, b) => b.zh - a.zh);
-    const mobRows = [...per.values()].filter(x => x.z > 0).map(x => { const best = natural(x.m).sort((a, b) => b[1] - a[1])[0]; const n = best[1]; const kph = 3600 / (x.kt / areaMul(n) + travel(n)); return {...x, map: best[0], n, kph, zh: x.z * kph, wh: x.w * kph}; }).sort((a, b) => b.zh - a.zh);
+    const mobRows = [...per.values()].filter(x => x.z > 0).map(x => { let best = null; for (const e of natural(x.m)) { const r = sim([[x, e[1], e[2] || 0]], e[1]); if (!best || r.zh > best.zh) best = {...r, map: e[0], n: e[1], rs: e[2] || 0}; } return {...x, ...best}; }).filter(x => x.map).sort((a, b) => b.zh - a.zh);
     const itemMap = new Map();
-    for (const r of mobRows) for (const [it, zv] of r.parts) { const zh = zv * r.kph; const cur = itemMap.get(it.id); if (!cur || zh > cur.zh) itemMap.set(it.id, {it, zh, r}); }
-    const itemRows = [...itemMap.values()].sort((a, b) => b.zh - a.zh);
-    return {mapRows, mobRows, itemRows};
+    for (const r of mapRows) for (const g of r.got) { const cur = itemMap.get(g.it.id); if (!cur || g.zh > cur.zh) itemMap.set(g.it.id, {it: g.it, zh: g.zh, q: g.q, code: r.code}); }
+    const itemRows = [...itemMap.values()].filter(x => x.zh > 0).sort((a, b) => b.zh - a.zh);
+    return {mapRows, mobRows, itemRows, C};
   }
   const z = v => fmt(Math.round(v)) + 'z';
   function draw() {
-    store.set('mr-zeny', cfg); const R = calc();
-    const bm = R.mapRows[0], bo = R.mobRows[0], bi = R.itemRows[0];
-    $('#zbest').innerHTML = (bm ? `<div><span>Melhor mapa</span><b>${z(bm.zh)}/h</b><span><a href="#mapa-${esc(bm.code)}">${esc(mapName(bm.code))}</a></span></div>` : '') + (bo ? `<div><span>Melhor monstro</span><b>${z(bo.zh)}/h</b><span><a href="#mob-${bo.m.id}">${esc(bo.m.n)}</a> em ${esc(mapName(bo.map))}</span></div>` : '') + (bi ? `<div><span>Item que mais rende</span><b>${z(bi.zh)}/h</b><span><a href="#item-${bi.it.id}">${esc(bi.it.n)}</a> (${z(sell(bi.it) * (1 + cfg.oc / 100))} cada)</span></div>` : '');
-    const head = '<th class="n">30 min</th><th class="n">1 hora</th><th class="n">2 horas</th>';
-    const tri = zh => `<td class="n">${z(zh / 2)}</td><td class="n zz">${z(zh)}</td><td class="n">${z(zh * 2)}</td>`;
+    store.set('mr-zeny3', cfg); const R = calc(); const sk = (SK[cfg.cls] || SK[''])[cfg.sk] || ['', 1]; $('#zcn').textContent = `${R.C[1]} com ${sk[0]}: conta ${String(+cfg.hit || 1).replace('.', ',')} monstro${+cfg.hit > 1 ? 's' : ''} por golpe (quando o mapa tem bastante) e ${fmt(+cfg.dps)} de dano por segundo. Ajuste os dois se o seu for diferente.`;
+    const bm = R.mapRows[0], bo = R.mobRows[0], bi = R.itemRows[0]; const tl = m => m < 60 ? m + ' min' : (m / 60) + ' h';
+    $('#zbest').innerHTML = (bm ? `<div><span>Melhor mapa</span><b>${z(bm.zh)}/h</b><span><a href="#mapa-${esc(bm.code)}">${esc(mapName(bm.code))}</a></span></div>` : '') + (bo ? `<div><span>Melhor monstro</span><b>${z(bo.zh)}/h</b><span><a href="#mob-${bo.m.id}">${esc(bo.m.n)}</a> em ${esc(mapName(bo.map))}</span></div>` : '') + (bi ? `<div><span>Item que mais rende</span><b>${z(bi.zh)}/h</b><span><a href="#item-${bi.it.id}">${esc(bi.it.n)}</a> (${z(sell(bi.it) * (1 + cfg.oc / 100))} cada)</span></div>` : '') + (bm ? `<div><span>Em ${tl(+cfg.min)} no melhor mapa</span><b>${z(bm.zh * cfg.min / 60)}</b><span>${fmt(Math.round(bm.kph * cfg.min / 60))} monstros mortos</span></div>` : '');
+    const T = [10, 30, 60, 120]; if (!T.includes(+cfg.min)) T.push(+cfg.min); T.sort((a, b) => a - b);
+    const head = T.map(m => `<th class="n${m === +cfg.min ? ' zz' : ''}">${tl(m)}</th>`).join('');
+    const tri = zh => T.map(m => `<td class="n${m === +cfg.min ? ' zz' : ''}">${z(zh * m / 60)}</td>`).join('');
     let h = '';
-    if (tab === 'map') h = `<tr><th></th><th>Mapa</th><th>Monstros</th><th class="n">Mortes/h</th><th class="n">Peso/h</th>${head}</tr>` + R.mapRows.slice(0, 60).map((r, i) => `<tr><td class="rk">${i + 1}</td><td><a href="#mapa-${esc(r.code)}"><b>${esc(mapName(r.code))}</b></a><div class="zsub">${esc(r.code)} · ${r.n} monstros</div></td><td><div class="zsub">${r.L.slice(0, 4).map(([x, c]) => `<a href="#mob-${x.m.id}">${esc(x.m.n)}</a> (${c})`).join(', ')}</div></td><td class="n">${fmt(Math.round(r.kph))}</td><td class="n">${fmt(Math.round(r.wh))}</td>${tri(r.zh)}</tr>`).join('');
-    else if (tab === 'mob') h = `<tr><th></th><th>Monstro</th><th>Onde</th><th class="n">Zeny/morte</th><th class="n">Mortes/h</th>${head}</tr>` + R.mobRows.slice(0, 80).map((r, i) => `<tr><td class="rk">${i + 1}</td><td><a class="ms" href="#mob-${r.m.id}">${mobSp(r.m, 36)}<span><b>${esc(r.m.n)}</b><div class="zsub">Nv ${r.m.lv} · ${fmt(r.m.hp)} HP${r.m.ag === 1 ? ' · agressivo' : ''}</div></span></a></td><td><a href="#mapa-${esc(r.map)}">${esc(mapName(r.map))}</a><div class="zsub">${r.n} nascem · rende mais: ${r.parts.slice(0, 2).map(([it]) => esc(it.n)).join(', ')}</div></td><td class="n">${z(r.z)}</td><td class="n">${fmt(Math.round(r.kph))}</td>${tri(r.zh)}</tr>`).join('');
-    else h = `<tr><th></th><th>Item</th><th class="n">Vende por</th><th>Melhor monstro</th>${head}</tr>` + R.itemRows.slice(0, 80).map((x, i) => `<tr><td class="rk">${i + 1}</td><td><a class="ms" href="#item-${x.it.id}">${itSp(x.it, 24)}<b>${esc(x.it.n)}</b></a></td><td class="n">${z(sell(x.it) * (1 + cfg.oc / 100))}</td><td><a href="#mob-${x.r.m.id}">${esc(x.r.m.n)}</a><div class="zsub">${esc(mapName(x.r.map))}</div></td>${tri(x.zh)}</tr>`).join('');
+    if (tab === 'map') h = `<tr><th></th><th>Mapa</th><th>Monstros</th><th class="n">Mortes/h</th><th class="n">Peso/h</th>${head}</tr>` + R.mapRows.slice(0, 60).map((r, i) => `<tr class="zmr" data-zm="${i}" style="cursor:pointer" title="Clique para ver o que pegar"><td class="rk">${i + 1}</td><td><a href="#mapa-${esc(r.code)}"><b>${esc(mapName(r.code))}</b></a><div class="zsub">${esc(r.code)} · ${r.n} monstros</div></td><td><div class="zsub">${r.L.slice(0, 4).map(([x, c]) => `<a href="#mob-${x.m.id}">${esc(x.m.n)}</a> (${c})`).join(', ')}</div></td><td class="n">${fmt(Math.round(r.kph))}</td><td class="n">${fmt(Math.round(r.wh))}</td>${tri(r.zh)}</tr><tr class="zdet" data-zd="${i}" hidden><td></td><td colspan="${4 + T.length}"><b class="zsub">Em ${tl(+cfg.min)} nesse mapa:</b><div class="zgot">${r.got.slice(0, 12).map(g => `<a href="#item-${g.it.id}">${itSp(g.it, 24)}<span>${esc(g.it.n)}</span><em>${fmt(Math.round(g.q * cfg.min / 60))}x · ${z(g.zh * cfg.min / 60)}</em></a>`).join('')}</div><div class="zsub" style="margin-top:6px">${r.L.map(([x, c, rs]) => `<a href="#mob-${x.m.id}">${esc(x.m.n)}</a> ×${c}${rs ? ' (renasce em ' + rs + ' min)' : ''}`).join(' · ')}</div></td></tr>`).join('');
+    else if (tab === 'mob') h = `<tr><th></th><th>Monstro</th><th>Onde</th><th class="n">Zeny/morte</th><th class="n">Mortes/h</th>${head}</tr>` + R.mobRows.slice(0, 80).map((r, i) => `<tr><td class="rk">${i + 1}</td><td><a class="ms" href="#mob-${r.m.id}">${mobSp(r.m, 36)}<span><b>${esc(r.m.n)}</b><div class="zsub">Nv ${r.m.lv} · ${fmt(r.m.hp)} HP${r.m.ag === 1 ? ' · agressivo' : ''}</div></span></a></td><td><a href="#mapa-${esc(r.map)}">${esc(mapName(r.map))}</a><div class="zsub">${r.n} nascem${r.rs ? ' a cada ' + r.rs + ' min' : ''} · rende mais: ${r.parts.slice(0, 2).map(([it]) => esc(it.n)).join(', ')}</div></td><td class="n">${z(r.z)}</td><td class="n">${fmt(Math.round(r.kph))}</td>${tri(r.zh)}</tr>`).join('');
+    else h = `<tr><th></th><th>Item</th><th class="n">Vende por</th><th>Melhor mapa</th>${head}</tr>` + R.itemRows.slice(0, 80).map((x, i) => `<tr><td class="rk">${i + 1}</td><td><a class="ms" href="#item-${x.it.id}">${itSp(x.it, 24)}<b>${esc(x.it.n)}</b></a></td><td class="n">${z(sell(x.it) * (1 + cfg.oc / 100))}</td><td><a href="#mapa-${esc(x.code)}">${esc(mapName(x.code))}</a><div class="zsub">${fmt(Math.round(x.q))} por hora</div></td>${tri(x.zh)}</tr>`).join('');
     $('#ztab').innerHTML = h || '<tr><td class="muted">Nada com esses filtros.</td></tr>';
+    document.querySelectorAll('#ztab .zmr').forEach(tr => tr.onclick = e => { if (e.target.closest('a')) return; const d = document.querySelector(`#ztab [data-zd="${tr.dataset.zm}"]`); if (d) d.hidden = !d.hidden; });
   }
   const presets = ['500', '3000', '12000', '40000'];
   $('#zdps').value = presets.includes(String(cfg.dps)) ? String(cfg.dps) : 'c'; $('#zdpsc').hidden = $('#zdps').value !== 'c'; $('#zdpsv').value = cfg.dps;
-  $('#zlv').value = cfg.lv; $('#zoc').value = cfg.oc; $('#zarea').value = cfg.area; $('#zeq').value = cfg.eq; $('#zag').value = cfg.ag;
+  $('#zcls').value = cfg.cls; $('#zmin').value = cfg.min; $('#zlv').value = cfg.lv; $('#zoc').value = cfg.oc; $('#zeq').value = cfg.eq; $('#zag').value = cfg.ag;
   $('#zdps').onchange = e => { const v = e.target.value; $('#zdpsc').hidden = v !== 'c'; if (v !== 'c') { cfg.dps = +v; draw(); } else $('#zdpsv').focus(); };
   $('#zdpsv').oninput = e => { cfg.dps = +e.target.value || 3000; draw(); };
   $('#zlv').oninput = e => { cfg.lv = Math.min(99, Math.max(1, +e.target.value || 99)); draw(); };
-  for (const [id, k] of [['zoc', 'oc'], ['zarea', 'area'], ['zeq', 'eq'], ['zag', 'ag']]) $('#' + id).onchange = e => { cfg[k] = +e.target.value; draw(); };
+  const fillSk = () => { const L = SK[cfg.cls] || SK['']; if (!L[cfg.sk]) cfg.sk = 0; $('#zsk').innerHTML = L.map((x, i) => `<option value="${i}">${esc(x[0])}${x[1] > 1 ? ' (área)' : ''}</option>`).join(''); $('#zsk').value = cfg.sk; $('#zhit').value = cfg.hit; };
+  fillSk();
+  $('#zsk').onchange = e => { cfg.sk = +e.target.value; cfg.hit = ((SK[cfg.cls] || SK[''])[cfg.sk] || [, 1])[1]; $('#zhit').value = cfg.hit; draw(); };
+  $('#zhit').oninput = e => { cfg.hit = Math.min(8, Math.max(1, +e.target.value || 1)); draw(); };
+  $('#zcls').onchange = e => { cfg.cls = e.target.value; cfg.sk = 0; cfg.hit = (SK[cfg.cls] || SK[''])[0][1]; fillSk(); if (MERC.includes(cfg.cls)) { cfg.oc = 24; $('#zoc').value = 24; } draw(); };
+  for (const [id, k] of [['zmin', 'min'], ['zoc', 'oc'], ['zeq', 'eq'], ['zag', 'ag']]) $('#' + id).onchange = e => { cfg[k] = +e.target.value; draw(); };
   document.querySelectorAll('[data-zt]').forEach(b => b.onclick = () => { tab = b.dataset.zt; document.querySelectorAll('[data-zt]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   draw();
 };
@@ -1421,6 +1470,38 @@ const BC = (() => {
 window.BC = BC;
 
 // ---------- timers compartilhados da guild (ntfy.sh, guarda 12h) ----------
+// ---------- Firebase (chat, timers, builds, online e perfis sem limite diário) ----------
+const FB = (() => {
+  const CFG = {apiKey: 'AIzaSyAiw5ySo84S4-DunoEMij0Jzu_XUHpwC40', authDomain: 'moonlight-guild.firebaseapp.com', databaseURL: 'https://moonlight-guild-default-rtdb.firebaseio.com', projectId: 'moonlight-guild', storageBucket: 'moonlight-guild.firebasestorage.app', messagingSenderId: '170091028828', appId: '1:170091028828:web:5648e2c4bf8d4c1c46e199'};
+  let ready = null, db = null, auid = null;
+  const TS = () => firebase.database.ServerValue.TIMESTAMP;
+  function init() {
+    if (ready) return ready;
+    if (!window.moonDesk || !window.firebase || !firebase.database) return (ready = Promise.resolve(false));
+    ready = (async () => {
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(CFG);
+        const au = firebase.auth();
+        const u = await new Promise(res => { const off = au.onAuthStateChanged(x => { off(); res(x); }); });
+        auid = (u || (await au.signInAnonymously()).user).uid; db = firebase.database();
+        setTimeout(clean, 30000 + Math.random() * 60000);
+        return true;
+      } catch (e) { console.error('firebase', e); return false; }
+    })();
+    return ready;
+  }
+  async function post(topic, body) { if (!(await init())) return false; try { await db.ref('q/' + topic).push({b: body, t: TS(), a: auid}); return true; } catch (e) { console.warn('fb post', e); return false; } }
+  function listen(topic, cb) { init().then(ok => { if (!ok) return; db.ref('q/' + topic).orderByChild('t').startAt(Date.now() - 12 * 3600e3).on('child_added', s => { const v = s.val() || {}; if (typeof v.b === 'string') cb({id: 'f' + s.key, time: Math.floor((v.t || Date.now()) / 1000), message: v.b}); }); }); }
+  async function setKey(path, k, body, presence) {
+    if (!(await init())) return false;
+    try { const r = db.ref(path + '/' + k); if (presence) await r.onDisconnect().remove(); await r.set({b: body, t: TS(), a: auid}); return true; } catch (e) { console.warn('fb set', e); return false; }
+  }
+  async function delKey(path, k) { if (!(await init())) return; try { await db.ref(path + '/' + k).remove(); } catch (e) {} }
+  function listenKeys(path, onSet, onDel) { init().then(ok => { if (!ok) return; const r = db.ref(path); const f = s => { const v = s.val() || {}; if (typeof v.b === 'string') onSet(s.key, v); }; r.on('child_added', f); r.on('child_changed', f); if (onDel) r.on('child_removed', s => onDel(s.key)); }); }
+  async function clean() { try { const s = await db.ref('q/m').orderByChild('t').endAt(Date.now() - 12.5 * 3600e3).limitToFirst(60).once('value'); const up = {}; s.forEach(c => { up[c.key] = null; }); if (Object.keys(up).length) await db.ref('q/m').update(up); } catch (e) {} }
+  return {init, post, listen, setKey, delKey, listenKeys, on: () => !!window.moonDesk && !!window.firebase};
+})();
+
 const SYN = (() => {
   const TOPIC = 'moonlight-guild-d8340048c635e535', URL0 = 'https://ntfy.sh/' + TOPIC;
   const uid = store.get('mr-uid', null) || (() => { const u = Math.random().toString(36).slice(2, 10); store.set('mr-uid', u); return u; })();
@@ -1470,7 +1551,7 @@ const SYN = (() => {
     setSt('Conectando...');
     if (NEW) {
       if (!synBound) { synBound = true; window.moonDesk.onSyn(d => { if (!d.ok) { setSt('Sem conexão com a guild agora. Tentando de novo...'); return; } setSt('Conectado: os timers que alguém da guild marcar aparecem aqui.'); onMsgs(d.msgs || []); }); }
-      window.moonDesk.synStart(URL0);
+      window.moonDesk.synStart(URL0); if (!window._fbm) { window._fbm = 1; FB.listen('m', x => onMsgs([x])); }
       try { es = new EventSource(URL0 + '/sse?since=12h'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event === 'message') onMsgs([x]); } catch (er) {} }; } catch (er) {}
       return;
     }
@@ -1483,7 +1564,8 @@ const SYN = (() => {
     if (!cfg().on || !DESK) return;
     const body = JSON.stringify({k, u: uid, d: {id: t.id, map: t.map, t: t.t, r: t.r, by: t.by || cfg().nick || ''}});
     let ok = false;
-    if (window.moonDesk.synPost) ok = await window.moonDesk.synPost(URL0, body);
+    if (FB.on()) ok = await FB.post('m', body);
+    if (!ok && window.moonDesk.synPost) ok = await window.moonDesk.synPost(URL0, body);
     else { try { ok = (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { ok = false; } }
     if (!ok && Date.now() - failT > 30000) { failT = Date.now(); toast(window.moonDesk.synPost ? 'Não consegui enviar o timer para a guild agora. Confira a internet.' : 'Para enviar timers para a guild, instale o programa 1.8 (aparece o aviso "Baixar instalador").'); }
   }
@@ -1496,7 +1578,7 @@ const SYN = (() => {
   }
   const postImg = async (b64, body) => { if (!DESK || !window.moonDesk.synImg) return false; return window.moonDesk.synImg(URL0, b64, 'mlimg:' + btoa(unescape(encodeURIComponent(body)))); };
   const postTo = async (url, body) => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(url, body); try { return (await fetch(url, {method: 'POST', body})).ok; } catch (e) { return false; } };
-  return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => { const d = store.get('mr-id', null); const dn = d && d.user && (d.user.global_name || d.user.username); return dn ? String(dn).slice(0, 24) : (window.moonDesk ? '' : cfg().nick); }, nickLocked: () => { const d = store.get('mr-id', null); return !!(d && d.user); }, setNick: (n, force) => { if (!force && SYN.nickLocked()) return; const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
+  return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (FB.on() && await FB.post('m', body)) return true; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => { const d = store.get('mr-id', null); const dn = d && d.user && (d.user.global_name || d.user.username); return dn ? String(dn).slice(0, 24) : (window.moonDesk ? '' : cfg().nick); }, nickLocked: () => { const d = store.get('mr-id', null); return !!(d && d.user); }, setNick: (n, force) => { if (!force && SYN.nickLocked()) return; const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
 })();
 
 // ---------- identidade verificada pelo Discord ----------
@@ -1680,7 +1762,7 @@ const CHAT = (() => {
   const badge = () => { const b = $('#chatn'); if (b) { const n = mentAll || unread; b.hidden = !n; b.textContent = mentAll ? '@' + (mentAll > 9 ? '9+' : mentAll) : (unread > 99 ? '99+' : unread); b.classList.toggle('soft', !mentAll); } chTabs(); try { window.moonDesk?.ovPush?.({t: 'ment', n: mentAll}); } catch (e) {} };
   const chTabs = () => { const el = $('#chchs'); const html = CHS.map(([k, n]) => `<button data-ch="${k}" class="${k === curCh ? 'on' : ''}${isRoom(k) ? ' room' : ''}" ${isRoom(k) ? 'title="Sala com senha. Clique com o botão direito para sair."' : ''}>${isRoom(k) ? '🔒' : '#'} ${esc(n)}${ment[k] && k !== curCh ? `<i class="mt">@${ment[k]}</i>` : unr[k] && k !== curCh ? `<i class="soft">${unr[k] > 99 ? '99+' : unr[k]}</i>` : ''}</button>`).join('') + '<button data-ch="+" title="Criar ou entrar numa sala com senha">+ sala</button>'; if (el) el.innerHTML = html;
     if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'chans', html}); };
-  const setCh = k => { if (k === '+') { roomPrompt(); return; } if (!CHS.some(c => c[0] === k)) return; curCh = k; store.set('mr-chch', k); unr[k] = 0; if (isOpen()) { mentAll -= ment[k] || 0; ment[k] = 0; } badge(); try { PRES.paint(); } catch (e) {} paint(true); const i = $('#chattx'); if (i) i.placeholder = isRoom(k) ? 'Mensagem na sala ' + (CHS.find(c => c[0] === k) || [, ''])[1] + ' (com senha)' : 'Mensagem em #' + k; };
+  const setCh = k => { if (k === '+') { roomPrompt(); return; } if (!CHS.some(c => c[0] === k)) return; curCh = k; store.set('mr-chch', k); unr[k] = 0; if (isOpen()) { mentAll -= ment[k] || 0; ment[k] = 0; } badge(); try { PRES.paint(); PRES.hbSoon(); } catch (e) {} paint(true); const i = $('#chattx'); if (i) i.placeholder = isRoom(k) ? 'Mensagem na sala ' + (CHS.find(c => c[0] === k) || [, ''])[1] + ' (com senha)' : 'Mensagem em #' + k; };
   const fmt = ms => { const d = new Date(ms - BRT); return dayTxt(ms) === 'hoje' ? hhmm(ms) : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + ' ' + hhmm(ms); };
   const refName = (k, v) => k === 'u' ? (PRES.nameOf(v) || PROF.nameOf(v, '') || null) : k === 'i' ? IT.get(+v)?.n : k === 'm' ? MB.get(+v)?.n : k === 'p' ? (MAPS[v] ? MAPS[v] + ' (' + v + ')' : null) : null;
   const refLink = (k, v) => {
@@ -1716,7 +1798,7 @@ const CHAT = (() => {
   function open(on) {
     document.body.classList.toggle('chaton', on); $('#copen').classList.toggle('on', on);
     if (on) { unread = 0; unr[curCh] = 0; mentAll -= ment[curCh] || 0; ment[curCh] = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
-    store.set('mr-chatopen', on);
+    store.set('mr-chatopen', on); try { PRES.hbSoon(); } catch (e) {}
   }
   function showWho(el) { let t = $('#rwho'); if (!t) { t = document.createElement('div'); t.id = 'rwho'; document.body.append(t); } t.textContent = el.dataset.who; t.hidden = false; const r = el.getBoundingClientRect(); t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left)) + 'px'; t.style.top = (r.top - t.offsetHeight - 6) + 'px'; }
   function react(msg) {
@@ -1825,6 +1907,7 @@ const CHAT = (() => {
   function compress(src, max = 1600, q = 0.82) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); let d = c.toDataURL('image/jpeg', q); if (d.length > 2.6e6) d = c.toDataURL('image/jpeg', 0.6); res(d); }; im.onerror = rej; im.src = src; }); }
   async function setImg(src, fromOv) {
     if (!window.moonDesk?.synImg) { toast('Mandar print precisa do programa 1.10 ou mais novo (atualize pelo aviso).'); return; }
+    if (/^data:image\/gif/.test(src)) { if (src.length > 5.9e6) { toast('Esse GIF passa de 4 MB. Mande um menor.'); return; } pendImg = src; } else
     try { pendImg = await compress(src); } catch (e) { toast('Não consegui abrir essa imagem.'); return; }
     const pv = $('#cprev'); if (pv) { pv.hidden = false; pv.innerHTML = `<img src="${pendImg}" alt=""><span>Print pronto. Escreva algo (opcional) e envie.</span><button class="ib" id="cpx" title="Tirar">✕</button>`; $('#cpx').onclick = clearImg; }
     if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'preview', src: pendImg});
@@ -1869,7 +1952,8 @@ const CHAT = (() => {
     const body = JSON.stringify(pl);
     const ok = im ? await SYN.postImg(im.split(',')[1], body) : await SYN.post(body);
     if (ok) { loc.pend = false; saveL(); paint(); }
-    else { L = L.filter(m => m !== loc); paint(); if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
+    else { L = L.filter(m => m !== loc); paint(); if (!fromOv) inp.value = raw; const st = window.moonDesk.synStatus ? await window.moonDesk.synStatus() : 0;
+      toast(st === 429 ? 'O servidor gratuito do chat bloqueou sua internet por hoje: passou do limite de 250 envios por dia. Volta sozinho em algumas horas. Sua mensagem voltou para a caixa de texto.' : st ? 'O servidor do chat recusou a mensagem (erro ' + st + '). Sua mensagem voltou para a caixa de texto.' : 'Não consegui mandar a mensagem. Confira a internet.'); }
   }
   // tooltip das marcações
   function tipHtml(k, v) {
@@ -1911,7 +1995,7 @@ const CHAT = (() => {
     const keyUI = d => { const sel = $('#chatkey'); if (!sel || !d || !d.keys) return; sel.innerHTML = Object.entries(d.keys).map(([k, l]) => `<option value="${esc(k)}" ${k === d.key ? 'selected' : ''}>${esc(l)}</option>`).join(''); $('#chatov').title = 'Chat por cima do jogo (' + d.label + ')'; };
     if (window.moonDesk?.ovKey) { window.moonDesk.ovKey().then(keyUI).catch(() => {}); $('#chatkey').onchange = e => window.moonDesk.ovKey(e.target.value).then(d => { keyUI(d); toast('Atalho do chat: ' + d.label); }); }
     if (window.moonDesk?.onOv) window.moonDesk.onOv(d => {
-      if (d.t === 'state') { OVON = !!d.on; return; }
+      if (d.t === 'state') { OVON = !!d.on; try { PRES.hbSoon(); } catch (e) {} return; }
       if (d.t === 'key') { const sel = $('#chatkey'); if (sel) sel.value = d.key; return; }
       if (d.t === 'ready') { paint(); chTabs(); window.moonDesk.ovPush({t: 'emotes', ro: RXN.RO.map(k => [k, RXN.icon(k), RXN.name(k)]), em: RXN.EM}); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); try { PRES.paint(); } catch (e) {} return; }
       if (d.t === 'send') { if (!SYN.nick()) { window.moonDesk.ovPush({t: 'log', html: logHtml() + '<div class="cm sys" style="color:#ff7a8a">Coloque seu nick no campo do topo antes de mandar.</div>'}); return; } send({raw: String(d.raw || ''), refs: d.refs}); return; }
@@ -1962,7 +2046,7 @@ const CHAT = (() => {
     addEventListener('hashchange', cite); cite(); window._cite = cite;
     bindTip(); paint(true); if (store.get('mr-chatopen', false)) open(true);
   }
-  return {recv, react, build, open, cur: () => curCh, roomIds: () => ROOMS.map(r => r.id), setReply, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
+  return {recv, react, build, open, cur: () => curCh, viewing: () => (isOpen() || OVON) ? curCh : '', roomIds: () => ROOMS.map(r => r.id), setReply, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
 })();
 
 // ---------- perfil (Discord, bonequinhos, capas, conquistas) ----------
@@ -2064,15 +2148,15 @@ const PROF = (() => {
   const discOf = () => { const m = me(); return m && m.user ? {id: m.user.id, av: m.user.avatar || '', un: m.user.username || '', gn: m.user.global_name || ''} : null; };
   const pack = () => { const p = mine(); return {av: p.av, cv: p.cv, ti: p.ti, bio: p.bio, ch: p.ch.slice(0, 8), st: p.st, pio: p.pio || 0, d: discOf()}; };
   function bump(k, n = 1) { if (!me()) return; const p = mine(); p.st[k] = (p.st[k] || 0) + n; store.set('mr-prof', p); dirty(); }
-  let dT = 0; const dirty = () => { clearTimeout(dT); dT = setTimeout(() => publish(), 20000); };
+  let dT = 0; const dirty = () => { if (Date.now() - (store.get('mr-proft', 0) || 0) < 3 * 3600e3) return; clearTimeout(dT); dT = setTimeout(() => publish(), 60000); };
   let lastPub = 0;
   async function publish() {
-    if (!window.moonDesk || !me()) return; lastPub = Date.now();
+    if (!window.moonDesk || !me()) return; lastPub = Date.now(); store.set('mr-proft', lastPub);
     const p = pack(); let body = {k: 'prof', u: SYN.uid, by: SYN.nick(), p}; const canon = () => 'prof|' + SYN.uid + '|' + JSON.stringify(body.p);
     body.sg = await ID.sign(canon()); let s = JSON.stringify(body);
     if (s.length > 3800 && p.av && p.av.t === 'img') { body.p = {...p, av: {t: 'discord'}}; body.sg = await ID.sign(canon()); s = JSON.stringify(body); }
     PR[SYN.uid] = {p: body.p, by: SYN.nick(), t: Date.now(), v: true}; saveAll();
-    await SYN.postTo(URLP, s);
+    if (!(FB.on() && await FB.setKey('f', SYN.uid, s))) await SYN.postTo(URLP, s);
   }
   async function recv(b, t) {
     if (!b || !b.u || !b.p) return; const u = String(b.u).slice(0, 12); if (u === SYN.uid) return;
@@ -2149,11 +2233,11 @@ const PROF = (() => {
     document.body.append(g); $('#pgin').onclick = () => ID.login();
   }
   function onLogin() { const p = mine(); if (!p.pio && Date.now() < Date.UTC(2027, 1, 1)) { p.pio = 1; if (!p.ti) p.ti = 'pio'; store.set('mr-prof', p); } gate(); chip(); setTimeout(publish, 1500); }
-  function listen() { try { const es = new EventSource(URLP + '/sse?since=12h'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'prof') recv(b, x.time * 1000); } catch (er) {} }; } catch (e) {} }
+  function listen() { FB.listenKeys('f', (u, v) => { try { const b = JSON.parse(v.b); if (b.k === 'prof') recv(b, v.t || Date.now()); } catch (e) {} }); try { const es = new EventSource(URLP + '/sse?since=12h'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'prof') recv(b, x.time * 1000); } catch (er) {} }; } catch (e) {} }
   function start() {
     gate(); chip(); if (window.moonDesk) listen();
     if (me()) { const p = mine(); if (p.lastDay !== today()) { p.lastDay = today(); p.st.day = (p.st.day || 0) + 1; store.set('mr-prof', p); } if (!p.pio && Date.now() < Date.UTC(2027, 1, 1)) { p.pio = 1; if (!p.ti) p.ti = 'pio'; store.set('mr-prof', p); } }
-    if (window.moonDesk) { setTimeout(() => publish(), 4000); setInterval(() => { if (Date.now() - lastPub > 25 * 60000) publish(); }, 5 * 60000); }
+    if (window.moonDesk) { const due = () => Date.now() - (store.get('mr-proft', 0) || 0) > 6 * 3600e3; setTimeout(() => { if (due()) publish(); }, 8000); setInterval(() => { if (due()) publish(); }, 30 * 60000); }
     ID.onVerified(u => { if (u === SYN.uid) chip(); });
   }
   return {start, recv, view, bump, chip, gate, publish, onLogin, nameOf, avSrc: u => { const x = get(u); return x ? avSrc(x.p || {}) : 'img/emblema.gif'; }, chibi};
@@ -2161,41 +2245,45 @@ const PROF = (() => {
 
 // ---------- quem está online ----------
 const PRES = (() => {
-  const URLP = 'https://ntfy.sh/moonlight-guild-d8340048c635e535p', ON = 5.5 * 60000;
-  let seen = store.get('mr-seen', {}); let es = null, lastHb = 0;
+  const URLP = 'https://ntfy.sh/moonlight-guild-d8340048c635e535p', ON = 11.5 * 60000;
+  let seen = store.get('mr-seen', {}); let es = null, lastHb = 0; const FBON = new Set();
   const clean = n => String(n || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
   const prune = () => { const lim = Date.now() - 7 * 86400e3; for (const k in seen) if (seen[k].t < lim) delete seen[k]; };
   const save = () => { prune(); store.set('mr-seen', seen); };
-  const mark = (u, by, t, off, rm) => { if (!u) return; u = String(u).slice(0, 12); const cur = seen[u] || {}; if (t < (cur.t || 0) && !off) return; seen[u] = {by: clean(by) || cur.by || '', t: off ? Math.min(t, Date.now() - ON - 1000) : t, rm: Array.isArray(rm) ? rm.map(x => String(x).slice(0, 16)).slice(0, 20) : (off ? [] : cur.rm || [])}; };
-  const online = () => Object.entries(seen).filter(([, x]) => Date.now() - x.t < ON);
+  const mark = (u, by, t, off, rm, ch) => { if (!u) return; u = String(u).slice(0, 12); const cur = seen[u] || {}; if (t < (cur.t || 0) && !off) return; seen[u] = {by: clean(by) || cur.by || '', t: off ? Math.min(t, Date.now() - ON - 1000) : t, rm: Array.isArray(rm) ? rm.map(x => String(x).slice(0, 16)).slice(0, 20) : (off ? [] : cur.rm || []), ch: off ? '' : ch === undefined ? (cur.ch || '') : String(ch || '').slice(0, 20)}; };
+  const online = () => Object.entries(seen).filter(([u, x]) => FBON.has(u) || Date.now() - x.t < ON);
   const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
   function paint() {
-    const me = SYN.uid; if (window.moonDesk && SYN.nick()) mark(me, SYN.nick(), Date.now(), false, CHAT.roomIds());
-    const cur = CHAT.cur(); const room = cur && cur.startsWith('r_') ? cur.slice(2) : null; const inR = x => !room || (x.rm || []).includes(room);
-    const on = online(); const n = on.length; const onR = on.filter(([, x]) => inR(x)); const nR = onR.length;
+    const me = SYN.uid; if (window.moonDesk && SYN.nick()) mark(me, SYN.nick(), Date.now(), false, CHAT.roomIds(), CHAT.viewing());
+    const cur = CHAT.cur(); const room = cur && cur.startsWith('r_') ? cur.slice(2) : null; const inR = x => x.ch === cur;
+    const on = online(); const n = on.length; const onR = on.filter(([, x]) => inR(x)); const nR = onR.length; const chName = room ? '🔒 Na sala' : '# ' + cur;
     const pill = $('#online'); if (pill) { pill.hidden = !window.moonDesk && !n; pill.innerHTML = `<i></i>${n} online`; pill.title = on.map(([, x]) => x.by || 'sem nick').join(', ') || 'Ninguém online agora'; }
     const cnt = $('#cmemn'); if (cnt) cnt.textContent = nR;
     const ho = $('#honl'); if (ho) ho.innerHTML = `<div class="olc">${n}<small>${n === 1 ? 'pessoa' : 'pessoas'} com o programa aberto</small></div><div class="ol" style="margin-top:12px">${on.slice(0, 12).map(([u, x]) => `<span data-pu="${esc(u)}" data-pn="${esc(x.by)}"><i></i>${esc(x.by || 'sem nick')}</span>`).join('')}</div>${window.moonDesk ? '' : '<p class="small muted" style="margin-top:10px">Os online aparecem no programa da Moonlight para PC.</p>'}`;
     const box = $('#cmem'); if (box) {
-      const all = Object.entries(seen).filter(([, x]) => x.by && inR(x)).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
-      box.innerHTML = `<div class="cmh">${room ? '🔒 Na sala · ' + nR : 'Online · ' + n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" data-pu="${esc(u)}" data-pn="${esc(x.by)}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
+      const all = Object.entries(seen).filter(([, x]) => x.by && inR(x) && Date.now() - x.t < ON).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
+      box.innerHTML = `<div class="cmh" title="Quem está com o chat aberto neste canal. ${n} com o programa aberto.">${chName} · ${nR}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" data-pu="${esc(u)}" data-pn="${esc(x.by)}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
     }
-    if (window.moonDesk?.ovPush) { const all = Object.entries(seen).filter(([, x]) => x.by && inR(x)).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by)).slice(0, 40);
+    if (window.moonDesk?.ovPush) { const all = Object.entries(seen).filter(([, x]) => x.by && inR(x) && Date.now() - x.t < ON).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by)).slice(0, 40);
       window.moonDesk.ovPush({t: 'online', n: nR, list: all.map(([u, x]) => ({u, by: x.by, on: Date.now() - x.t < ON, ago: ago(x.t), me: u === me}))}); }
   }
   async function hb(force) {
-    if (!window.moonDesk || !SYN.uid || !SYN.nick()) return; if (!force && Date.now() - lastHb < 100000) return; lastHb = Date.now();
-    await SYN.postTo(URLP, JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || '', rm: CHAT.roomIds(), id: ID.pubObj() || undefined}));
+    if (!window.moonDesk || !SYN.uid || !SYN.nick()) return; if (!force && Date.now() - lastHb < 540000) return; lastHb = Date.now();
+    const body = JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || '', rm: CHAT.roomIds(), ch: CHAT.viewing(), id: ID.pubObj() || undefined});
+    if (FB.on() && await FB.setKey('p', SYN.uid, body, true)) return;
+    await SYN.postTo(URLP, body);
   }
   function connect() {
-    try { es = new EventSource(URLP + '/sse?since=6m'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'hb') { mark(b.u, b.by, x.time * 1000, false, b.rm); if (b.id) ID.seen(String(b.u).slice(0, 12), b.id); } else if (b.k === 'bye') mark(b.u, b.by, x.time * 1000, true); save(); paint(); } catch (er) {} }; } catch (e) {}
+    FB.listenKeys('p', (u, v) => { try { const b = JSON.parse(v.b); if (b.k !== 'hb' || String(b.u).slice(0, 12) !== u) return; FBON.add(u); mark(u, b.by, Date.now(), false, b.rm, b.ch || ''); if (b.id) ID.seen(u, b.id); save(); paint(); } catch (e) {} }, u => { FBON.delete(u); mark(u, '', Date.now(), true); save(); paint(); });
+    try { es = new EventSource(URLP + '/sse?since=6m'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'hb') { mark(b.u, b.by, x.time * 1000, false, b.rm, b.ch || ''); if (b.id) ID.seen(String(b.u).slice(0, 12), b.id); } else if (b.k === 'bye') mark(b.u, b.by, x.time * 1000, true); save(); paint(); } catch (er) {} }; } catch (e) {}
   }
   function start() {
-    connect(); setTimeout(() => hb(true), 2500); setInterval(() => hb(), 120000); setInterval(paint, 30000); paint();
-    addEventListener('beforeunload', () => { if (window.moonDesk) SYN.postTo(URLP, JSON.stringify({k: 'bye', u: SYN.uid, by: SYN.nick() || ''})); });
+    connect(); setTimeout(() => hb(true), 2500); setInterval(() => hb(), 600000); setInterval(paint, 30000); paint();
+    addEventListener('beforeunload', () => { if (FB.on()) { FB.delKey('p', SYN.uid); return; } if (window.moonDesk) SYN.postTo(URLP, JSON.stringify({k: 'bye', u: SYN.uid, by: SYN.nick() || ''})); });
     $('#online')?.addEventListener('click', () => { CHAT.open(true); CHAT.members(true); });
   }
-  return {start, paint, people: () => Object.entries(seen).map(([u, x]) => [u, x.by, Date.now() - x.t < ON, x.rm || []]), nameOf: u => (seen[u] || {}).by || '', seenMsg: (u, by, t) => { mark(u, by, t); save(); }, hbNow: () => hb(true)};
+  let soonT = 0, lastForce = 0; const hbSoon = () => { clearTimeout(soonT); paint(); soonT = setTimeout(() => { lastForce = Date.now(); hb(true); }, FB.on() ? 1200 : Math.max(4000, 60000 - (Date.now() - lastForce))); };
+  return {start, paint, hbSoon, people: () => Object.entries(seen).map(([u, x]) => [u, x.by, Date.now() - x.t < ON, x.rm || []]), nameOf: u => (seen[u] || {}).by || '', seenMsg: (u, by, t) => { mark(u, by, t); save(); }, hbNow: () => hb(true)};
 })();
 
 // comandos do menu da bandeja

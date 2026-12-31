@@ -2,6 +2,13 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 0.8 · 31/12/2026
+- Chat, reações, timers, builds, perfis e online agora passam pelo Firebase: acabou o limite de 250 envios por dia. Prints e GIFs continuam pelo servidor antigo.
+- Online instantâneo: quem fecha o programa sai da lista na hora. No chat, cada canal mostra só quem está com ele aberto.
+- GIF no chat continua animado.
+- Zeny: escolha a classe, a skill que vai usar e quantos monstros ela acerta por vez, além do seu dano. Monstros chefes que não são MVP (como os da Torre de Thanatos e a Pedra do Sábio) entram na conta, e quem tem tempo de renascer conta só quando nasce. Colunas de 10 min a 2 h e o que pegar em cada mapa.
+- Se uma mensagem não for enviada, ela volta para a caixa de texto com o motivo. Precisa clicar em Reiniciar e atualizar.
+
 ## Versão 0.7 · 31/12/2026
 - Chat: responder mensagem (↩ ao passar o mouse ou botão direito). A resposta mostra o trecho original e, clicando nele, o chat pula até a mensagem.
 - Chat: marcar pessoas com @. Quem é marcado vê a mensagem destacada, ouve o som e ganha um @1 vermelho no botão Chat, no canal e no overlay.

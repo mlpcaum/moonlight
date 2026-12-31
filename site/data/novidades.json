@@ -1,5 +1,17 @@
 [
  {
+  "v": 57,
+  "rot": "0.8",
+  "data": "31/12/2026",
+  "itens": [
+   "Chat, reações, timers, builds, perfis e online agora passam pelo Firebase: acabou o limite de 250 envios por dia. Prints e GIFs continuam pelo servidor antigo.",
+   "Online instantâneo: quem fecha o programa sai da lista na hora. No chat, cada canal mostra só quem está com ele aberto.",
+   "GIF no chat continua animado.",
+   "Zeny: escolha a classe, a skill que vai usar e quantos monstros ela acerta por vez, além do seu dano. Monstros chefes que não são MVP (como os da Torre de Thanatos e a Pedra do Sábio) entram na conta, e quem tem tempo de renascer conta só quando nasce. Colunas de 10 min a 2 h e o que pegar em cada mapa.",
+   "Se uma mensagem não for enviada, ela volta para a caixa de texto com o motivo. Precisa clicar em Reiniciar e atualizar."
+  ]
+ },
+ {
   "v": 56,
   "rot": "0.7",
   "data": "31/12/2026",
