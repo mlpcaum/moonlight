@@ -650,18 +650,18 @@ RENDER.upar = () => {
     <label>Classe<select id="c-cl"><option value="n">Normal</option><option value="t">Transclasse</option></select></label>
     <label>Item de EXP<select id="c-it"><option value="0">Nenhum</option><option value="50">Manual de Combate (+50%)</option><option value="100" selected>Grimório de Combate (+100%)</option><option value="200">Enciclopédia de Combate (+200%)</option></select></label>
     <label>Desconto do Mercador<select id="c-ds"><option value="0">Sem desconto</option>${[7, 9, 11, 13, 15, 17, 19, 21, 23, 24].map((v, k) => `<option value="${v}" ${k === 9 ? 'selected' : ''}>Nível ${k + 1} (-${v}%)</option>`).join('')}</select></label>
-    <label>Banquete (% de EXP)<input id="c-bq" type="number" min="0" max="500" value="0" inputmode="numeric"></label>
     <label>Relíquias (% de EXP)<input id="c-rl" type="number" min="0" max="10" value="0" inputmode="numeric"></label>
    </div>
    <div class="filters" style="margin:12px 0 0">
+    <label class="btn sm"><input type="checkbox" id="c-bq"> Banquete (+80%)</label>
     <label class="btn sm"><input type="checkbox" id="c-2x" checked> Evento de EXP 2x</label>
     <label class="btn sm"><input type="checkbox" id="c-rt" checked> EXP da entrega multiplica pela modalidade (${RATE}x)</label>
     <label class="btn sm"><input type="checkbox" id="c-bio"> Sou Mestre: do 95 ao 99 pela caçada da Bio</label>
-    <label class="btn sm"><input type="checkbox" id="c-ml"> Uma entrega pode passar mais de um nível</label>
+    <label class="btn sm"><input type="checkbox" id="c-ml" checked> Uma entrega pode passar mais de um nível</label>
    </div>
    <div class="cg" id="c-tem" style="margin-top:12px"></div>
    <div id="c-out" style="margin-top:16px"></div>
-   <p class="small muted" style="margin:12px 0 0">Tabela de EXP oficial do pré-renewal. A wiki avisa que o resultado da entrega pode depender da modalidade, por isso dá para ligar e desligar o multiplicador. Sem marcar a última opção, cada entrega sobe no máximo um nível (padrão do rAthena), o que favorece entregar uma de cada vez.</p>
+   <p class="small muted" style="margin:12px 0 0">Tabela de EXP oficial do pré-renewal. A wiki avisa que o resultado da entrega pode depender da modalidade, por isso dá para ligar e desligar o multiplicador. Os bônus de EXP (item, Banquete e Relíquias) somam entre si; o evento 2x e a modalidade multiplicam. O MoonRO não publica uma taxa própria de EXP de quest, só avisa que o resultado depende da modalidade.</p>
   </div>
   <div class="tip">
    <div><b>Junte e entregue tudo de uma vez</b><p style="margin:6px 0 0">Não entregue na hora. Junte os itens, espere o evento de EXP 2x, use o Grimório de Combate (EXP +100% por 30 min) e o Banquete, e entregue tudo de uma vez.</p></div>
@@ -694,8 +694,8 @@ RENDER.upar = () => {
   calcInit();
 };
 const CROTA = [
-  {id: 925, q: 25, de: 10, ate: 29, b: 4000, preco: 64},
-  {id: 1026, q: 25, de: 30, ate: 59, b: 3600, preco: 132},
+  {id: 925, q: 25, de: 10, ate: 30, b: 4000, preco: 64},
+  {id: 1026, q: 25, de: 31, ate: 59, b: 3600, preco: 132, min: 18},
   {id: 7100, q: 50, de: 60, ate: 69, b: 262485, preco: 0},
   {id: 7106, q: 50, de: 70, ate: 84, b: 258490, preco: 672},
   {id: 7446, q: 50, de: 85, ate: 90, b: 750000, preco: 0},
@@ -704,15 +704,15 @@ const CROTA = [
 ];
 function calcInit() {
   const ids = ['c-de', 'c-pc', 'c-ate', 'c-cl', 'c-it', 'c-ds', 'c-bq', 'c-rl', 'c-2x', 'c-rt', 'c-bio', 'c-ml'];
-  const saved = store.get('mr-calc', {});
+  const saved = store.get('mr-calc2', {});
   for (const id of ids) if (id in saved) { const e = $('#' + id); if (e.type === 'checkbox') e.checked = saved[id]; else e.value = saved[id]; }
   $('#c-tem').innerHTML = CROTA.map(r => { const i = IT.get(r.id); return `<label>Já tenho ${esc(i ? i.n.replace(/ \[Q\]$/, '') : '')}<input id="t-${r.id}" type="number" min="0" value="${(saved.tem || {})[r.id] || 0}" inputmode="numeric"></label>`; }).join('');
   const run = () => {
     const v = id => { const e = $('#' + id); return e.type === 'checkbox' ? e.checked : e.value; };
-    const st = {}; for (const id of ids) st[id] = v(id); st.tem = {}; for (const r of CROTA) st.tem[r.id] = +$('#t-' + r.id).value || 0; store.set('mr-calc', st);
+    const st = {}; for (const id of ids) st[id] = v(id); st.tem = {}; for (const r of CROTA) st.tem[r.id] = +$('#t-' + r.id).value || 0; store.set('mr-calc2', st);
     let lv = Math.max(1, Math.min(98, +v('c-de') || 1)); const ate = Math.max(lv + 1, Math.min(99, +v('c-ate') || 99));
     const T = v('c-cl') === 't' ? EXPT.t : EXPT.n;
-    const mult = (v('c-rt') ? RATE : 1) * (v('c-2x') ? 2 : 1) * (1 + (+v('c-it')) / 100) * (1 + ((+v('c-bq') || 0) + (+v('c-rl') || 0)) / 100);
+    const mult = (v('c-rt') ? RATE : 1) * (v('c-2x') ? 2 : 1) * (1 + ((+v('c-it')) + (v('c-bq') ? 80 : 0) + (+v('c-rl') || 0)) / 100);
     const desc = (+v('c-ds') || 0) / 100, multi = v('c-ml'), bio = v('c-bio');
     let exp = Math.floor(T[lv - 1] * Math.min(99, +v('c-pc') || 0) / 100);
     const cnt = {}, bioN = {n: 0}; let guard = 0, start = lv;
@@ -725,12 +725,25 @@ function calcInit() {
       if (multi) { while (lv < ate && exp >= T[lv - 1]) { exp -= T[lv - 1]; lv++; } }
       else if (exp >= T[lv - 1]) { exp = Math.min(exp - T[lv - 1], T[lv] - 1); lv++; }
     }
+    const faixa = {};
+    { // simula de novo para guardar de que nível a que nível cada quest foi usada
+      let l2 = Math.max(10, Math.min(98, +v('c-de') || 1)), e2 = Math.floor(T[l2 - 1] * Math.min(99, +v('c-pc') || 0) / 100), g2 = 0;
+      while (l2 < ate && g2++ < 200000) { if (bio && l2 >= 95) { e2 += 10000000 * mult; } else { const r = CROTA.find(x => l2 >= x.de && l2 <= x.ate); if (!r) break; const f = faixa[r.id] || (faixa[r.id] = [l2, l2]); e2 += r.b * mult; if (multi) { while (l2 < ate && e2 >= T[l2 - 1]) { e2 -= T[l2 - 1]; l2++; } } else if (e2 >= T[l2 - 1]) { e2 = Math.min(e2 - T[l2 - 1], T[l2] - 1); l2++; } f[1] = l2; continue; } if (multi) { while (l2 < ate && e2 >= T[l2 - 1]) { e2 -= T[l2 - 1]; l2++; } } else if (e2 >= T[l2 - 1]) { e2 = Math.min(e2 - T[l2 - 1], T[l2] - 1); l2++; } }
+    }
+    const solo = CROTA.map(r => { // cada quest sozinha, do nível mínimo ao máximo dela
+      let l = r.min || r.de, e = 0, n = 0; const fim = Math.min(99, r.ate + 1);
+      while (l < fim && n < 100000) { n++; e += r.b * mult; if (multi) { while (l < fim && e >= T[l - 1]) { e -= T[l - 1]; l++; } } else if (e >= T[l - 1]) { e = Math.min(e - T[l - 1], T[l] - 1); l++; } }
+      return {r, de: r.min || r.de, fim, n};
+    });
     let zeny = 0, totalEnt = 0;
     const rows = CROTA.filter(r => cnt[r.id]).map(r => { const i = IT.get(r.id); const ent = cnt[r.id]; totalEnt += ent; const need = ent * r.q; const tem = st.tem[r.id] || 0; const falta = Math.max(0, need - tem);
       const pu = r.preco ? Math.floor(r.preco * (1 - desc)) : 0; const custo = falta * pu; zeny += custo;
-      return `<tr><td class="name"><a href="#item-${r.id}" style="display:inline-flex;gap:8px;align-items:center;color:var(--ink);text-decoration:none">${itSp(i)}${esc(i.n)}</a></td><td class="num">${fmt(ent)}</td><td class="num">${fmt(need)}</td><td class="num">${fmt(tem)}</td><td class="num"><b style="color:var(--moon)">${fmt(falta)}</b></td><td class="num">${r.preco ? fmt(custo) + 'z' : '<span class="muted">dropar</span>'}</td></tr>`; }).join('');
+      return `<tr><td class="name"><a href="#item-${r.id}" style="display:inline-flex;gap:8px;align-items:center;color:var(--ink);text-decoration:none">${itSp(i)}${esc(i.n)}</a></td><td class="num">${faixa[r.id] ? faixa[r.id][0] + ' → ' + faixa[r.id][1] : ''}</td><td class="num">${fmt(ent)}</td><td class="num">${fmt(need)}</td><td class="num">${fmt(tem)}</td><td class="num"><b style="color:var(--moon)">${fmt(falta)}</b></td><td class="num">${r.preco ? fmt(custo) + 'z' : '<span class="muted">dropar</span>'}</td></tr>`; }).join('');
     $('#c-out').innerHTML = `<div class="co"><div><b>${start} → ${lv}</b><span>níveis com a rota</span></div><div><b>${fmt(totalEnt + bioN.n)}</b><span>entregas no total</span></div><div><b>${fmt(zeny)}z</b><span>para comprar o que falta${desc ? ' (com Desconto)' : ''}</span></div><div><b>×${mult.toLocaleString('pt-BR', {maximumFractionDigits: 2})}</b><span>EXP de cada entrega</span></div></div>
-     <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="num">Entregas</th><th class="num">Precisa</th><th class="num">Já tem</th><th class="num">Falta</th><th class="num">Custo</th></tr></thead><tbody>${rows}${bioN.n ? `<tr><td class="name">Caçada da Bio (Seyren Windsor, 50 por vez)</td><td class="num">${fmt(bioN.n)}</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num"><span class="muted">caçar</span></td></tr>` : ''}</tbody></table></div>`;
+     <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="num">Níveis</th><th class="num">Entregas</th><th class="num">Precisa</th><th class="num">Já tem</th><th class="num">Falta</th><th class="num">Custo</th></tr></thead><tbody>${rows}${bioN.n ? `<tr><td class="name">Caçada da Bio (Seyren Windsor, 50 por vez)</td><td class="num">95 → 99</td><td class="num">${fmt(bioN.n)}</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num"><span class="muted">caçar</span></td></tr>` : ''}</tbody></table></div>
+     <h3 style="font-size:17px;color:var(--moon);margin:20px 0 8px">Cada quest do começo ao fim dela</h3><p class="small muted" style="margin:0 0 8px">Se você usasse só aquela entrega, do nível mínimo até o máximo que ela aceita, com os bônus marcados acima.</p>
+     <div class="scroll"><table class="stack"><thead><tr><th>Quest</th><th class="num">Níveis</th><th class="num">Entregas</th><th class="num">Itens</th><th class="num">Custo</th></tr></thead><tbody>${solo.map(({r, de, fim, n}) => { const i = IT.get(r.id); const pu = r.preco ? Math.floor(r.preco * (1 - desc)) : 0;
+       return `<tr><td class="name"><a href="#item-${r.id}" style="display:inline-flex;gap:8px;align-items:center;color:var(--ink);text-decoration:none">${itSp(i)}${esc(i.n)}</a></td><td class="num">${de} → ${fim}</td><td class="num">${fmt(n)}</td><td class="num"><b style="color:var(--moon)">${fmt(n * r.q)}</b></td><td class="num">${r.preco ? fmt(n * r.q * pu) + 'z' : '<span class="muted">dropar</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
   };
   document.querySelectorAll('#calc input, #calc select').forEach(e => e.addEventListener('input', run));
   run();
