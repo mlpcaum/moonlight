@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:transparent;overflow:hidden;user-select:none;-webkit-user-drag:none}
 body{padding:6px 10px 10px 6px;color:var(--ink);font:13px/1.4 "Nunito Sans",system-ui,sans-serif}
-#p{position:relative;background:var(--bg) url(img/estrelas.png);box-shadow:0 0 0 2px #05030f,0 0 0 4px var(--lav2),0 0 0 5px #05030f,inset 0 0 0 1px var(--moon),4px 4px 0 3px #05030f;padding:12px 12px 10px}
+#p{position:relative;max-height:calc(100vh - 16px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;background:var(--bg) url(img/estrelas.png);box-shadow:0 0 0 2px #05030f,0 0 0 4px var(--lav2),0 0 0 5px #05030f,inset 0 0 0 1px var(--moon),4px 4px 0 3px #05030f;padding:12px 12px 10px}
 #p::before,#p::after,#p>i.c1,#p>i.c2{content:"";position:absolute;width:9px;height:9px;background:var(--moon);box-shadow:0 0 0 2px #05030f;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
 #p::before{left:-8px;top:-8px}#p::after{right:-8px;top:-8px}#p>i.c1{left:-8px;bottom:-8px}#p>i.c2{right:-8px;bottom:-8px}
 .hd{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:2px solid var(--line);margin-bottom:10px}
@@ -16,9 +16,9 @@ body{padding:6px 10px 10px 6px;color:var(--ink);font:13px/1.4 "Nunito Sans",syst
 .hd b{display:block;font-family:var(--px);font-size:19px;color:var(--moon);line-height:1;text-shadow:2px 2px 0 #120a30}
 .hd small{font-family:Galmuri9,var(--px);font-size:10px;color:var(--dim)}
 .hd .rt{margin-left:auto;font-family:var(--px);font-size:11px;color:var(--bg);background:var(--moon);padding:2px 6px;box-shadow:2px 2px 0 #05030f}
-h4{margin:10px 0 6px;font-family:var(--px);font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--lav);text-transform:uppercase;display:flex;align-items:center;gap:6px}
+h4{margin:8px 0 5px;font-family:var(--px);font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--lav);text-transform:uppercase;display:flex;align-items:center;gap:6px}
 h4::after{content:"";flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 6px)}
-.mv{display:flex;align-items:center;gap:8px;padding:4px 6px;background:var(--card);border:1px solid var(--line);margin-bottom:4px;cursor:pointer}
+.mv{display:flex;align-items:center;gap:8px;padding:2px 6px;background:var(--card);border:1px solid var(--line);margin-bottom:4px;cursor:pointer}
 .mv:hover{border-color:var(--moon)}
 .mv .spb{flex:0 0 40px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .mv .sp{display:block;image-rendering:pixelated;background-repeat:no-repeat}
@@ -49,7 +49,7 @@ button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #05030f}
 .ver{margin-top:6px;text-align:center;font-family:Galmuri9,var(--px);font-size:10px;color:var(--dim);opacity:.8}
 </style></head><body>
 <div id="p"><i class="c1"></i><i class="c2"></i>
- <div class="hd"><img src="img/emblema.gif" alt=""><div><b>moonlight</b><small>por Sleep Token · guild Moonlight</small></div><span class="rt" id="rate">50x</span></div>
+ <div class="hd"><img src="img/emblema.gif" alt=""><div><b>moonlight</b><small>por Sleep Token · guild Moonlight</small></div><span class="rt" id="rate">50x</span><button id="quit2" title="Fechar o programa" style="padding:3px 7px;color:var(--red)">Sair</button></div>
  <h4>Próximos MVPs</h4><div id="mvps"></div>
  <h4>Agenda</h4><div id="evs"></div>
  <h4>Rádio</h4><div class="rd"><button id="rplay" title="Tocar ou pausar">▶</button><span class="nm" id="rname">Rádio Moonlight</span><button id="rnext" title="Próxima">⏭</button></div>
@@ -73,7 +73,7 @@ function paint() {
   const m = S.mvps || [];
   $('#mvps').innerHTML = m.length ? m.map(x => `<div class="mv" data-go="mvp">${x.sp || ''}<div><div class="n">${esc(x.n)}</div><div class="s${x.k === 1 ? ' on' : ''}">${esc(x.txt)}${x.by ? ' · ' + esc(x.by) : ''}</div></div><span class="t">${x.k === 1 ? 'AGORA' : esc(x.when)}</span></div>`).join('')
     : '<div class="empty" data-go="mvp">Nenhum timer rodando. Clique para marcar a morte de um MVP.</div>';
-  const e = S.evs || [];
+  const e = (S.evs || []).slice(0, 2);
   $('#evs').innerHTML = e.length ? e.map(x => `<div class="ev${x.now ? ' now' : ''}"><span>${esc(x.t)}</span><span>${esc(x.txt)}</span></div>`).join('') : '<div class="ev"><span>Sem eventos nos próximos dias</span></div>';
   const r = S.radio || {};
   $('#rplay').textContent = r.on ? '⏸' : '▶';
@@ -82,7 +82,7 @@ function paint() {
   $('#talarm').classList.toggle('on', S.alarm !== false);
   $('#tstart').classList.toggle('on', !!S.startup);
   $('#ver').textContent = `guia v${S.guia || '?'} · programa ${S.app || '?'}`;
-  requestAnimationFrame(() => D && D.popSize(document.body.scrollHeight));
+  requestAnimationFrame(() => D && D.popSize(Math.min(document.body.scrollHeight, 640)));
 }
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) return D.popCmd('open', g.dataset.go);
@@ -92,7 +92,7 @@ $('#rnext').onclick = () => D.popCmd('rnext');
 $('#talarm').onclick = () => { S.alarm = S.alarm === false; paint(); D.popCmd('alarm'); };
 $('#tstart').onclick = () => { S.startup = !S.startup; paint(); D.popCmd('startup', S.startup); };
 $('#upd').onclick = () => D.popCmd('update');
-$('#quit').onclick = () => D.popCmd('quit');
+$('#quit').onclick = $('#quit2').onclick = () => D.popCmd('quit');
 addEventListener('keydown', e => { if (e.key === 'Escape') D.popCmd('hide'); });
 addEventListener('contextmenu', e => e.preventDefault());
 if (D && D.onPopState) D.onPopState(d => { S = d || {}; paint(); });
