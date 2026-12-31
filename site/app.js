@@ -565,28 +565,27 @@ RENDER.mvp = () => {
    <section class="mvc"><h3 class="mvh">☠ Mortos <span id="cnt0"></span></h3><div id="timers" class="tl2"></div></section>
    <section class="mvc"><h3 class="mvh on">✦ Podem ter nascido <span id="cnt1"></span></h3><div id="timers2" class="tl2"></div></section>
    <section class="mvc"><h3 class="mvh">♥ Vivos <span id="cnt2"></span></h3>
-    <div class="bt vtt" style="margin:0 0 8px"><button data-tp="2" class="on">MVPs</button><button data-tp="1">Minis</button><button data-tp="1i">Minis ★</button><button data-tp="3">Todos</button></div>
+    <div class="bt vtt" style="margin:0 0 8px"><button data-tp="2" class="on">MVPs</button><button data-tp="1">Mini-chefes</button></div>
     <div class="filters" style="margin-bottom:8px"><input id="vq" type="search" placeholder="Nome ou mapa" aria-label="Buscar MVP"><select id="ve" aria-label="Fraqueza"><option value="">Fraqueza</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
     <input type="hidden" id="vt" value="2"><select id="vo" aria-label="Ordem"><option value="hp">Mais fácil</option><option value="rs">Respawn curto</option><option value="lv">Nível</option></select></div>
     <div class="tl2" id="vlist"></div></section>
   </div></div>`;
   const draw = () => {
     const q = norm($('#vq').value), e = $('#ve').value, tpv = $('#vt').value, tp = parseInt(tpv), o = $('#vo').value, imp = tpv === '1i';
-    let L = MOBS.filter(m => (tp === 3 ? m.b >= 1 : m.b === tp) && !(m.b === 1 && MINIHIDE.has(+m.id)) && (!imp || mobImportant(m)) && natural(m).length && (!e || m.mod[EL.indexOf(e)] > 100) && (!q || norm(m.n + ' ' + m.mp.map(x => x[0] + ' ' + mapName(x[0])).join(' ')).includes(q)));
+    let L = MOBS.filter(m => (tp === 1 ? m.b === 1 && IMPMOB.has(+m.id) && natural(m).some(x => x[2] >= 10) : m.b === tp) && natural(m).length && (!e || m.mod[EL.indexOf(e)] > 100) && (!q || norm(m.n + ' ' + m.mp.map(x => x[0] + ' ' + mapName(x[0])).join(' ')).includes(q)));
     const minR = m => Math.min(...natural(m).map(x => x[2] || 99999));
     L.sort(o === 'hp' ? (a, b) => a.hp - b.hp : o === 'rs' ? (a, b) => minR(a) - minR(b) : (a, b) => a.lv - b.lv);
-    if (tpv === '1') L.sort((a, b) => mobImportant(b) - mobImportant(a));
     const busy = new Set(TIMERS.filter(t => timerState(t).k < 2).map(t => t.id));
     L = L.filter(m => !busy.has(m.id));
     $('#cnt2').textContent = L.length;
-    $('#vlist').innerHTML = L.map(m => { const w = weak(m)[0]; const sp0 = natural(m).filter(x => x[2] >= 10).sort((a, c) => a[2] - c[2]); const sp = sp0.length ? sp0 : natural(m).sort((a, c) => c[1] - a[1]);
-      return `<div class="mr">${mobSp(m, 40)}<div class="mi"><a href="#mob-${m.id}" class="mn">${esc(m.n)}</a>${m.b === 1 ? ` <span class="chip mc">Mini${mobImportant(m) ? ' ★' : ''}</span>` : ''}<div class="ms">${w ? `<span class="wk">${esc(w[0])} ${w[1]}%</span> · ` : ''}${sp.length ? `<a href="#mapa-${encodeURIComponent(sp[0][0])}">${esc(mapName(sp[0][0]))}</a> · ${sp[0][2] >= 10 ? respawn(sp[0][2]) : 'sem respawn fixo'}${sp.length > 1 ? ` <span class="muted">+${sp.length - 1}</span>` : ''}` : ''}</div></div><button class="btn sm pri" data-k="${m.id}">Morreu</button></div>`; }).join('') || '<p class="muted small">Nenhum vivo nessa lista.</p>';
+    $('#vlist').innerHTML = L.map(m => { const w = weak(m)[0]; const sp0 = natural(m).filter(x => x[2] >= 10).sort((a, c) => a[2] - c[2]); const sp = sp0;
+      return `<div class="mr">${mobSp(m, 40)}<div class="mi"><a href="#mob-${m.id}" class="mn">${esc(m.n)}</a>${m.b === 1 ? ' <span class="chip mc">Mini</span>' : ''}<div class="ms">${w ? `<span class="wk">${esc(w[0])} ${w[1]}%</span> · ` : ''}${sp.length ? `<a href="#mapa-${encodeURIComponent(sp[0][0])}">${esc(mapName(sp[0][0]))}</a> · ${sp[0][2] >= 10 ? respawn(sp[0][2]) : 'sem respawn fixo'}${sp.length > 1 ? ` <span class="muted">+${sp.length - 1}</span>` : ''}` : ''}</div></div><button class="btn sm pri" data-k="${m.id}">Morreu</button></div>`; }).join('') || '<p class="muted small">Nenhum vivo nessa lista.</p>';
     document.querySelectorAll('#vlist [data-k]').forEach(b => b.onclick = () => killPrompt(MB.get(+b.dataset.k)));
     if (typeof paintTimers === 'function' && $('#timers')) paintTimers(true);
   };
   window._mvDraw = draw;
   ['vq', 've', 'vo'].forEach(id => $('#' + id).addEventListener('input', draw));
-  { const sv = store.get('mr-vt', '2'); $('#vt').value = sv; document.querySelectorAll('.vtt button').forEach(b => { b.classList.toggle('on', b.dataset.tp === sv); b.onclick = () => { $('#vt').value = b.dataset.tp; store.set('mr-vt', b.dataset.tp); document.querySelectorAll('.vtt button').forEach(x => x.classList.toggle('on', x === b)); draw(); }; }); }
+  { let sv = store.get('mr-vt', '2'); if (sv !== '1') sv = '2'; $('#vt').value = sv; document.querySelectorAll('.vtt button').forEach(b => { b.classList.toggle('on', b.dataset.tp === sv); b.onclick = () => { $('#vt').value = b.dataset.tp; store.set('mr-vt', b.dataset.tp); document.querySelectorAll('.vtt button').forEach(x => x.classList.toggle('on', x === b)); draw(); }; }); }
   const ac = alarmCfg(); $('#alon').checked = ac.on; $('#alvol').value = ac.vol;
   const saveA = () => store.set('mr-alarm', {on: $('#alon').checked, vol: +$('#alvol').value});
   $('#alon').onchange = saveA; $('#alvol').oninput = saveA;
@@ -896,7 +895,7 @@ function artImg(i, sz = 150) {
 }
 let IMPSET = null;
 const MINIHIDE = new Set([1320, 1700, 1701, 1702, 1703, 1709, 1710, 1711, 1712, 1720, 1783, 1833, 1870, 1918, 1919, 1920, 1921, 1932, 1933, 1640, 1641, 1642, 1643, 1644, 1645, 1681, 1704, 1705, 1706, 1707, 1754, 1755, 1765, 1829, 1830, 1831, 1839, 1990, 1991, 1626]);
-const IMPMOB = new Set([1096, 1120, 1582, 1388, 1090, 1093, 1092, 1091, 1089, 1203, 1204, 1205, 1302, 1295, 1259, 1283, 1200, 1268, 1289, 1262, 1301, 1314, 1294, 1296]);
+const IMPMOB = new Set([1096, 1582, 1120, 1388, 1289, 1765, 1302, 1090, 1093, 1092, 1091, 1089, 1203, 1204, 1205, 1259, 1262]);
 function mobImportant(m) {
   if (!IMPSET) { IMPSET = new Set(); for (const c of BUILDS) for (const b of c.builds || []) { for (const w of b.weapon || []) IMPSET.add(+w.i); for (const k in b.gear || {}) for (const g of b.gear[k] || []) { IMPSET.add(+g.i); for (const x of g.c || []) IMPSET.add(+x); } } }
   return IMPMOB.has(+m.id) || m.dr.some(([iid]) => IMPSET.has(+iid));
