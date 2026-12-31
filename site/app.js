@@ -1456,16 +1456,42 @@ const RXN = (() => {
 const CHAT = (() => {
   let OVON = false; let pendImg = null;
   const saveL = () => store.set('mr-chat', L.filter(m => !m.pend).map(m => m.img && m.img.startsWith('data:') ? {...m, img: ''} : m));
-  const CHS = [['geral', 'geral'], ['mvp', 'mvp'], ['trocas', 'trocas'], ['ajuda', 'ajuda']];
-  let curCh = store.get('mr-chch', 'geral'); if (!CHS.some(c => c[0] === curCh)) curCh = 'geral';
-  const unr = {}; const chOf = m => CHS.some(c => c[0] === m.ch) ? m.ch : 'geral';
+  const BASE = [['geral', 'geral'], ['mvp', 'mvp'], ['trocas', 'trocas'], ['ajuda', 'ajuda']];
+  let ROOMS = store.get('mr-rooms', []); const RK = {}; let encQ = [];
+  let CHS = BASE.concat(ROOMS.map(r => ['r_' + r.id, r.n]));
+  const isRoom = k => String(k).startsWith('r_');
+  const te = new TextEncoder(), td = new TextDecoder();
+  const b64 = u8 => btoa(String.fromCharCode(...u8)), ub64 = s2 => Uint8Array.from(atob(s2), c => c.charCodeAt(0));
+  async function roomKey(n, pw) { const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({name: 'PBKDF2', salt: te.encode('moonlight-sala:' + n.toLowerCase().trim()), iterations: 120000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); }
+  async function roomId(n, pw) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('id:' + n.toLowerCase().trim() + ':' + pw))); return [...h.slice(0, 8)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  async function keyOf(id) { if (RK[id]) return RK[id]; const r = ROOMS.find(x => x.id === id); if (!r) return null; RK[id] = await roomKey(r.n, r.p); return RK[id]; }
+  async function enc(id, obj) { const k = await keyOf(id); const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, te.encode(JSON.stringify(obj)))); const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64(out); }
+  async function dec(id, data) { const k = await keyOf(id); if (!k) return null; try { const u = ub64(data); return JSON.parse(td.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: u.slice(0, 12)}, k, u.slice(12)))); } catch (er) { return null; } }
+  const syncCHS = () => { CHS = BASE.concat(ROOMS.map(r => ['r_' + r.id, r.n])); };
+  async function joinRoom(n, pw) {
+    n = String(n || '').trim().slice(0, 24); pw = String(pw || ''); if (!n || pw.length < 4) { toast('Coloque um nome e uma senha com pelo menos 4 caracteres.'); return false; }
+    const id = await roomId(n, pw); if (!ROOMS.some(r => r.id === id)) { ROOMS.push({id, n, p: pw}); store.set('mr-rooms', ROOMS); }
+    syncCHS(); const q = encQ; encQ = []; for (const m of q) await recv(m); setCh('r_' + id); toast('Você está na sala ' + n + '. Só quem tem a senha lê as mensagens.'); return true;
+  }
+  function leaveRoom(id) { const r = ROOMS.find(x => x.id === id); ROOMS = ROOMS.filter(x => x.id !== id); delete RK[id]; store.set('mr-rooms', ROOMS); L = L.filter(m => m.ch !== 'r_' + id); saveL(); syncCHS(); setCh('geral'); if (r) toast('Você saiu da sala ' + r.n + '.'); }
+  function roomPrompt() {
+    if (!window.moonDesk) { toast('Salas com senha funcionam no programa da Moonlight para PC.'); return; }
+    openModal(`<div style="padding:48px 24px 24px;max-width:460px"><h2 style="color:var(--moon);font-size:26px;margin:0 0 6px">🔒 Sala com senha</h2><p class="small muted" style="margin:0 0 14px">Para criar, escolha um nome e uma senha. Para entrar numa sala que já existe, use o mesmo nome e a mesma senha que te passaram. As mensagens saem embaralhadas: quem não tem a senha não consegue ler.</p>
+      <label class="small" style="display:grid;gap:4px;margin-bottom:10px">Nome da sala<input id="rmn" maxlength="24" placeholder="Ex.: Oficiais" style="height:40px"></label>
+      <label class="small" style="display:grid;gap:4px;margin-bottom:14px">Senha<input id="rmp" type="password" maxlength="64" placeholder="Pelo menos 4 caracteres" style="height:40px"></label>
+      <button class="btn pri" id="rmgo">Entrar na sala</button></div>`);
+    const go = async () => { if (await joinRoom($('#rmn').value, $('#rmp').value)) { closeModal(); open(true); } };
+    $('#rmgo').onclick = go; $('#rmp').onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => $('#rmn').focus(), 50);
+  }
+  let curCh = store.get('mr-chch', 'geral');
+  const unr = {}; const chOf = m => m.ch && (isRoom(m.ch) || BASE.some(c => c[0] === m.ch)) ? m.ch : 'geral';
   let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0; let refs = []; let sug = []; let sugK = 0;
   const now0 = Date.now();
   const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 600);
   const badge = () => { const b = $('#chatn'); if (b) { b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; } chTabs(); };
-  const chTabs = () => { const el = $('#chchs'); const html = CHS.map(([k, n]) => `<button data-ch="${k}" class="${k === curCh ? 'on' : ''}"># ${n}${unr[k] && k !== curCh ? `<i>${unr[k] > 99 ? '99+' : unr[k]}</i>` : ''}</button>`).join(''); if (el) el.innerHTML = html;
+  const chTabs = () => { const el = $('#chchs'); const html = CHS.map(([k, n]) => `<button data-ch="${k}" class="${k === curCh ? 'on' : ''}${isRoom(k) ? ' room' : ''}" ${isRoom(k) ? 'title="Sala com senha. Clique com o botão direito para sair."' : ''}>${isRoom(k) ? '🔒' : '#'} ${esc(n)}${unr[k] && k !== curCh ? `<i>${unr[k] > 99 ? '99+' : unr[k]}</i>` : ''}</button>`).join('') + '<button data-ch="+" title="Criar ou entrar numa sala com senha">+ sala</button>'; if (el) el.innerHTML = html;
     if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'chans', html}); };
-  const setCh = k => { if (!CHS.some(c => c[0] === k)) return; curCh = k; store.set('mr-chch', k); unr[k] = 0; badge(); paint(true); const i = $('#chattx'); if (i) i.placeholder = 'Mensagem em #' + k; };
+  const setCh = k => { if (k === '+') { roomPrompt(); return; } if (!CHS.some(c => c[0] === k)) return; curCh = k; store.set('mr-chch', k); unr[k] = 0; badge(); paint(true); const i = $('#chattx'); if (i) i.placeholder = isRoom(k) ? 'Mensagem na sala ' + (CHS.find(c => c[0] === k) || [, ''])[1] + ' (com senha)' : 'Mensagem em #' + k; };
   const fmt = ms => { const d = new Date(ms - BRT); return dayTxt(ms) === 'hoje' ? hhmm(ms) : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + ' ' + hhmm(ms); };
   const refName = (k, v) => k === 'i' ? IT.get(+v)?.n : k === 'm' ? MB.get(+v)?.n : k === 'p' ? (MAPS[v] ? MAPS[v] + ' (' + v + ')' : null) : null;
   const refLink = (k, v) => {
@@ -1522,14 +1548,18 @@ const CHAT = (() => {
     pk.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - w / 2)) + 'px'; pk.style.top = (r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6) + 'px';
   }
   function members(on) { const w = $('#chatw'); if (!w) return; w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); }
-  function recv(msg) {
+  async function recv(msg) {
+    if (msg.enc) {
+      const id = String(msg.ch || '').slice(2); if (!ROOMS.some(r => r.id === id)) { if (encQ.length < 400) encQ.push(msg); return; }
+      const d = await dec(id, String(msg.enc)); if (!d) return; msg = {...msg, by: d.by, tx: d.tx, enc: undefined, ch: 'r_' + id};
+    }
     const tx = clean(msg.tx); const img = typeof msg.img === 'string' ? msg.img : ''; if (!tx.trim() && !img) return;
     const by = String(msg.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
     const t = (msg.time || 0) * 1000 || Date.now();
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
     if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; if (img) { loc.img = img; loc.exp = msg.imgExp || 0; } saveL(); paint(); return; } }
-    const ch = CHS.some(c => c[0] === msg.ch) ? msg.ch : 'geral';
+    const ch = isRoom(msg.ch) ? (ROOMS.some(r => 'r_' + r.id === msg.ch) ? msg.ch : null) : BASE.some(c => c[0] === msg.ch) ? msg.ch : 'geral'; if (!ch) return;
     L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0, ch}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
     if (!me && t > now0 - 5000) {
       if (!isOpen()) unread++; if (!isOpen() || ch !== curCh) unr[ch] = (unr[ch] || 0) + 1; badge();
@@ -1594,9 +1624,10 @@ const CHAT = (() => {
     if (Date.now() - lastSend < 350) return; lastSend = Date.now();
     const tx = encode(raw); if (!fromOv) inp.value = ''; refs = []; $('#csug').hidden = true;
     const c = Math.random().toString(36).slice(2, 10);
+    if (isRoom(curCh) && pendImg) { toast('Print ainda não pode ir para sala com senha. Mande num canal normal.'); return; }
     const im = pendImg; if (im) clearImg();
     const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || '', ch: curCh}; L.push(loc); paint(true);
-    const body = JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh});
+    const body = isRoom(curCh) ? JSON.stringify({k: 'chat', u: SYN.uid, c, ch: curCh, enc: await enc(curCh.slice(2), {by: SYN.nick(), tx})}) : JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh});
     const ok = im ? await SYN.postImg(im.split(',')[1], body) : await SYN.post(body);
     if (ok) { loc.pend = false; saveL(); paint(); }
     else { L = L.filter(m => m !== loc); paint(); if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
@@ -1651,11 +1682,12 @@ const CHAT = (() => {
       if (d.t === 'img') { if (typeof d.data === 'string' && d.data.startsWith('data:image/')) setImg(d.data, true); return; }
       if (d.t === 'clearimg') { clearImg(); return; }
       if (d.t === 'nick') { SYN.setNick(String(d.nick || '').slice(0, 24)); return; }
-      if (d.t === 'open') { const h = String(d.href || ''); if (/^#(item|mob|mapa)-/.test(h)) location.hash = h; return; }
+      if (d.t === 'open') { const h = String(d.href || ''); if (h === '#sala') { setCh('+'); return; } if (/^#(item|mob|mapa)-/.test(h)) location.hash = h; return; }
       if (d.t === 'sug') { const list = findRefs(String(d.term || '')).map(r => ({k: r[2], v: String(r[3]), lb: refName(r[2], r[3]), ty: sugType(r), ic: sugIcon(r)})); window.moonDesk.ovPush({t: 'sug', list}); }
     }); $('#copen').onclick = () => open(!isOpen());
     $('#chatgo').onclick = () => send();
-    $('#chchs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) setCh(b.dataset.ch); }); chTabs(); $('#chattx').placeholder = 'Mensagem em #' + curCh;
+    $('#chchs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) setCh(b.dataset.ch); });
+    $('#chchs').addEventListener('contextmenu', e => { const b = e.target.closest('[data-ch^="r_"]'); if (!b) return; e.preventDefault(); const r = ROOMS.find(x => 'r_' + x.id === b.dataset.ch); if (r && confirm('Sair da sala ' + r.n + '? Para voltar, precisa do nome e da senha de novo.')) leaveRoom(r.id); }); chTabs(); $('#chattx').placeholder = 'Mensagem em #' + curCh;
     if ($('#cshot')) { $('#cshot').onclick = () => shot(); $('#cfile').onclick = () => $('#cfin').click(); $('#cfin').onchange = e => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); } e.target.value = ''; }; }
     const fromFiles = files => { const f = [...(files || [])].find(x => x.type.startsWith('image/')); if (!f) return false; const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); return true; };
     $('#chattx').addEventListener('paste', e => { if (fromFiles(e.clipboardData && e.clipboardData.files)) e.preventDefault(); });

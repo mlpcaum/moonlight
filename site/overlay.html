@@ -37,6 +37,7 @@ a.ref:hover{border-color:var(--moon)}
 .cimg{display:block;margin:3px 0}.cimg img{display:block;max-width:100%;max-height:150px;border:1px solid var(--line);border-radius:3px}
 .chchs{display:flex;gap:4px;padding:6px 8px;background:#120e2c;border-bottom:2px solid var(--line);overflow-x:auto}
 .chchs button{flex:none;height:26px;padding:0 10px;background:none;border:1px solid transparent;color:var(--dim);font:13px var(--px);cursor:pointer;border-radius:4px;display:flex;align-items:center;gap:5px}.chchs button:hover{color:var(--ink);background:#1d1750}
+.chchs button.room{color:#ffd88a}.chchs button[data-ch="+"]{border:1px dashed var(--line);color:var(--lav)}
 .chchs button.on{background:#2c2380;color:var(--moon);border-color:var(--lav2)}.chchs i{font-style:normal;background:var(--red);color:#fff;font-size:10px;padding:0 5px;border-radius:8px}
 .cm{position:relative}.rxs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}
 .rx{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 6px;background:#221b52;border:1px solid #2e2668;border-radius:8px;color:var(--ink);cursor:pointer;font-size:12px}.rx:hover{border-color:var(--lav)}.rx.me{background:#2c2380;border-color:#7d6bff}.rx b{font:11px var(--px);color:#dcd5ff}
@@ -110,7 +111,7 @@ function picker(anchor, mid, tab) {
   pk.hidden = false; const r = anchor.getBoundingClientRect(); pk.style.left = Math.max(6, Math.min(innerWidth - 246, r.left - 120)) + 'px'; pk.style.top = Math.max(6, r.top - pk.offsetHeight - 6) + 'px';
 }
 document.addEventListener('mousedown', e => { if (!e.target.closest('#rpk') && !e.target.closest('[data-rpick]')) pk.hidden = true; });
-document.addEventListener('click', e => { const chb = e.target.closest('[data-ch]'); if (chb) { D.ovToWin({t: 'ch', ch: chb.dataset.ch}); return; } const rp = e.target.closest('[data-rpick]'); if (rp) { picker(rp, rp.dataset.rpick); return; } const rc = e.target.closest('[data-react]'); if (rc) { const [mid, k] = rc.dataset.react.split('|'); D.ovToWin({t: 'react', mid, k}); } });
+document.addEventListener('click', e => { const chb = e.target.closest('[data-ch]'); if (chb) { if (chb.dataset.ch === '+') D.ovToWin({t: 'open', href: '#sala'}); else D.ovToWin({t: 'ch', ch: chb.dataset.ch}); return; } const rp = e.target.closest('[data-rpick]'); if (rp) { picker(rp, rp.dataset.rpick); return; } const rc = e.target.closest('[data-react]'); if (rc) { const [mid, k] = rc.dataset.react.split('|'); D.ovToWin({t: 'react', mid, k}); } });
 document.addEventListener('mouseover', e => { const rc = e.target.closest('[data-react]'); if (rc && !rc.title) rc.title = rc.dataset.who; });
 $('#pvx').onclick = () => D.ovToWin({t: 'clearimg'});
 tx.addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])].find(x => x.type.startsWith('image/')); if (!f) return; e.preventDefault(); const r = new FileReader(); r.onload = () => D.ovToWin({t: 'img', data: r.result}); r.readAsDataURL(f); });

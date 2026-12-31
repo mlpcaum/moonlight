@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 50 · 31/12/2026
+- Salas com senha no chat: clique em + sala, escolha um nome e uma senha e passe para quem você quiser (no Discord, por exemplo). As mensagens saem embaralhadas e só quem tem a senha lê. Botão direito na aba da sala para sair.
+
 ## Versão 49 · 31/12/2026
 - Chat com canais: # geral, # mvp, # trocas e # ajuda. Cada canal tem a sua conversa e mostra quantas mensagens novas chegaram. Funciona também no chat por cima do jogo.
 
