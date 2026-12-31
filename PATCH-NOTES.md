@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 19 · 31/12/2026
+- MVPs e timers: o botão do MVP com timer rodando fica cinza e mostra "Morto · nasce em X". Quando a janela abre, mostra "Pode ter nascido".
+
 ## Versão 18 · 31/12/2026
 - Timers da guild mais seguros: só entram MVPs e chefes reais, no mapa certo e com o respawn da database; horário fora do normal, nick estranho e excesso de mensagens são ignorados.
 

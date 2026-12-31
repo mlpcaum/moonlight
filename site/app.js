@@ -566,6 +566,7 @@ RENDER.mvp = () => {
        <ul>${natural(m).map(x => `<li><span><a href="#mapa-${encodeURIComponent(x[0])}">${esc(mapName(x[0]))}</a> <span class="muted">${esc(x[0])}</span></span><span>${x[2] >= 10 ? respawn(x[2]) : '-'}</span></li>`).join('')}</ul>
        ${natural(m).some(x => x[2] >= 10) ? `<button class="btn sm pri" data-k="${m.id}">Morreu agora</button>` : ''}</div>`; }).join('') || '<p class="muted">Nenhum.</p>';
     document.querySelectorAll('#vlist [data-k]').forEach(b => b.onclick = () => killPrompt(MB.get(+b.dataset.k)));
+    if (typeof paintTimers === 'function' && $('#timers')) paintTimers();
   };
   ['vq', 've', 'vt', 'vo'].forEach(id => $('#' + id).addEventListener('input', draw));
   const ac = alarmCfg(); $('#alon').checked = ac.on; $('#alvol').value = ac.vol;
@@ -582,6 +583,12 @@ function paintTimers() {
   el.innerHTML = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)}${x.t.by ? ' (' + esc(x.t.by) + ')' : ''} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); SYN.send('del', x); });
   el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; saveT(); paintTimers(); SYN.send('kill', x); });
+  document.querySelectorAll('#v-mvp [data-k]').forEach(b => {
+    const id = +b.dataset.k; const ts = TIMERS.filter(t => t.id === id).map(timerState).filter(x => x.k < 2).sort((a, c) => a.a - c.a);
+    const dead = ts.length > 0; b.classList.toggle('dead', dead); b.classList.toggle('pri', !dead);
+    b.textContent = !dead ? 'Morreu agora' : ts[0].k === 1 ? 'Pode ter nascido' : 'Morto · nasce em ' + dur(ts[0].a - Date.now());
+    b.title = dead ? 'Já tem timer rodando. Clique para marcar de novo.' : '';
+  });
 }
 
 // Builds

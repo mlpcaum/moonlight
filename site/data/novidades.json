@@ -1,5 +1,12 @@
 [
  {
+  "v": 19,
+  "data": "31/12/2026",
+  "itens": [
+   "MVPs e timers: o botão do MVP com timer rodando fica cinza e mostra \"Morto · nasce em X\". Quando a janela abre, mostra \"Pode ter nascido\"."
+  ]
+ },
+ {
   "v": 18,
   "data": "31/12/2026",
   "itens": [
