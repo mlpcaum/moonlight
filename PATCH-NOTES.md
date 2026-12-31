@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 24 · 31/12/2026
+- Aba nova: Chat da guild. Conversa direto no programa, com nick, notificação de mensagem nova e contador na aba. As mensagens ficam 12 horas.
+
 ## Versão 23 · 31/12/2026
 - Timers de MVP mostram "morto por" com o nick de quem matou. Ao marcar a morte, tem um campo para o seu nick, que fica salvo.
 

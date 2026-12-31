@@ -84,7 +84,7 @@ nav a:hover{color:var(--ink)}
    </div>
   </div>
   <nav id="nav">
-   <a href="#inicio">Início</a><a href="#monstros">Monstros</a><a href="#itens">Itens</a><a href="#mvp">MVPs e timers</a><a href="#quests">Quests</a><a href="#acesso">Quests de acesso</a><a href="#pets">Pets</a><a href="#builds">Builds</a><a href="#upar">Upar</a><a href="#agenda">Agenda</a><a href="#sistemas">Sistemas</a><a href="#bonus">Bônus aleatórios</a>
+   <a href="#inicio">Início</a><a href="#monstros">Monstros</a><a href="#itens">Itens</a><a href="#mvp">MVPs e timers</a><a href="#quests">Quests</a><a href="#acesso">Quests de acesso</a><a href="#pets">Pets</a><a href="#builds">Builds</a><a href="#upar">Upar</a><a href="#agenda">Agenda</a><a href="#chat">Chat<span id="chatn" class="cbadge" hidden></span></a><a href="#sistemas">Sistemas</a><a href="#bonus">Bônus aleatórios</a>
   </nav>
  </div>
 </header>
@@ -126,6 +126,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px
  <section class="view" id="v-builds"></section>
  <section class="view" id="v-upar"></section>
  <section class="view" id="v-agenda"></section>
+ <section class="view" id="v-chat"></section>
  <section class="view" id="v-sistemas"></section>
  <section class="view" id="v-bonus"></section>
 </main>
@@ -155,6 +156,17 @@ html.desk body{box-shadow:inset 0 0 0 1px var(--line)}
 .btn.dead{background:#2a2740!important;color:#9a95b3!important;border-color:#4a4566!important;box-shadow:2px 2px 0 #05030f!important}.btn.dead:hover{color:var(--ink)!important;border-color:var(--dim)!important}
 h1 a,h2 a,h3 a,h4 a,.vc h3 a{text-decoration:none!important}h1 a:hover,h2 a:hover,h3 a:hover,h4 a:hover{color:var(--moon)!important}
 .kby{margin-top:3px;font-size:12px;color:var(--lav)}.kby b{color:var(--moon);font-family:var(--px);font-weight:700}
+.cbadge{display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;box-shadow:2px 2px 0 #05030f}
+.chatbox{display:flex;flex-direction:column;height:min(68vh,680px);background:var(--card) url(img/estrelas.png);border:2px solid var(--line);box-shadow:var(--sh)}
+.chatlog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.cm{max-width:78%;align-self:flex-start;background:#120e2c;border:1px solid var(--line);padding:6px 10px}
+.cm.me{align-self:flex-end;background:#241b5a;border-color:var(--lav2)}
+.cm .who{font-family:var(--px);font-size:12px;color:var(--moon);font-weight:700}.cm .who span{color:var(--dim);font-weight:400;margin-left:6px;font-family:Galmuri9,var(--px);font-size:10px}
+.cm .tx{white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+.cm.sys{align-self:center;background:none;border:none;color:var(--dim);font-size:12px}
+.chatin{display:flex;gap:8px;padding:10px;border-top:2px solid var(--line);background:#0d0a24}
+.chatin input{flex:1;background:var(--bg);color:var(--ink);border:2px solid var(--line);padding:9px 12px;font:15px 'Nunito Sans',system-ui,sans-serif}.chatin input:focus{outline:none;border-color:var(--moon)}
+.chatbox{margin-bottom:34px}#v-chat .filters label{white-space:nowrap}
 #ilist{zoom:var(--zi,1)}#qlist{zoom:var(--zq,1)}
 #zbadge{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;pointer-events:none;background:var(--card);border:2px solid var(--moon);box-shadow:var(--sh);padding:8px 16px;font-family:var(--px);color:var(--moon);opacity:0;transition:opacity .2s}
 #wm2{position:fixed;left:12px;bottom:10px;z-index:36;pointer-events:none;font-family:Galmuri9,var(--px);font-size:11px;color:var(--moon);opacity:.55;text-shadow:1px 1px 0 #05030f}

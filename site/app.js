@@ -99,7 +99,7 @@ document.querySelectorAll('.rate button').forEach(b => b.onclick = () => { RATE 
 paintRate();
 
 // ---------- rotas ----------
-const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'agenda', 'sistemas', 'bonus'];
+const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'agenda', 'chat', 'sistemas', 'bonus'];
 const RENDERED = new Set();
 let lastView = 'inicio';
 function show(v) {
@@ -1047,6 +1047,7 @@ const SYN = (() => {
   const same = (a, b) => a.id === b.id && a.map === b.map;
   function apply(msg) {
     if (!msg || seen.has(msg.mid)) return; seen.add(msg.mid); store.set('mr-synseen', [...seen].slice(-300));
+    if (msg.k === 'chat') { CHAT.recv(msg); return; }
     const d0 = msg.d; if (!d0 || typeof d0 !== 'object') return;
     const m = MB.get(+d0.id); if (!m || !m.b) return;
     const spot = natural(m).find(x => x[0] === d0.map && x[2] >= 10); if (!spot) return;
@@ -1078,7 +1079,9 @@ const SYN = (() => {
     setSt('Conectando...');
     if (NEW) {
       if (!synBound) { synBound = true; window.moonDesk.onSyn(d => { if (!d.ok) { setSt('Sem conexão com a guild agora. Tentando de novo...'); return; } setSt('Conectado: os timers que alguém da guild marcar aparecem aqui.'); onMsgs(d.msgs || []); }); }
-      window.moonDesk.synStart(URL0); return;
+      window.moonDesk.synStart(URL0);
+      try { es = new EventSource(URL0 + '/sse?since=12h'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event === 'message') onMsgs([x]); } catch (er) {} }; } catch (er) {}
+      return;
     }
     es = new EventSource(URL0 + '/sse?since=12h');
     es.onopen = () => setSt('Recebendo os timers da guild. Para enviar os seus, instale o programa 1.8.');
@@ -1100,7 +1103,59 @@ const SYN = (() => {
     nk.oninput = () => { const c = cfg(); c.nick = nk.value.trim().slice(0, 24); store.set('mr-sync', c); };
     if (status !== 'desligado') setSt(status);
   }
-  return {connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); const el = document.getElementById('synnick'); if (el) el.value = n; }};
+  return {uid, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); const el = document.getElementById('synnick'); if (el) el.value = n; }};
+})();
+
+// ---------- chat da guild ----------
+const CHAT = (() => {
+  let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0;
+  const now0 = Date.now();
+  const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 400);
+  const badge = () => { const b = $('#chatn'); if (!b) return; b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; };
+  const fmt = ms => { const d = new Date(ms - BRT); return dayTxt(ms) === 'hoje' ? hhmm(ms) : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + ' ' + hhmm(ms); };
+  function paint(stick) {
+    const el = $('#chatlog'); if (!el) return;
+    const atEnd = stick || el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    el.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${esc(m.tx)}</div></div>`).join('')
+      : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.</div>';
+    if (atEnd) el.scrollTop = el.scrollHeight;
+  }
+  function recv(msg) {
+    const tx = clean(msg.tx); if (!tx.trim()) return;
+    const by = String(msg.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
+    const t = (msg.time || 0) * 1000 || Date.now();
+    if (L.some(m => m.mid === msg.mid)) return;
+    const me = msg.u === SYN.uid;
+    L.push({mid: msg.mid, by, tx, t, me}); L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); store.set('mr-chat', L);
+    const viewing = $('#v-chat').classList.contains('on') && !document.hidden;
+    if (!me && t > now0 - 5000 && !viewing) {
+      unread++; badge();
+      if (window.moonDesk && store.get('mr-chatnot', true)) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.slice(0, 120)}`);
+    }
+    paint();
+  }
+  async function send() {
+    const inp = $('#chattx'); const tx = clean(inp.value).trim(); if (!tx) return;
+    if (!window.moonDesk) { toast('O chat funciona no programa da Moonlight para PC.'); return; }
+    if (!SYN.nick()) { toast('Coloque seu nick antes de mandar mensagem.'); $('#chatnick').focus(); return; }
+    if (Date.now() - lastSend < 1500) return; lastSend = Date.now();
+    inp.value = '';
+    const ok = await SYN.post(JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx}));
+    if (!ok) { inp.value = tx; toast('Não consegui mandar a mensagem. Confira a internet.'); }
+  }
+  RENDER.chat = () => {
+    $('#v-chat').innerHTML = `<div class="wrap"><h2 class="h2">Chat da guild</h2><p class="lead">Conversa da Moonlight dentro do programa. As mensagens ficam guardadas por 12 horas.</p>
+    <div class="filters" style="margin-bottom:10px"><label class="btn sm">Seu nick <input id="chatnick" maxlength="24" placeholder="nick no jogo" value="${esc(SYN.nick() || '')}" style="width:140px;margin-left:6px"></label>
+     <label class="btn sm"><input type="checkbox" id="chatnot"> Notificar mensagens novas</label></div>
+    <div class="chatbox"><div class="chatlog" id="chatlog"></div>
+    <div class="chatin"><input id="chattx" maxlength="400" placeholder="${window.moonDesk ? 'Escreva e aperte Enter' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn pri" id="chatgo">Enviar</button></div></div></div>`;
+    $('#chatnick').oninput = e => SYN.setNick(e.target.value.trim().slice(0, 24));
+    $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
+    $('#chatgo').onclick = send; $('#chattx').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+    paint(true);
+  };
+  addEventListener('hashchange', () => { if (location.hash === '#chat') { unread = 0; badge(); setTimeout(() => { paint(true); $('#chattx')?.focus(); }, 0); } });
+  return {recv};
 })();
 
 // comandos do menu da bandeja

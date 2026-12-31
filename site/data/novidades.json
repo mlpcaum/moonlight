@@ -1,5 +1,12 @@
 [
  {
+  "v": 24,
+  "data": "31/12/2026",
+  "itens": [
+   "Aba nova: Chat da guild. Conversa direto no programa, com nick, notificação de mensagem nova e contador na aba. As mensagens ficam 12 horas."
+  ]
+ },
+ {
   "v": 23,
   "data": "31/12/2026",
   "itens": [
