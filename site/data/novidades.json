@@ -1,5 +1,12 @@
 [
  {
+  "v": 22,
+  "data": "31/12/2026",
+  "itens": [
+   "Programa 1.8.1: corrigido o erro \"Object has been destroyed\" que aparecia ao sair pelo menu da bandeja."
+  ]
+ },
+ {
   "v": 21,
   "data": "31/12/2026",
   "itens": [

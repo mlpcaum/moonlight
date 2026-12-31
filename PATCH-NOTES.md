@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 22 · 31/12/2026
+- Programa 1.8.1: corrigido o erro "Object has been destroyed" que aparecia ao sair pelo menu da bandeja.
+
 ## Versão 21 · 31/12/2026
 - Nomes dos monstros nos cards sem o sublinhado; ficam dourados ao passar o mouse.
 

@@ -100,6 +100,7 @@ app.whenReady().then(() => {
 
 // ---------- menu da bandeja (janela própria) ----------
 let pop = null, popState = {}, popHiddenAt = 0;
+const alive = w => !!(w && !w.isDestroyed());
 const PW = 320, PH = 470;
 function makePop() {
   pop = new BrowserWindow({ width: PW, height: PH, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, backgroundColor: '#00000000',
@@ -107,10 +108,12 @@ function makePop() {
   pop.loadURL('app://moon/tray.html');
   pop.on('blur', hidePop);
   pop.on('close', e => { if (!quitting) { e.preventDefault(); hidePop(); } });
+  pop.on('closed', () => { pop = null; });
 }
-function hidePop() { if (pop && pop.isVisible()) { pop.hide(); popHiddenAt = Date.now(); } }
+function hidePop() { if (alive(pop) && pop.isVisible()) { pop.hide(); popHiddenAt = Date.now(); } }
 function togglePop() {
-  if (!pop) makePop();
+  if (quitting) return;
+  if (!alive(pop)) makePop();
   if (pop.isVisible()) { hidePop(); return; }
   if (Date.now() - popHiddenAt < 250) return;
   const tb = tray.getBounds(); const pt = screen.getCursorScreenPoint();
@@ -124,8 +127,8 @@ function togglePop() {
   pop.webContents.send('pop-state', { ...popState, startup: app.getLoginItemSettings().openAtLogin, app: app.getVersion(), guia: readVer(SITE) });
   pop.show(); pop.focus();
 }
-ipcMain.on('pop-state', (e, d) => { popState = d || {}; if (pop && pop.isVisible()) pop.webContents.send('pop-state', { ...popState, startup: app.getLoginItemSettings().openAtLogin, app: app.getVersion(), guia: readVer(SITE) }); });
-ipcMain.on('pop-size', (e, h) => { if (pop) { const b = pop.getBounds(); const nh = Math.max(200, Math.min(700, Math.round(h))); if (nh !== b.height) pop.setBounds({ x: b.x, y: b.y + b.height - nh, width: PW, height: nh }); } });
+ipcMain.on('pop-state', (e, d) => { popState = d || {}; if (alive(pop) && pop.isVisible() && !pop.webContents.isDestroyed()) pop.webContents.send('pop-state', { ...popState, startup: app.getLoginItemSettings().openAtLogin, app: app.getVersion(), guia: readVer(SITE) }); });
+ipcMain.on('pop-size', (e, h) => { if (alive(pop)) { const b = pop.getBounds(); const nh = Math.max(200, Math.min(700, Math.round(h))); if (nh !== b.height) pop.setBounds({ x: b.x, y: b.y + b.height - nh, width: PW, height: nh }); } });
 ipcMain.on('pop-cmd', (e, cmd, arg) => {
   if (cmd === 'quit') { quitting = true; app.quit(); return; }
   if (cmd === 'hide') { hidePop(); return; }
@@ -194,7 +197,7 @@ async function checkUpdate(manual) {
   } catch (e) { if (manual) send('guide-update', { state: 'erro', msg: String(e.message || e) }); }
 }
 function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; }
-function send(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
+function send(ch, data) { try { if (alive(win) && !win.webContents.isDestroyed()) win.webContents.send(ch, data); } catch (e) {} }
 ipcMain.on('apply-update', () => { if (pending) { SITE = pending.dir; pending = null; win.webContents.reloadIgnoringCache(); } });
 ipcMain.on('check-update', () => checkUpdate(true));
 app.whenReady().then(() => {
@@ -202,6 +205,7 @@ app.whenReady().then(() => {
   setInterval(() => checkUpdate(false), 3 * 3600e3);
 });
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; clearInterval(synTimer); });
+process.on('uncaughtException', e => { try { console.error(e); } catch (er) {} });
 app.on('window-all-closed', () => {});
 
