@@ -1,0 +1,871 @@
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fmt = n => Number(n || 0).toLocaleString('pt-BR');
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+const EL = ['Neutro','Água','Terra','Fogo','Vento','Veneno','Sagrado','Sombrio','Fantasma','Morto-Vivo'];
+const ELC = {'Neutro':'#cfc9e6','Água':'#6fb6ff','Terra':'#c9a06a','Fogo':'#ff8a5c','Vento':'#8fe3a0','Veneno':'#c08cff','Sagrado':'#fff0a8','Sombrio':'#9b8ab8','Fantasma':'#b9e6ff','Morto-Vivo':'#8fa38a'};
+const RACES = ['Amorfo','Morto-Vivo','Bruto','Planta','Inseto','Peixe','Demônio','Humanoide','Anjo','Dragão'];
+const SIZES = ['Pequeno','Médio','Grande'];
+const ARROW = {'Água':'Flecha de Cristal','Fogo':'Flecha de Fogo','Terra':'Flecha de Pedra','Vento':'Flecha de Vento','Sagrado':'Flecha de Prata','Sombrio':'Flecha Sombria','Fantasma':'Flecha Imaterial','Veneno':'Flecha Venenosa','Neutro':'Flecha de Aço'};
+
+let MOBS = [], ITEMS = [], MAPS = {}, BUILDS = [], BA = null, QUESTS = null, PETS = [];
+const MB = new Map(), IT = new Map(), DROPS = new Map(), USED = new Map(), ONMAP = new Map();
+let RATE = store.get('mr-rate', 50);
+const dropMul = () => RATE === 1 ? 1.2 : RATE === 25 ? 1.05 : 1;
+const rateTxt = r => { const v = Math.min(100, r * dropMul()); return (v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= .1 ? v.toFixed(2) : v.toFixed(3)).replace('.', ',') + '%'; };
+const mapName = c => MAPS[c] || c;
+const isInst = c => c.includes('@');
+
+// ---------- sprites ----------
+const GIF = {ready: false, idx: {}, buf: null, url: {}};
+function gifUrl(id) {
+  if (!GIF.url[id]) { const [o, l] = GIF.idx[id]; GIF.url[id] = URL.createObjectURL(new Blob([GIF.buf.slice(o, o + l)], {type: 'image/gif'})); }
+  return GIF.url[id];
+}
+async function loadGifs() {
+  try {
+    const [idx, buf] = await Promise.all([fetch('data/gifs.json').then(r => r.json()), fetch('data/gifs.dat').then(r => r.arrayBuffer())]);
+    GIF.idx = idx; GIF.buf = buf; GIF.ready = true;
+    const y = scrollY; RENDERED.clear(); show(lastView); scrollTo(0, y);
+  } catch (e) {}
+}
+function mobSp(m, size = 64) {
+  if (m && m.g && GIF.ready && GIF.idx[m.id]) {
+    const [w, h] = m.g; let k = Math.min(size / w, size / h, 2); if (k > 1) k = Math.min(k, size >= 100 ? 2 : 1.5);
+    return `<span class="spb" style="width:${size}px;height:${size}px"><img src="${gifUrl(m.id)}" alt="" width="${Math.round(w * k)}" height="${Math.round(h * k)}"></span>`;
+  }
+  if (!m || m.sp < 0 || !m.bb) return `<span class="sp" style="width:${size}px;height:${size}px;border-radius:50%;background:#2a2450"></span>`;
+  const [x, y, w, h] = m.bb, k = Math.min(size / w, size / h, size >= 100 ? 1.4 : 1.8);
+  const col = m.sp % 25, row = Math.floor(m.sp / 25);
+  return `<span class="spb" style="width:${size}px;height:${size}px"><span class="sp" style="width:${(w * k).toFixed(1)}px;height:${(h * k).toFixed(1)}px;background-image:url(img/mobs.webp);background-size:${(2800 * k).toFixed(1)}px;background-position:-${((col * 112 + x) * k).toFixed(1)}px -${((row * 112 + y) * k).toFixed(1)}px" aria-hidden="true"></span></span>`;
+}
+function itSp(i, size = 24) {
+  if (!i || i.sp < 0) return `<span class="ic" style="width:${size}px;height:${size}px;border-radius:6px;background:#2a2450"></span>`;
+  const k = size / 24, col = i.sp % 70, row = Math.floor(i.sp / 70);
+  return `<span class="ic" style="width:${size}px;height:${size}px;background-image:url(img/items.webp);background-size:${1680 * k}px;background-position:-${col * 24 * k}px -${row * 24 * k}px;${k > 1 ? 'image-rendering:pixelated' : ''}" aria-hidden="true"></span>`;
+}
+const weak = m => EL.map((e, i) => [e, m.mod[i]]).filter(x => x[1] > 100).sort((a, b) => b[1] - a[1]);
+const bossChip = m => m.b === 2 ? '<span class="chip mvp">MVP</span>' : m.b === 1 ? '<span class="chip mini">Chefe</span>' : '';
+const elChip = (e, lv) => `<span class="chip" style="color:${ELC[e] || '#fff'}">${esc(e)}${lv ? ' ' + lv : ''}</span>`;
+const mobLink = m => `<a href="#mob-${m.id}">${esc(m.n)}</a>`;
+const itLink = i => i ? `<a href="#item-${i.id}">${esc(i.n)}</a>` : '';
+const respawn = min => min >= 60 ? (min % 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min / 60}h`) : `${min} min`;
+const natural = m => m.mp.filter(x => !isInst(x[0]) && x[1] > 0);
+
+// ---------- carga ----------
+async function getJSON(url, onBytes) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(); const parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes(value.length); }
+  const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+async function boot() {
+  let got = 0;
+  const tick = b => { got += b; $('#ltxt').textContent = fmt(Math.round(got / 1024)) + ' KB de cerca de 2.700 KB'; $('#lbar').style.width = Math.min(100, got / 27000) + '%'; };
+  try {
+    [MOBS, ITEMS, MAPS, BUILDS, BA, QUESTS, PETS] = await Promise.all(['data/mobs.json', 'data/items.json', 'data/maps.json', 'data/builds.json', 'data/ba.json', 'data/quests.json', 'data/pets.json'].map(u => getJSON(u, tick)));
+  } catch (e) { $('#loading').innerHTML = '<h2>Não consegui carregar os dados.</h2><p class="muted">Recarregue a página.</p>'; return; }
+  for (const m of MOBS) {
+    MB.set(m.id, m);
+    for (const [iid, r] of m.dr) { if (!DROPS.has(iid)) DROPS.set(iid, []); DROPS.get(iid).push([m, r]); }
+    for (const [c, n, r] of m.mp) { if (!ONMAP.has(c)) ONMAP.set(c, []); ONMAP.get(c).push([m, n, r]); }
+  }
+  for (const i of ITEMS) {
+    IT.set(i.id, i);
+    for (const s of i.src) for (const [mid] of s[5]) { if (!USED.has(mid)) USED.set(mid, new Set()); USED.get(mid).add(i.id); }
+  }
+  for (const v of DROPS.values()) v.sort((a, b) => b[1] - a[1]);
+  $('#loading').remove();
+  buildIndex();
+  route();
+  setInterval(tickAll, 15000); tickAll();
+  loadGifs();
+}
+
+// ---------- modalidade ----------
+function paintRate() { document.querySelectorAll('.rate button').forEach(b => b.classList.toggle('on', +b.dataset.r === RATE)); }
+document.querySelectorAll('.rate button').forEach(b => b.onclick = () => { RATE = +b.dataset.r; store.set('mr-rate', RATE); paintRate(); RENDERED.clear(); route(); });
+paintRate();
+
+// ---------- rotas ----------
+const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'agenda', 'sistemas', 'bonus'];
+const RENDERED = new Set();
+let lastView = 'inicio';
+function show(v) {
+  lastView = v;
+  for (const x of VIEWS) $('#v-' + x).classList.toggle('on', x === v);
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + v));
+  if (!RENDERED.has(v)) { RENDER[v](); RENDERED.add(v); }
+}
+function route() {
+  if (!MOBS.length) return;
+  const h = decodeURIComponent(location.hash.slice(1)) || 'inicio';
+  let m;
+  closeModal(true);
+  if (VIEWS.includes(h)) { show(h); scrollTo(0, 0); return; }
+  if ((m = h.match(/^mob-(\d+)$/)) && MB.has(+m[1])) { show(lastView); openMob(MB.get(+m[1])); return; }
+  if ((m = h.match(/^item-(\d+)$/)) && IT.has(+m[1])) { show(lastView); openItem(IT.get(+m[1])); return; }
+  if ((m = h.match(/^mapa-(.+)$/)) && ONMAP.has(m[1])) { show(lastView); openMap(m[1]); return; }
+  if ((m = h.match(/^quest-(\d+)$/)) && IT.has(+m[1])) { show(lastView === 'inicio' ? 'quests' : lastView); openQuest(+m[1]); return; }
+  if ((m = h.match(/^acesso-(.+)$/)) && QUESTS.acc.some(a => a.k === m[1])) { show('acesso'); openAccess(m[1]); return; }
+  if ((m = h.match(/^pet-(\d+)$/)) && PETS.some(p => p.mob === +m[1])) { show('pets'); openPet(+m[1]); return; }
+  if ((m = h.match(/^build-(.+)$/))) { show('builds'); pickClass(m[1]); scrollTo(0, 0); return; }
+  if ((m = h.match(/^sis-(.+)$/))) { show('sistemas'); const el = document.getElementById('w-' + m[1]); if (el) el.scrollIntoView(); return; }
+  show('inicio');
+}
+addEventListener('hashchange', route);
+
+// ---------- modal ----------
+function openModal(html) { $('#mbody').innerHTML = html; $('#modal').classList.add('on'); $('#modal').scrollTop = 0; document.body.style.overflow = 'hidden'; $('#mclose').focus(); }
+function closeModal(silent) {
+  if (!$('#modal').classList.contains('on')) return;
+  $('#modal').classList.remove('on'); document.body.style.overflow = '';
+  if (!silent && /^#(mob|item|mapa|quest|acesso|pet)-/.test(location.hash)) history.replaceState(null, '', '#' + lastView);
+}
+$('#mclose').onclick = () => closeModal();
+$('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); $('#sres').classList.remove('on'); } });
+
+const MCSS = `<style>
+.mh{display:flex;gap:18px;align-items:flex-end;padding:22px 22px 16px;border-bottom:1px solid var(--line);background:var(--card);border-radius:18px 18px 0 0}
+.mh h2{font-size:clamp(24px,4vw,34px)}.mh .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mb{padding:18px 22px 24px;display:grid;gap:22px}
+.mb h3{font-size:18px;margin-bottom:10px;color:var(--moon)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.stats b{display:block;font-size:19px}.stats span{color:var(--dim);font-size:13px}
+.ebars{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 18px}
+.eb{display:grid;grid-template-columns:86px 1fr 46px;align-items:center;gap:8px;font-size:14px}.eb i{display:block;height:9px;border-radius:9px;background:var(--line);overflow:hidden}.eb i b{display:block;height:100%}
+.dl{display:grid;gap:6px}.dl a,.dl div.r{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;background:var(--card);text-decoration:none;color:var(--ink)}
+.dl .rt{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.dl .card4{outline:1px solid var(--moon)}
+.desc{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:12px 14px;margin:0;font:15px/1.5 "Nunito Sans",sans-serif}
+.mat{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.mat a{display:inline-flex;gap:4px;align-items:center;background:var(--bg);border-radius:8px;padding:2px 8px;font-size:14px;text-decoration:none;color:var(--ink)}
+</style>`;
+
+function openMob(m) {
+  const w = weak(m);
+  const top = w[0];
+  const nat = m.mp;
+  const drops = m.dr.map(([iid, r]) => { const i = IT.get(iid); if (!i) return ''; return `<a href="#item-${i.id}" class="${i.t === 'Carta' ? 'card4' : ''}">${itSp(i)}<span>${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</span><span class="rt">${rateTxt(r)}</span></a>`; }).join('');
+  const maps = nat.map(([c, n, r]) => `<a href="#mapa-${encodeURIComponent(c)}"><span>${esc(mapName(c))} <span class="muted small">${esc(c)}</span></span><span class="rt">${n ? n + '×' : ''}${r ? ' · nasce a cada ' + respawn(r) : ''}</span></a>`).join('');
+  const isM = m.b === 2 && natural(m).some(x => x[2] >= 10);
+  openModal(MCSS + `<div class="mh">${mobSp(m, 112)}<div><h2>${esc(m.n)}</h2><div class="chips"><span class="chip">Nv ${m.lv}</span>${bossChip(m)}${elChip(m.e, m.el)}<span class="chip">${esc(m.r)}</span><span class="chip">${esc(m.s)}</span>${m.ag === 1 ? '<span class="chip ag">Agressivo</span>' : m.ag === 0 ? '<span class="chip">Passivo</span>' : ''}</div></div></div>
+  <div class="mb">
+   <div class="stats">
+    <div><b>${fmt(m.hp)}</b><span>HP</span></div>
+    <div><b>${fmt(m.be * RATE)}</b><span>EXP base (${RATE}x)</span></div>
+    <div><b>${fmt(m.je * RATE)}</b><span>EXP classe (${RATE}x)</span></div>
+    ${m.mx ? `<div><b>${fmt(m.mx)}</b><span>EXP de MVP</span></div>` : ''}
+    <div><b>${fmt(m.a[0])} a ${fmt(m.a[1])}</b><span>ATQ</span></div>
+    <div><b>${m.d[0]} / ${m.d[1]}</b><span>DEF / DEFM</span></div>
+    <div><b>${m.fl + 20}</b><span>Precisão para acertar 100%</span></div>
+    <div><b>${m.hit + 75}</b><span>Esquiva para desviar 95%</span></div>
+    <div><b>${m.rg > 3 ? 'Distância (' + m.rg + ')' : 'Corpo a corpo'}</b><span>Alcance</span></div>
+   </div>
+   <div><h3>Dano que ele toma por elemento</h3>${top ? `<p class="small muted" style="margin:0 0 10px">Bata com <b style="color:${ELC[top[0]]}">${esc(top[0])}</b> (${top[1]}%). Flecha: ${esc(ARROW[top[0]] || '-')}.</p>` : ''}
+    <div class="ebars">${EL.map((e, i) => `<div class="eb"><span>${esc(e)}</span><i><b style="width:${Math.min(100, m.mod[i] / 2)}%;background:${m.mod[i] > 100 ? 'var(--green)' : m.mod[i] < 100 ? 'var(--red)' : 'var(--dim)'}"></b></i><span class="num">${m.mod[i]}%</span></div>`).join('')}</div></div>
+   ${isM ? `<div><button class="btn pri" data-kill="${m.id}">Morreu agora: iniciar timer</button></div>` : ''}
+   <div><h3>Drops · ${RATE}x</h3><div class="dl">${drops || '<p class="muted">Sem drops.</p>'}</div></div>
+   <div><h3>Onde nasce</h3><div class="dl">${maps || '<p class="muted">Não nasce em mapa (evento, invocação ou instância).</p>'}</div>
+    ${m.inst.length ? `<p class="small muted">Instâncias: ${m.inst.map(esc).join(' · ')}</p>` : ''}</div>
+   ${m.sk.length ? `<div><h3>Habilidades</h3><div style="display:flex;flex-wrap:wrap;gap:6px">${m.sk.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div></div>` : ''}
+  </div>`);
+  const kb = document.querySelector('[data-kill]');
+  if (kb) kb.onclick = () => { killPrompt(m); };
+}
+
+function openItem(i) {
+  const drops = (DROPS.get(i.id) || []).map(([m, r]) => {
+    const w = weak(m)[0]; const nm = natural(m).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    return `<a href="#mob-${m.id}">${mobSp(m, 40)}<span><b>${esc(m.n)}</b> ${bossChip(m)} <span class="muted small">nv ${m.lv} · ${esc(m.e)}${m.el} ${w ? '· fraco a ' + esc(w[0]) : ''}</span><br><span class="small muted">${nm.length ? nm.map(x => esc(mapName(x[0])) + ' (' + esc(x[0]) + ')').join(' · ') : 'sem mapa fixo'}</span></span><span class="rt">${rateTxt(r)}</span></a>`;
+  }).join('');
+  const src = i.src.map(s => `<div class="r" style="display:block"><b>${esc(s[0])}</b>${s[1] ? ' · ' + esc(s[1]) : ''} ${s[2] ? `<span class="muted small">${esc(s[2])}</span>` : ''}${s[3] ? `<div class="small muted">${esc(s[3])}</div>` : ''}${s[4] ? `<div class="small">${fmt(s[4])} zeny</div>` : ''}${s[5].length ? `<div class="mat">${s[5].map(([id, c]) => { const x = IT.get(id); return x ? `<a href="#item-${id}">${itSp(x)}${c}× ${esc(x.n)}</a>` : ''; }).join('')}</div>` : ''}</div>`).join('');
+  const used = [...(USED.get(i.id) || [])].map(id => IT.get(id)).filter(Boolean).slice(0, 30);
+  const facts = [i.t, i.st, i.loc.join(', '), i.sl ? i.sl + ' slot' + (i.sl > 1 ? 's' : '') : '', i.a ? 'ATQ ' + i.a : '', i.m ? 'ATQM ' + i.m : '', i.df ? 'DEF ' + i.df : '', i.wl ? 'Arma nv ' + i.wl : '', i.lv ? 'Nível ' + i.lv : '', i.w ? 'Peso ' + i.w : ''].filter(Boolean);
+  openModal(MCSS + `<div class="mh">${itSp(i, 72)}<div><h2>${esc(i.n)}</h2><div class="chips">${facts.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div></div></div>
+  <div class="mb">
+   ${QUESTS.cats.some(c => c.q.some(q => q.id === i.id)) ? `<div><a class="btn pri" href="#quest-${i.id}">Ver a quest deste item</a></div>` : ''}
+   ${i.d ? `<pre class="desc">${esc(i.d)}</pre>` : ''}
+   <div><h3>Quem dropa · ${RATE}x</h3><div class="dl">${drops || '<p class="muted">Nenhum monstro dropa.</p>'}</div></div>
+   ${src ? `<div><h3>Outras fontes</h3><div class="dl">${src}</div></div>` : ''}
+   ${i.box.length ? `<div><h3>Sai de caixas</h3><p class="muted">${i.box.map(esc).join(' · ')}</p></div>` : ''}
+   ${used.length ? `<div><h3>Usado para fazer</h3><div class="mat">${used.map(x => `<a href="#item-${x.id}">${itSp(x)}${esc(x.n)}</a>`).join('')}</div></div>` : ''}
+   ${i.buy ? `<p class="small muted">Preço de loja: ${fmt(i.buy)} zeny · venda ${fmt(Math.floor(i.buy / 2))}</p>` : ''}
+  </div>`);
+}
+
+function openMap(c) {
+  const list = (ONMAP.get(c) || []).slice().sort((a, b) => b[1] - a[1]);
+  openModal(MCSS + `<div class="mh"><div><h2>${esc(mapName(c))}</h2><div class="chips"><span class="chip">${esc(c)}</span><span class="chip">${list.length} monstros</span></div></div></div>
+  <div class="mb"><div class="dl">${list.map(([m, n, r]) => `<a href="#mob-${m.id}">${mobSp(m, 48)}<span><b>${esc(m.n)}</b> ${bossChip(m)} <span class="muted small">nv ${m.lv} · ${fmt(m.hp)} HP · ${esc(m.r)} · ${esc(m.e)}${m.el}${m.ag === 1 ? ' · agressivo' : ''}</span><br><span class="small muted">EXP ${fmt(m.be * RATE)} / ${fmt(m.je * RATE)}${weak(m)[0] ? ' · fraco a ' + esc(weak(m)[0][0]) : ''}</span></span><span class="rt">${n}×${r >= 10 ? ' · ' + respawn(r) : ''}</span></a>`).join('')}</div></div>`);
+}
+
+// ---------- busca global ----------
+let IDX = [];
+function buildIndex() {
+  IDX = [];
+  for (const m of MOBS) IDX.push({k: norm(m.n), l: m.n, h: '#mob-' + m.id, t: m.b === 2 ? 'MVP' : 'Monstro', s: 'nv ' + m.lv, sp: () => mobSp(m, 32), w: m.b === 2 ? 3 : 2});
+  const QSET = new Set(QUESTS.cats.flatMap(c => c.q.map(q => q.id)));
+  for (const i of ITEMS) IDX.push({k: norm(i.n), l: i.n, h: (QSET.has(i.id) ? '#quest-' : '#item-') + i.id, t: i.t === 'Carta' ? 'Carta' : 'Item', s: i.t, sp: () => itSp(i), w: i.t === 'Carta' ? 2 : 1});
+  for (const [c, n] of Object.entries(MAPS)) if (ONMAP.has(c)) IDX.push({k: norm(n + ' ' + c), l: n, h: '#mapa-' + encodeURIComponent(c), t: 'Mapa', s: c, sp: () => '<span class="ic"></span>', w: 2});
+  for (const c of BUILDS) IDX.push({k: norm(c.cls + ' ' + c.path.join(' ') + ' ' + c.builds.map(b => b.name).join(' ')), l: c.cls, h: '#build-' + c.key, t: 'Build', s: c.builds.map(b => b.name).join(' · '), sp: () => '<span class="ic"></span>', w: 4});
+  for (const a of QUESTS.acc) IDX.push({k: norm('acesso quest ' + a.t + ' ' + a.sub + ' ' + a.maps.join(' ')), l: 'Acesso: ' + a.t, h: '#acesso-' + a.k, t: 'Quest de acesso', s: a.sub, sp: () => '<span class="ic"></span>', w: 4});
+  for (const p of PETS) { const m = MB.get(p.mob); if (m) IDX.push({k: norm('pet ' + m.n + ' ' + p.b), l: 'Pet: ' + m.n, h: '#pet-' + p.mob, t: 'Pet', s: petBonus(p), sp: () => mobSp(m, 32), w: 4}); }
+  for (const w of window.WIKI) IDX.push({k: norm(w.t + ' ' + w.tags + ' ' + w.rows.map(r => r[0]).join(' ')), l: w.t, h: '#sis-' + w.id, t: 'Sistema', s: w.rows.slice(0, 2).map(r => r[0]).join(' · '), sp: () => '<span class="ic"></span>', w: 4});
+}
+let sel = -1, hits = [];
+function search(q) {
+  const n = norm(q).trim();
+  if (n.length < 2) { $('#sres').classList.remove('on'); return; }
+  const words = n.split(/\s+/);
+  hits = IDX.filter(e => words.every(w => e.k.includes(w))).map(e => ({e, sc: (e.k.startsWith(n) ? 10 : 0) + (norm(e.l) === n ? 20 : 0) + e.w - e.l.length / 60})).sort((a, b) => b.sc - a.sc).slice(0, 40).map(x => x.e);
+  sel = -1;
+  $('#sres').innerHTML = hits.length ? hits.map((e, k) => `<a href="${e.h}" data-k="${k}">${e.sp()}<span>${esc(e.l)}</span><em>${esc(e.t)}<br>${esc(e.s)}</em></a>`).join('') : '<a>Nada encontrado.</a>';
+  $('#sres').classList.add('on');
+}
+$('#q').addEventListener('input', e => search(e.target.value));
+$('#q').addEventListener('focus', e => { if (e.target.value) search(e.target.value); });
+$('#q').addEventListener('keydown', e => {
+  const as = [...document.querySelectorAll('#sres a[data-k]')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(as.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); as.forEach((a, k) => a.classList.toggle('act', k === sel)); as[sel]?.scrollIntoView({block: 'nearest'}); }
+  if (e.key === 'Enter' && hits.length) { location.hash = hits[Math.max(0, sel)].h; $('#sres').classList.remove('on'); e.target.blur(); }
+});
+$('#sres').addEventListener('click', () => $('#sres').classList.remove('on'));
+document.addEventListener('click', e => { if (!e.target.closest('.search')) $('#sres').classList.remove('on'); });
+
+// ---------- horários (Brasília, UTC-3) ----------
+const BRT = 3 * 3600e3;
+const DOW = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function occurrences(fromMs, days) {
+  const out = []; const b = new Date(fromMs - BRT);
+  for (let d = -1; d <= days; d++) {
+    const day = new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate() + d));
+    for (const ev of window.AGENDA) {
+      if (!ev.dow.includes(day.getUTCDay())) continue;
+      const [h1, m1] = ev.ini.split(':').map(Number), [h2, m2] = ev.fim.split(':').map(Number);
+      const s = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h1, m1) + BRT;
+      const f = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h2, m2) + BRT;
+      if (f > fromMs) out.push({ev, s, f, dow: day.getUTCDay()});
+    }
+  }
+  return out.sort((a, b) => a.s - b.s);
+}
+function dur(ms) {
+  ms = Math.max(0, ms); const m = Math.round(ms / 60000);
+  if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60); if (h < 48) return h + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : '');
+  return Math.round(h / 24) + ' dias';
+}
+const hhmm = ms => { const d = new Date(ms - BRT); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+const dayTxt = (ms) => { const now = Date.now(); const a = new Date(now - BRT), b = new Date(ms - BRT); const diff = Math.round((Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 864e5); return diff === 0 ? 'hoje' : diff === 1 ? 'amanhã' : DOW[b.getUTCDay()]; };
+
+// ---------- timers de MVP e instâncias ----------
+let TIMERS = store.get('mr-timers', []);
+let INSTD = store.get('mr-inst', {});
+const saveT = () => store.set('mr-timers', TIMERS);
+function killPrompt(m) {
+  const spots = natural(m).filter(x => x[2] >= 10);
+  const nowHM = hhmm(Date.now());
+  openModal(MCSS + `<style>.kq{display:flex;flex-wrap:wrap;gap:6px}.kq button.on{background:var(--lav2);border-color:var(--lav2);color:#fff}
+   .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.kp div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kp b{display:block;font-size:26px;font-family:var(--px);color:var(--moon)}.kp span{color:var(--dim);font-size:14px}
+   .kf label{display:block;font-weight:800;margin-bottom:6px}.kf select,.kf input{height:44px;border-radius:11px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}</style>
+   <div class="mh">${mobSp(m, 80)}<div><h2>${esc(m.n)} morreu</h2><p class="muted" style="margin:6px 0 0">Diga onde e a que horas. O guia calcula quando ele volta.</p></div></div>
+   <div class="mb kf">
+    <div><label for="kmap">Mapa</label><select id="kmap">${spots.map((x, k) => `<option value="${k}">${esc(mapName(x[0]))} (${esc(x[0])}) · respawn ${respawn(x[2])}</option>`).join('')}</select></div>
+    <div><label>Quando morreu</label><div class="kq" id="kq">${[[0, 'Agora'], [5, 'Há 5 min'], [10, 'Há 10 min'], [15, 'Há 15 min'], [30, 'Há 30 min'], [60, 'Há 1 hora']].map(([v, t]) => `<button class="btn sm ${v ? '' : 'on'}" data-ago="${v}">${t}</button>`).join('')}</div></div>
+    <div style="max-width:260px"><label for="ktime">Ou o horário exato (Brasília)</label><input id="ktime" type="time" value="${nowHM}"></div>
+    <div class="kp"><div><span>Morreu às</span><b id="kd">--:--</b></div><div><span>Pode nascer a partir de</span><b id="ka">--:--</b><span id="kin"></span></div><div><span>Com certeza nasceu até</span><b id="kb">--:--</b></div></div>
+    <div><button class="btn pri" id="kok">Salvar timer</button> <span class="small muted">O MVP nasce entre o respawn e 10 minutos depois.</span></div>
+   </div>`);
+  const deathMs = () => {
+    const [h, mi] = ($('#ktime').value || nowHM).split(':').map(Number);
+    const b = new Date(Date.now() - BRT);
+    let t = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), h, mi) + BRT;
+    if (t > Date.now() + 60000) t -= 864e5;
+    return t;
+  };
+  const prev = () => {
+    const x = spots[+$('#kmap').value], d = deathMs(), a = d + x[2] * 60000, b = a + 600000, now = Date.now();
+    $('#kd').textContent = hhmm(d); $('#ka').textContent = hhmm(a); $('#kb').textContent = hhmm(b);
+    $('#kin').textContent = now < a ? 'em ' + dur(a - now) : now < b ? 'janela aberta agora' : 'já passou';
+  };
+  document.querySelectorAll('#kq [data-ago]').forEach(btn => btn.onclick = () => {
+    document.querySelectorAll('#kq button').forEach(z => z.classList.toggle('on', z === btn));
+    $('#ktime').value = hhmm(Date.now() - (+btn.dataset.ago) * 60000); prev();
+  });
+  $('#ktime').addEventListener('input', () => { document.querySelectorAll('#kq button').forEach(z => z.classList.remove('on')); prev(); });
+  $('#kmap').addEventListener('input', prev);
+  prev();
+  $('#kok').onclick = () => {
+    const x = spots[+$('#kmap').value], d = deathMs();
+    TIMERS = TIMERS.filter(t => !(t.id === m.id && t.map === x[0]));
+    TIMERS.push({id: m.id, map: x[0], t: d, r: x[2]}); saveT();
+    toast(`${m.n}: nasce entre ${hhmm(d + x[2] * 60000)} e ${hhmm(d + x[2] * 60000 + 600000)}.`);
+    closeModal(); location.hash = 'mvp'; RENDERED.delete('mvp'); route();
+  };
+}
+function timerState(t) {
+  const a = t.t + t.r * 60000, b = a + 10 * 60000, now = Date.now();
+  return now < a ? {k: 0, txt: 'nasce em ' + dur(a - now), a, b} : now < b ? {k: 1, txt: 'janela aberta, até ' + dur(b - now), a, b} : {k: 2, txt: 'já nasceu (há ' + dur(now - b) + ')', a, b};
+}
+
+// ---------- avisos ----------
+let DESK = null;
+const SENT = new Set(store.get('mr-sent', []));
+function toast(text) { const d = document.createElement('div'); d.textContent = text; $('#toast').append(d); setTimeout(() => d.remove(), 9000); }
+function notifyOnce(key, text) {
+  if (SENT.has(key)) return; SENT.add(key); store.set('mr-sent', [...SENT].slice(-300));
+  toast(text);
+  const prefs = store.get('mr-notif', {woe: true, bg: true, mvp: true, inst: true});
+  if (DESK?.notification && prefs[key.split(':')[0]] !== false) DESK.notification.show({body: text.slice(0, 300)}).catch(() => {});
+  if (window.moonDesk && prefs[key.split(':')[0]] !== false) window.moonDesk.notify(text.slice(0, 300));
+}
+function tickAll() {
+  const now = Date.now();
+  for (const o of occurrences(now, 1)) {
+    const kind = o.ev.tipo;
+    if (o.s - now <= 15 * 60000 && o.s > now) notifyOnce(`${kind}:${o.ev.k}:${o.s}:15`, `${o.ev.t} começa em ${dur(o.s - now)} (${hhmm(o.s)}).`);
+    if (now >= o.s && now < o.s + 5 * 60000) notifyOnce(`${kind}:${o.ev.k}:${o.s}:0`, `Começou: ${o.ev.t}. Até ${hhmm(o.f)}.`);
+  }
+  for (const t of TIMERS) {
+    const s = timerState(t); const m = MB.get(t.id);
+    if (m && s.k === 1) notifyOnce(`mvp:${t.id}:${t.map}:${t.t}`, `${m.n} pode nascer agora em ${mapName(t.map)} (${t.map}).`);
+  }
+  for (const it of window.INST) {
+    const d = INSTD[it.k]; if (!d) continue;
+    const ok = d + it.cd * 60000;
+    if (now >= ok && now < ok + 3600e3) notifyOnce(`inst:${it.k}:${d}`, `${it.t} liberado de novo.`);
+  }
+  TIMERS = TIMERS.filter(t => now < t.t + t.r * 60000 + 6 * 3600e3); saveT();
+  if ($('#v-mvp').classList.contains('on')) paintTimers();
+  if ($('#v-agenda').classList.contains('on')) paintAgenda();
+  if ($('#v-inicio').classList.contains('on')) paintNow();
+  setTray();
+}
+function nextEventText() {
+  const now = Date.now(); const o = occurrences(now, 7)[0];
+  if (!o) return '';
+  return now >= o.s ? `Agora: ${o.ev.t}` : `${o.ev.t} · ${dayTxt(o.s)} ${hhmm(o.s)}`;
+}
+function setTray() {
+  if (window.moonDesk) { window.moonDesk.setTray(nextEventText() || 'Moonlight'); return; }
+  if (!DESK?.tray) return;
+  const now = Date.now(); const o = occurrences(now, 7)[0];
+  const t = o ? (now >= o.s ? 'Agora: ' + o.ev.t.split(' · ')[0] : o.ev.t.split(' · ')[0] + ' em ' + dur(o.s - now)) : 'Moonlight';
+  DESK.permissions?.state('menu-bar').then(st => { if (st === 'granted') DESK.tray.set({icon: moonIcon(36, true), title: t.slice(0, 30), toolTip: nextEventText().slice(0, 100), click: () => DESK.window.show()}).catch(() => {}); }).catch(() => {});
+}
+function moonIcon(px, mono) {
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+  if (!mono) { g.fillStyle = '#0c0a1a'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, px, px, px * .22) : g.rect(0, 0, px, px); g.fill(); }
+  g.fillStyle = mono ? '#000' : '#f3dc94'; g.beginPath(); g.arc(px * .5, px * .5, px * .36, 0, 7); g.fill();
+  g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(px * .66, px * .38, px * .32, 0, 7); g.fill();
+  if (!mono) { g.globalCompositeOperation = 'source-over'; g.fillStyle = '#a58bff'; g.beginPath(); g.arc(px * .78, px * .7, px * .05, 0, 7); g.fill(); }
+  return c.toDataURL('image/png');
+}
+async function deskInit() {
+  try {
+    DESK = await window.claude?.use?.('desktop');
+  } catch (e) { DESK = null; }
+  if (DESK?.app) { DESK.app.dock.setIcon(moonIcon(256, false)).catch(() => {}); setTray(); }
+  if ($('#v-agenda').classList.contains('on')) paintDesk();
+}
+deskInit();
+
+// ---------- views ----------
+const RENDER = {};
+
+RENDER.inicio = () => {
+  const crew = ['Orc Herói', 'Drácula', 'Bafomé', 'Flor do Luar', 'Doppelganger', 'Eddga', 'Maya', 'Faraó'].map(n => MOBS.find(m => m.n === n && m.g)).filter(Boolean);
+  const mvps = MOBS.filter(m => m.b === 2).length;
+  $('#v-inicio').innerHTML = `<style>
+  #v-inicio{padding-top:0}
+  .hero{position:relative;background:#120c30 url(img/ceu.png) center bottom/cover;border-bottom:2px solid var(--line);overflow:hidden}
+  .hero .wrap{position:relative;min-height:min(560px,82vh);display:grid;grid-template-columns:1.2fr .8fr;align-items:center;gap:20px;padding-top:34px;padding-bottom:150px}
+  .hero h1{font-size:clamp(46px,8vw,92px);color:var(--moon);text-shadow:6px 6px 0 #1e1050;line-height:1}
+  .hero h1 small{display:block;font-size:clamp(16px,2.2vw,22px);color:#e3dbff;text-shadow:3px 3px 0 #1e1050;margin-top:14px;font-weight:400}
+  .hero p{color:#e3dbff;font-size:18px;max-width:46ch;margin:18px 0 0;text-shadow:2px 2px 0 #120a30}
+  .hero .emb{justify-self:center;image-rendering:pixelated;width:min(300px,60vw);height:auto;filter:drop-shadow(0 0 40px #ffd27a55)}
+  .crew{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;align-items:flex-end;gap:clamp(4px,2vw,26px);padding:0 10px}
+  .crew a{display:block;transition:transform .2s}.crew a:hover{transform:translateY(-6px)}
+  .now{margin:24px auto 0;display:grid;gap:8px}
+  .now a,.now div{display:flex;gap:10px;align-items:center;padding:12px 14px;background:var(--card);border:2px solid var(--line);color:var(--ink);text-decoration:none;flex-wrap:wrap}
+  .now .live{border-color:var(--green)}.now b{color:var(--green);font-family:var(--px)}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px;margin-top:30px}
+  .tile{display:block;padding:18px;background:var(--card);border:2px solid var(--line);text-decoration:none;color:var(--ink)}
+  .tile:hover{border-color:var(--moon)}.tile b{display:block;font-size:30px;color:var(--moon);text-shadow:3px 3px 0 #120a30}.tile span{color:var(--dim)}
+  @media(max-width:820px){.hero .wrap{grid-template-columns:1fr;text-align:center}.hero .emb{order:-1;width:170px}.hero p{margin-inline:auto}}
+  </style>
+  <div class="hero"><div class="wrap"><div>
+   <h1>moonlight<small>o guia da guild no MoonRO</small></h1>
+   <p>Database com sprites, timer de MVP, builds, onde upar, agenda de WoE e BG e a rádio do jogo.</p>
+  </div><img class="emb" src="img/emblema.gif" width="192" height="192" alt="Emblema da Moonlight"></div>
+  <div class="crew">${crew.map(m => `<a href="#mob-${m.id}" title="${esc(m.n)}">${mobSp(m, 120)}</a>`).join('')}</div></div>
+  <div class="wrap"><div class="now" id="now"></div>
+  <div class="tiles">
+   <a class="tile" href="#monstros"><b>${fmt(MOBS.length)}</b><span>monstros com drops, mapas e fraquezas</span></a>
+   <a class="tile" href="#itens"><b>${fmt(ITEMS.length)}</b><span>itens e cartas com quem dropa e onde trocar</span></a>
+   <a class="tile" href="#mvp"><b>${mvps}</b><span>MVPs com respawn e timer da guild</span></a>
+   <a class="tile" href="#builds"><b>${BUILDS.length}</b><span>classes com build, skills e equipamento</span></a>
+   <a class="tile" href="#upar"><b>1 a 99</b><span>onde upar no seu nível e as Quests de LVL</span></a>
+   <a class="tile" href="#sistemas"><b>${window.WIKI.length}</b><span>sistemas do servidor explicados</span></a>
+  </div></div>`;
+  paintNow();
+};
+function paintNow() {
+  const el = $('#now'); if (!el) return;
+  const now = Date.now();
+  const ev = occurrences(now, 7).slice(0, 3).map(o => `<a href="#agenda" class="${now >= o.s ? 'live' : ''}"><span>${now >= o.s ? '<b>Agora</b> · ' : ''}${esc(o.ev.t)}</span><span class="muted" style="margin-left:auto">${now >= o.s ? 'até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}</span></a>`).join('');
+  const tm = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m && x.s.k < 2).sort((a, b) => a.s.a - b.s.a).slice(0, 3).map(x => `<a href="#mvp">${mobSp(x.m, 32)}<span>${esc(x.m.n)} <span class="muted small">${esc(x.t.map)}</span></span><span class="muted" style="margin-left:auto">${x.s.txt}</span></a>`).join('');
+  el.innerHTML = ev + tm;
+}
+
+// Monstros
+RENDER.monstros = () => {
+  const f = store.get('mr-fm', {q: '', tp: '', r: '', e: '', s: '', o: 'lv'});
+  $('#v-monstros').innerHTML = `<style>
+  .mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+  .mc{display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink)}
+  .mc:hover{border-color:var(--lav)}.mc b{display:block;line-height:1.2}.mc .small{color:var(--dim)}
+  </style><div class="wrap">
+  <h2 class="h2">Monstros</h2><p class="lead">Clique para ver drops com chance na sua modalidade, mapas, respawn e a tabela de dano por elemento.</p>
+  <div class="filters">
+   <input id="mq" type="search" placeholder="Nome do monstro" value="${esc(f.q)}" aria-label="Nome">
+   <select id="mtp" aria-label="Tipo"><option value="">Todos</option><option value="2">MVP</option><option value="1">Chefe</option><option value="0">Normal</option></select>
+   <select id="mr" aria-label="Raça"><option value="">Toda raça</option>${RACES.map(x => `<option>${x}</option>`).join('')}</select>
+   <select id="me" aria-label="Elemento"><option value="">Todo elemento</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
+   <select id="ms" aria-label="Tamanho"><option value="">Todo tamanho</option>${SIZES.map(x => `<option>${x}</option>`).join('')}</select>
+   <select id="mo" aria-label="Ordem"><option value="lv">Nível</option><option value="hp">HP</option><option value="exp">EXP</option><option value="eff">EXP por HP</option><option value="n">Nome</option></select>
+  </div><p class="small muted" id="mcount"></p><div class="mg" id="mlist"></div><p style="text-align:center"><button class="btn" id="mmore">Mostrar mais</button></p></div>`;
+  for (const [id, k] of [['mtp', 'tp'], ['mr', 'r'], ['me', 'e'], ['ms', 's'], ['mo', 'o']]) $('#' + id).value = f[k];
+  let lim = 60;
+  const draw = () => {
+    const F = {q: $('#mq').value, tp: $('#mtp').value, r: $('#mr').value, e: $('#me').value, s: $('#ms').value, o: $('#mo').value}; store.set('mr-fm', F);
+    const q = norm(F.q);
+    let L = MOBS.filter(m => (!q || norm(m.n).includes(q)) && (F.tp === '' || m.b === +F.tp) && (!F.r || m.r === F.r) && (!F.e || m.e === F.e) && (!F.s || m.s === F.s));
+    const O = {lv: (a, b) => a.lv - b.lv, hp: (a, b) => b.hp - a.hp, exp: (a, b) => b.be - a.be, eff: (a, b) => b.be / b.hp - a.be / a.hp, n: (a, b) => a.n.localeCompare(b.n)};
+    L.sort(O[F.o]);
+    $('#mcount').textContent = fmt(L.length) + ' monstros';
+    $('#mlist').innerHTML = L.slice(0, lim).map(m => `<a class="mc" href="#mob-${m.id}">${mobSp(m, 64)}<span><b>${esc(m.n)}</b><span class="small">Nv ${m.lv} · ${fmt(m.hp)} HP · ${esc(m.r)}</span><br><span style="display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:4px">${bossChip(m)}${elChip(m.e, m.el)}${m.ag === 1 ? '<span class="chip ag">Agressivo</span>' : ''}</span></span></a>`).join('');
+    $('#mmore').style.display = L.length > lim ? '' : 'none';
+  };
+  ['mq', 'mtp', 'mr', 'me', 'ms', 'mo'].forEach(id => $('#' + id).addEventListener('input', () => { lim = 60; draw(); }));
+  $('#mmore').onclick = () => { lim += 120; draw(); };
+  draw();
+};
+
+// Itens
+RENDER.itens = () => {
+  const types = [...new Set(ITEMS.map(i => i.t))].sort();
+  const locs = ['Topo', 'Meio', 'Baixo', 'Armadura', 'Arma', 'Duas mãos', 'Escudo', 'Capa', 'Sapato', 'Acessório'];
+  const f = store.get('mr-fi', {q: '', t: '', l: '', s: '', o: 'n', d: ''});
+  $('#v-itens').innerHTML = `<style>
+  .il{display:grid;gap:6px}.ir{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
+  .ir:hover{border-color:var(--lav)}.ir .small{color:var(--dim)}.ir .rt{text-align:right;font-size:14px;color:var(--dim)}
+  </style><div class="wrap">
+  <h2 class="h2">Itens e cartas</h2><p class="lead">Busque pelo nome ou pelo efeito. Cada item mostra quem dropa, o mapa, a fraqueza do monstro e as trocas de NPC.</p>
+  <div class="filters">
+   <input id="iq" type="search" placeholder="Nome do item" value="${esc(f.q)}" aria-label="Nome">
+   <input id="idq" type="search" placeholder="Efeito, ex.: Humanoide +20%" value="${esc(f.d)}" aria-label="Efeito">
+   <select id="it" aria-label="Tipo"><option value="">Todo tipo</option>${types.map(x => `<option>${esc(x)}</option>`).join('')}</select>
+   <select id="il" aria-label="Posição"><option value="">Toda posição</option>${locs.map(x => `<option>${x}</option>`).join('')}</select>
+   <select id="is" aria-label="Slots"><option value="">Qualquer slot</option><option value="1">1+ slot</option><option value="2">2+ slots</option><option value="3">3+ slots</option><option value="4">4 slots</option></select>
+   <select id="io" aria-label="Ordem"><option value="n">Nome</option><option value="drop">Mais fácil de dropar</option><option value="a">ATQ</option><option value="df">DEF</option><option value="lv">Nível</option></select>
+  </div><p class="small muted" id="icount"></p><div class="il" id="ilist"></div><p style="text-align:center"><button class="btn" id="imore">Mostrar mais</button></p></div>`;
+  for (const [id, k] of [['it', 't'], ['il', 'l'], ['is', 's'], ['io', 'o']]) $('#' + id).value = f[k];
+  let lim = 80;
+  const best = i => (DROPS.get(i.id) || [])[0];
+  const draw = () => {
+    const F = {q: $('#iq').value, d: $('#idq').value, t: $('#it').value, l: $('#il').value, s: $('#is').value, o: $('#io').value}; store.set('mr-fi', F);
+    const q = norm(F.q), dq = norm(F.d);
+    let L = ITEMS.filter(i => (!q || norm(i.n).includes(q)) && (!dq || norm(i.d).includes(dq)) && (!F.t || i.t === F.t) && (!F.l || i.loc.includes(F.l)) && (!F.s || i.sl >= +F.s));
+    const O = {n: (a, b) => a.n.localeCompare(b.n), a: (a, b) => b.a - a.a, df: (a, b) => b.df - a.df, lv: (a, b) => b.lv - a.lv, drop: (a, b) => (best(b)?.[1] || 0) - (best(a)?.[1] || 0)};
+    L.sort(O[F.o]);
+    $('#icount').textContent = fmt(L.length) + ' itens';
+    $('#ilist').innerHTML = L.slice(0, lim).map(i => { const b = best(i); const fx = (i.d.split('\n').find(x => /[+%]|ignora|chance|aumenta|reduz/i.test(x)) || '').slice(0, 110);
+      return `<a class="ir" href="#item-${i.id}">${itSp(i, 32)}<span><b>${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</b><br><span class="small">${esc([i.t, i.loc[0], fx].filter(Boolean).join(' · '))}</span></span><span class="rt">${b ? esc(b[0].n) + '<br>' + rateTxt(b[1]) : i.src.length ? esc(i.src[0][0]) : ''}</span></a>`; }).join('');
+    $('#imore').style.display = L.length > lim ? '' : 'none';
+  };
+  ['iq', 'idq', 'it', 'il', 'is', 'io'].forEach(id => $('#' + id).addEventListener('input', () => { lim = 80; draw(); }));
+  $('#imore').onclick = () => { lim += 160; draw(); };
+  draw();
+};
+
+// MVP
+RENDER.mvp = () => {
+  $('#v-mvp').innerHTML = `<style>
+  .tl{display:grid;gap:8px;margin-bottom:28px}.tr{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .tr.k1{border-color:var(--green);background:#13261f}.tr.k2{opacity:.6}.tr .big{font-weight:800;font-variant-numeric:tabular-nums}
+  .vg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .vc{padding:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;display:grid;gap:10px}
+  .vc header{all:unset;display:flex;gap:12px;align-items:center}.vc h3{font-size:19px}
+  .vc ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.vc li{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px}
+  @media(max-width:600px){.tr{grid-template-columns:auto 1fr}.tr .act{grid-column:1/-1}}
+  </style><div class="wrap">
+  <h2 class="h2">MVPs e timers</h2><p class="lead">Marque a morte e o guia conta o respawn (base + janela de 10 min) e avisa quando abrir. Os timers ficam salvos neste navegador; no app de desktop chegam como notificação.</p>
+  <div id="timers" class="tl"></div>
+  <div class="filters"><input id="vq" type="search" placeholder="Nome ou mapa" aria-label="Buscar MVP"><select id="ve" aria-label="Fraqueza"><option value="">Qualquer fraqueza</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
+  <select id="vt" aria-label="Tipo"><option value="2">MVPs</option><option value="1">Chefes (mini)</option></select><select id="vo" aria-label="Ordem"><option value="hp">Mais fácil primeiro</option><option value="rs">Respawn mais curto</option><option value="lv">Nível</option></select></div>
+  <div class="vg" id="vlist"></div></div>`;
+  const draw = () => {
+    const q = norm($('#vq').value), e = $('#ve').value, tp = +$('#vt').value, o = $('#vo').value;
+    let L = MOBS.filter(m => m.b === tp && natural(m).length && (!e || m.mod[EL.indexOf(e)] > 100) && (!q || norm(m.n + ' ' + m.mp.map(x => x[0] + ' ' + mapName(x[0])).join(' ')).includes(q)));
+    const minR = m => Math.min(...natural(m).map(x => x[2] || 99999));
+    L.sort(o === 'hp' ? (a, b) => a.hp - b.hp : o === 'rs' ? (a, b) => minR(a) - minR(b) : (a, b) => a.lv - b.lv);
+    $('#vlist').innerHTML = L.map(m => { const w = weak(m)[0];
+      return `<div class="vc"><header>${mobSp(m, 72)}<div><h3><a href="#mob-${m.id}" style="color:var(--ink)">${esc(m.n)}</a></h3><div class="small muted">Nv ${m.lv} · ${fmt(m.hp)} HP · ${esc(m.r)} · ${esc(m.s)}</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${elChip(m.e, m.el)}${w ? `<span class="chip w">Bata ${esc(w[0])} ${w[1]}%</span>` : ''}</div></div></header>
+       <ul>${natural(m).map(x => `<li><span><a href="#mapa-${encodeURIComponent(x[0])}">${esc(mapName(x[0]))}</a> <span class="muted">${esc(x[0])}</span></span><span>${x[2] >= 10 ? respawn(x[2]) : '-'}</span></li>`).join('')}</ul>
+       ${natural(m).some(x => x[2] >= 10) ? `<button class="btn sm pri" data-k="${m.id}">Morreu agora</button>` : ''}</div>`; }).join('') || '<p class="muted">Nenhum.</p>';
+    document.querySelectorAll('#vlist [data-k]').forEach(b => b.onclick = () => killPrompt(MB.get(+b.dataset.k)));
+  };
+  ['vq', 've', 'vt', 'vo'].forEach(id => $('#' + id).addEventListener('input', draw));
+  draw(); paintTimers();
+};
+function paintTimers() {
+  const el = $('#timers'); if (!el) return;
+  const L = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m).sort((a, b) => a.s.k - b.s.k || a.s.a - b.s.a);
+  el.innerHTML = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); });
+  el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; x.t = Date.now(); saveT(); paintTimers(); });
+}
+
+// Builds
+let curClass = null;
+RENDER.builds = () => {
+  $('#v-builds').innerHTML = `<style>
+  .bl{display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:start}
+  .cls{display:grid;gap:4px;position:sticky;top:130px;max-height:calc(100vh - 150px);overflow:auto}
+  .cls button{display:block;text-align:left;padding:9px 12px;border-radius:11px;border:1px solid transparent;background:none;font-weight:700}
+  .cls button span{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+  .cls button.on{background:var(--card);border-color:var(--lav2)}
+  .bt{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}.bt button{min-height:44px;padding:0 16px;border-radius:11px;border:1px solid var(--line);background:var(--bg2);font-weight:700}.bt button.on{background:var(--lav2);border-color:var(--lav2);color:#fff}
+  .sb{display:grid;gap:7px}.sr{display:grid;grid-template-columns:44px 1fr 36px;gap:10px;align-items:center;font-weight:700}.sr i{height:12px;border-radius:9px;background:var(--line);overflow:hidden}.sr i b{display:block;height:100%;background:var(--lav)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+  .sk{display:flex;flex-wrap:wrap;gap:6px}.sk span{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px 9px;font-size:14px}.sk b{color:var(--moon)}
+  .gt td{vertical-align:middle}.gt a{display:inline-flex;gap:6px;align-items:center;text-decoration:none;color:var(--ink)}.gt .cardl a{margin:2px 8px 2px 0}
+  .chg{border-left:3px solid var(--moon);padding:4px 0 4px 12px}
+  @media(max-width:860px){.bl{grid-template-columns:1fr}.cls{position:static;display:flex;overflow-x:auto;max-height:none;padding-bottom:6px}.cls button{flex:none;max-width:200px}.two{grid-template-columns:1fr}}
+  </style><div class="wrap"><h2 class="h2">Builds</h2><p class="lead">Builds do pré-renewal ajustadas ao MoonRO. Atributos com a soma certa de pontos, habilidades por árvore e equipamento: clique em qualquer item para ver quem dropa, o mapa e a fraqueza.</p>
+  <div class="bl"><div class="cls" id="clist">${BUILDS.map(c => `<button data-c="${c.key}">${esc(c.cls)}<span>${esc(c.path.slice(1).join(' › '))}</span></button>`).join('')}</div><div id="cbody"></div></div></div>`;
+  document.querySelectorAll('#clist button').forEach(b => b.onclick = () => { history.replaceState(null, '', '#build-' + b.dataset.c); pickClass(b.dataset.c); });
+  pickClass(curClass || BUILDS[0].key);
+};
+function pickClass(key, bid) {
+  if (!RENDERED.has('builds')) { curClass = key; return; }
+  const c = BUILDS.find(x => x.key === key) || BUILDS[0]; curClass = c.key;
+  document.querySelectorAll('#clist button').forEach(b => b.classList.toggle('on', b.dataset.c === c.key));
+  const b = c.builds.find(x => x.id === bid) || c.builds[0];
+  const gearRow = g => { const i = IT.get(g.i); return `<tr><td class="name">${esc(g.s)}</td><td>${i ? `<a href="#item-${i.id}">${itSp(i)}${esc(i.n)}</a>` : '<span class="muted">qualquer um com slot</span>'}</td><td class="cardl">${g.c.map(id => { const x = IT.get(id); return x ? `<a href="#item-${id}">${itSp(x)}${esc(x.n)}</a>` : ''; }).join('')}</td><td class="small muted">${esc(g.n || '')}</td></tr>`; };
+  const cats = [['grind', 'Para upar'], ['mvp', 'Para MVP'], ['end', 'Endgame']].filter(([k]) => b.gear[k]?.length);
+  $('#cbody').innerHTML = `<div class="card"><h2 style="font-size:clamp(28px,4vw,38px)">${esc(c.cls)}</h2><p class="muted" style="margin:6px 0 12px">${esc(c.path.join(' › '))}</p><p style="margin:0 0 14px;font-size:17px">${esc(c.role)}</p>
+   <div class="chg"><b style="color:var(--moon)">No MoonRO</b>${c.changes.map(x => `<div class="small">${esc(x)}</div>`).join('')}</div></div>
+   <div class="bt">${c.builds.map(x => `<button data-b="${x.id}" class="${x.id === b.id ? 'on' : ''}">${esc(x.name)} <span class="small" style="opacity:.8">· ${esc(x.tag)}</span></button>`).join('')}</div>
+   <div class="grid">
+    <div class="card"><p style="margin:0;font-size:17px">${esc(b.why)}</p></div>
+    <div class="two">
+     <div class="card"><h3 style="font-size:18px;margin-bottom:12px">Atributos</h3><div class="sb">${Object.entries(b.stats).map(([k, v]) => `<div class="sr"><span>${k}</span><i><b style="width:${v / 99 * 100}%"></b></i><span class="num">${v}</span></div>`).join('')}</div><p class="small muted" style="margin:10px 0 0">${c.trans ? 'Transclasse' : 'Classe sem renascimento'}: atributos base, sem bônus de equipamento.</p></div>
+     <div class="card"><h3 style="font-size:18px;margin-bottom:12px">Como jogar</h3><ol style="margin:0;padding-left:20px;display:grid;gap:8px">${b.play.map(p => `<li>${esc(p)}</li>`).join('')}</ol></div>
+    </div>
+    <div class="card"><h3 style="font-size:18px;margin-bottom:12px">Habilidades</h3>${b.tree.map(([t, list]) => `<p class="small muted" style="margin:10px 0 6px">${esc(t.replace(/_/g, ' '))}</p><div class="sk">${list.map(([n, l, mx]) => `<span>${esc(n)} <b>${l}</b>${l < mx ? `<span class="muted">/${mx}</span>` : ''}</span>`).join('')}</div>`).join('')}</div>
+    <div class="card"><h3 style="font-size:18px;margin-bottom:12px">Armas boas</h3><div class="dl" style="display:grid;gap:6px">${b.weapon.map(w => { const i = IT.get(w.i); return i ? `<a href="#item-${i.id}" style="display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none;padding:6px 0;border-bottom:1px solid var(--line)">${itSp(i, 32)}<span><b>${esc(i.n)}</b>${w.n ? `<br><span class="small muted">${esc(w.n)}</span>` : ''}</span></a>` : ''; }).join('')}</div></div>
+    ${cats.map(([k, t]) => `<div class="card"><h3 style="font-size:18px;margin-bottom:8px">Equipamento · ${t}</h3><div class="scroll"><table class="gt stack"><thead><tr><th>Parte</th><th>Item</th><th>Cartas</th><th>Nota</th></tr></thead><tbody>${b.gear[k].map(gearRow).join('')}</tbody></table></div></div>`).join('')}
+    ${b.pets?.length ? `<div class="card"><h3 style="font-size:18px;margin-bottom:8px">Pets que combinam</h3><p style="margin:0">${b.pets.map(esc).join(' · ')}</p></div>` : ''}
+   </div>`;
+  document.querySelectorAll('#cbody [data-b]').forEach(x => x.onclick = () => pickClass(c.key, x.dataset.b));
+}
+
+// Onde upar
+RENDER.upar = () => {
+  const f = store.get('mr-fu', {lv: 50, at: 'Neutro', r: '', p: false, d: true});
+  $('#v-upar').innerHTML = `<style>.ut td{vertical-align:middle}.ut a{color:var(--ink);text-decoration:none;display:inline-flex;gap:8px;align-items:center}</style><div class="wrap">
+  <h2 class="h2">Onde upar</h2><p class="lead">Coloque seu nível e o elemento do seu ataque. A lista ordena os monstros que dão mais EXP por HP para você, já contando o dano extra do elemento. EXP na modalidade ${RATE}x.</p>
+  <div class="filters"><input id="ulv" type="number" min="1" max="99" value="${f.lv}" inputmode="numeric" aria-label="Seu nível" style="flex:0 0 110px">
+   <select id="uat" aria-label="Elemento do seu ataque">${EL.slice(0, 8).map(x => `<option value="${x}">Ataco com ${x}</option>`).join('')}</select>
+   <select id="ur" aria-label="Raça"><option value="">Qualquer raça</option>${RACES.map(x => `<option>${x}</option>`).join('')}</select>
+   <label class="btn"><input id="up" type="checkbox" ${f.p ? 'checked' : ''}> Só passivos</label>
+   <label class="btn"><input id="ud" type="checkbox" ${f.d ? 'checked' : ''}> Ignorar chefes</label></div>
+  <div class="card scroll"><table class="ut"><thead><tr><th>Monstro</th><th class="num">Nv</th><th class="num">HP</th><th class="num">EXP base</th><th class="num">Dano</th><th>Onde</th></tr></thead><tbody id="ulist"></tbody></table></div>
+  <h2 class="h2" style="margin-top:40px;font-size:30px">Quests de LVL</h2><p class="lead">NPC em /navi prontera 170/227. Valores para o pacote de 50; 100 e 150 multiplicam por 2 e 3. Entregas dão a EXP de uma vez.</p>
+  <div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+   <div class="card scroll"><table class="stack"><thead><tr><th>Caçada</th><th>Níveis</th><th class="num">Base</th><th class="num">Classe</th></tr></thead><tbody>${window.QLVL.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td class="num">${fmt(r[2])}</td><td class="num">${fmt(r[3])}</td></tr>`).join('')}</tbody></table></div>
+   <div class="card scroll"><table class="stack"><thead><tr><th>Entrega</th><th>Níveis</th><th class="num">Base</th><th class="num">Classe</th></tr></thead><tbody>${window.QENT.map(r => `<tr><td>${r[1]}× ${esc(r[0])}</td><td>${r[2]}</td><td class="num">${fmt(r[3])}</td><td class="num">${fmt(r[4])}</td></tr>`).join('')}</tbody></table></div>
+  </div></div>`;
+  $('#uat').value = f.at; $('#ur').value = f.r;
+  const draw = () => {
+    const lv = Math.max(1, Math.min(99, +$('#ulv').value || 1)), at = EL.indexOf($('#uat').value), r = $('#ur').value, p = $('#up').checked, d = $('#ud').checked;
+    store.set('mr-fu', {lv, at: EL[at], r, p, d});
+    const L = MOBS.filter(m => m.lv >= lv - 12 && m.lv <= lv + 10 && natural(m).length && (!d || m.b === 0) && (!p || m.ag === 0) && (!r || m.r === r) && m.mod[at] > 0 && m.be > 0)
+      .map(m => ({m, sc: m.be * (m.mod[at] / 100) / m.hp})).sort((a, b) => b.sc - a.sc).slice(0, 40);
+    $('#ulist').innerHTML = L.map(({m}) => { const sp = natural(m).sort((a, b) => b[1] - a[1]).slice(0, 2);
+      return `<tr><td class="name"><a href="#mob-${m.id}">${mobSp(m, 40)}<span><b>${esc(m.n)}</b><br><span class="small muted">${esc(m.r)} · ${esc(m.e)}${m.el}${m.ag === 1 ? ' · agressivo' : ''}</span></span></a></td><td class="num">${m.lv}</td><td class="num">${fmt(m.hp)}</td><td class="num">${fmt(m.be * RATE)}</td><td class="num" style="color:${m.mod[at] > 100 ? 'var(--green)' : m.mod[at] < 100 ? 'var(--red)' : 'inherit'}">${m.mod[at]}%</td><td class="small">${sp.map(x => `<a href="#mapa-${encodeURIComponent(x[0])}">${esc(mapName(x[0]))}</a> <span class="muted">${x[1]}×</span>`).join('<br>')}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nada nessa faixa.</td></tr>';
+  };
+  ['ulv', 'uat', 'ur', 'up', 'ud'].forEach(id => $('#' + id).addEventListener('input', draw));
+  draw();
+};
+
+// Agenda
+RENDER.agenda = () => {
+  $('#v-agenda').innerHTML = `<style>
+  .ag{display:grid;gap:8px}.ae{display:grid;grid-template-columns:110px 1fr auto;gap:14px;align-items:center;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .ae.live{border-color:var(--green);background:#13261f}.ae b.t{font-family:var(--px);font-size:20px;color:var(--moon)}
+  .ae .ty{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .ins{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+  .ins div{padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;gap:8px}
+  @media(max-width:600px){.ae{grid-template-columns:1fr}}
+  </style><div class="wrap">
+  <h2 class="h2">Agenda da semana</h2><p class="lead">Horários de Brasília. Com o guia aberto você recebe avisos 15 minutos antes e no início; instalado como app no computador, vira notificação do Windows ou do Mac e mostra o próximo evento na bandeja.</p>
+  <div id="desk" style="margin-bottom:18px"></div>
+  <div class="ag" id="agl"></div>
+  <h2 class="h2" style="margin-top:40px;font-size:30px">Instâncias e voto</h2><p class="lead">Marque quando fez e veja quando libera de novo.</p>
+  <div class="ins" id="insl"></div></div>`;
+  paintAgenda(); paintDesk();
+};
+function paintAgenda() {
+  const el = $('#agl'); if (!el) return;
+  const now = Date.now();
+  const col = {woe: 'var(--red)', bg: 'var(--blue)'};
+  el.innerHTML = occurrences(now, 7).slice(0, 14).map(o => `<div class="ae ${now >= o.s ? 'live' : ''}"><div><b class="t">${hhmm(o.s)}</b><div class="small muted">${dayTxt(o.s)}</div></div><div><span class="ty" style="background:${col[o.ev.tipo]}"></span><b>${esc(o.ev.t)}</b><div class="small muted">até ${hhmm(o.f)}</div></div><span class="muted">${now >= o.s ? 'acontecendo' : 'em ' + dur(o.s - now)}</span></div>`).join('');
+  const il = $('#insl'); if (!il) return;
+  il.innerHTML = window.INST.map(it => { const d = INSTD[it.k]; const ok = d ? d + it.cd * 60000 : 0;
+    return `<div><b>${esc(it.t)}</b><span class="small muted">Nível ${esc(it.lv)} · volta em ${dur(it.cd * 60000)}</span><span>${!d ? 'Sem registro' : now >= ok ? '<b style="color:var(--green)">Liberado</b>' : 'Libera ' + dayTxt(ok) + ' ' + hhmm(ok) + ' (em ' + dur(ok - now) + ')'}</span><span><button class="btn sm pri" data-did="${it.k}">Fiz agora</button>${d ? ` <button class="btn sm" data-clr="${it.k}">Limpar</button>` : ''}</span></div>`; }).join('');
+  il.querySelectorAll('[data-did]').forEach(b => b.onclick = () => { INSTD[b.dataset.did] = Date.now(); store.set('mr-inst', INSTD); paintAgenda(); });
+  il.querySelectorAll('[data-clr]').forEach(b => b.onclick = () => { delete INSTD[b.dataset.clr]; store.set('mr-inst', INSTD); paintAgenda(); });
+}
+async function paintDesk() {
+  const el = $('#desk'); if (!el) return;
+  const prefs = store.get('mr-notif', {woe: true, bg: true, mvp: true, inst: true});
+  const toggles = `<div class="filters" style="margin:10px 0 0">${[['woe', 'WoE'], ['bg', 'Happy Hour da BG'], ['mvp', 'Timers de MVP'], ['inst', 'Instâncias']].map(([k, t]) => `<label class="btn sm"><input type="checkbox" data-np="${k}" ${prefs[k] !== false ? 'checked' : ''}> ${t}</label>`).join('')}</div>`;
+  if (window.moonDesk) {
+    let su = false; try { su = await window.moonDesk.getStartup(); } catch (e) {}
+    el.innerHTML = `<div class="card"><b>Programa Moonlight instalado.</b> Os avisos chegam como notificação do Windows, e o programa continua na bandeja quando você fecha a janela. <label class="btn sm" style="margin-top:10px"><input type="checkbox" id="dstart" ${su ? 'checked' : ''}> Abrir junto com o Windows</label> <button class="btn sm" id="dupd" style="margin-top:10px">Procurar atualização</button> <span class="small muted" id="dver"></span>${toggles}</div>`;
+    $('#dstart').onchange = e => window.moonDesk.setStartup(e.target.checked);
+    $('#dupd').onclick = () => { window.moonDesk.checkUpdate(); toast('Procurando atualização...'); };
+    fetch('versao-app.json').then(r => r.json()).then(v => { $('#dver').textContent = `Programa ${v.app} · guia versão ${v.guia}. Atualiza sozinho ao abrir.`; }).catch(() => {});
+  } else if (DESK?.notification) {
+    let st = {};
+    try { st = await DESK.permissions.state(); } catch (e) {}
+    const ok = st.notifications === 'granted';
+    el.innerHTML = `<div class="card"><b>App de desktop ativo.</b> ${ok ? 'Notificações ligadas.' : 'Libere as notificações e o ícone na bandeja para receber os avisos.'} ${ok ? '' : '<button class="btn pri sm" id="dperm">Ativar avisos</button>'} ${st.notifications === 'denied' ? '<button class="btn sm" id="dman">Permissões</button>' : ''}${toggles}</div>`;
+    $('#dperm')?.addEventListener('click', () => DESK.permissions.request(['notifications', 'menu-bar']).then(() => { paintDesk(); setTray(); }).catch(() => toast('Não consegui pedir a permissão.')));
+    $('#dman')?.addEventListener('click', () => DESK.permissions.manage().then(paintDesk).catch(() => {}));
+  } else {
+    let s = 'unavailable';
+    try { s = await DESK?.install?.state() || 'unavailable'; } catch (e) {}
+    el.innerHTML = `<div class="card"><b>Quer os avisos mesmo com o guia fechado?</b> ${s === 'available' ? 'Instale como app no computador:' : s === 'installed' ? 'O app já está instalado neste computador.' : 'Instale o programa Moonlight para Windows (peça o arquivo ao líder da guild). Ele roda com ícone próprio, notifica WoE, Happy Hour, MVP e instâncias e fica na bandeja.'} ${s === 'available' ? '<button class="btn pri sm" id="dinst">Instalar app Moonlight</button>' : s === 'installed' && DESK?.install?.open ? '<button class="btn pri sm" id="dopen">Abrir app</button>' : ''}${toggles}</div>`;
+    $('#dinst')?.addEventListener('click', () => DESK.install.request().then(r => { if (r === 'installed') toast('App instalado.'); paintDesk(); }).catch(() => {}));
+    $('#dopen')?.addEventListener('click', () => DESK.install.open().catch(() => {}));
+  }
+  el.querySelectorAll('[data-np]').forEach(c => c.onchange = () => { const p = store.get('mr-notif', {}); p[c.dataset.np] = c.checked; store.set('mr-notif', p); });
+}
+
+// Sistemas
+RENDER.sistemas = () => {
+  $('#v-sistemas').innerHTML = `<style>
+  .sg{columns:2 420px;column-gap:16px}.sg .card{break-inside:avoid;margin-bottom:16px}
+  .sg h3{font-size:21px;margin-bottom:10px;color:var(--moon)}.sg dl{margin:0;display:grid;gap:8px}.sg dt{font-weight:800}.sg dd{margin:0;color:var(--dim)}
+  .toc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+  </style><div class="wrap"><h2 class="h2">Sistemas do MoonRO</h2><p class="lead">Tudo que a wiki oficial explica, resumido. Os /navi funcionam direto no chat do jogo.</p>
+  <div class="toc">${window.WIKI.map(w => `<a class="chip" href="#sis-${w.id}" style="text-decoration:none">${esc(w.t)}</a>`).join('')}</div>
+  <div class="sg">${window.WIKI.map(w => `<div class="card" id="w-${w.id}"><h3>${esc(w.t)}</h3><dl>${w.rows.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></div>`).join('')}</div></div>`;
+};
+
+// Bônus aleatórios
+RENDER.bonus = () => {
+  const keys = Object.keys(BA.tipos);
+  const RC = {'Comum': 'var(--dim)', 'Raro': 'var(--blue)', 'Mítico': 'var(--lav)', 'Lendário': 'var(--moon)'};
+  $('#v-bonus').innerHTML = `<div class="wrap"><h2 class="h2">Bônus aleatórios</h2><p class="lead">${esc(BA.dist)}</p>
+  <div class="bt" id="bat" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">${keys.map((k, i) => `<button class="btn sm ${i ? '' : 'pri'}" data-t="${k}">${esc(BA.tipos[k].nome)}</button>`).join('')}</div><div id="bab"></div></div>`;
+  const draw = k => {
+    const t = BA.tipos[k];
+    document.querySelectorAll('#bat button').forEach(b => b.classList.toggle('pri', b.dataset.t === k));
+    $('#bab').innerHTML = `<div class="card"><p class="muted" style="margin-top:0">${esc(t.itens)}</p><div class="scroll"><table class="stack"><thead><tr><th>Posição</th><th>Propriedade</th><th>Valor</th><th>Raridade</th></tr></thead><tbody>${t.props.map(p => `<tr><td>${esc(p[0])}</td><td><b>${esc(p[1])}</b></td><td>${esc(p[2])}</td><td style="color:${RC[p[3]] || 'inherit'};font-weight:800">${esc(p[3])}</td></tr>`).join('')}</tbody></table></div></div>`;
+  };
+  document.querySelectorAll('#bat button').forEach(b => b.onclick = () => draw(b.dataset.t));
+  draw(keys[0]);
+};
+
+// ---------- quests ----------
+const QBY = new Map();
+const ART = {ready: false, idx: {}, buf: null, url: {}};
+async function loadArt() {
+  if (ART.loading) return; ART.loading = true;
+  try {
+    const [idx, buf] = await Promise.all([fetch('data/arte.json').then(r => r.json()), fetch('data/arte.dat').then(r => r.arrayBuffer())]);
+    ART.idx = idx; ART.buf = buf; ART.ready = true;
+    document.querySelectorAll('[data-art]').forEach(el => { el.outerHTML = artImg(IT.get(+el.dataset.art), +el.dataset.sz); });
+  } catch (e) {}
+}
+function artImg(i, sz = 150) {
+  if (ART.ready && ART.idx[i.id]) {
+    if (!ART.url[i.id]) { const [o, l] = ART.idx[i.id]; ART.url[i.id] = URL.createObjectURL(new Blob([ART.buf.slice(o, o + l)], {type: 'image/webp'})); }
+    return `<img class="art" src="${ART.url[i.id]}" alt="" style="max-height:${sz}px">`;
+  }
+  return `<span class="artph" data-art="${i.id}" data-sz="${sz}">${itSp(i, 48)}</span>`;
+}
+function matWhere(id) {
+  const i = IT.get(id); if (!i) return '';
+  const drops = (DROPS.get(id) || []).filter(([m]) => natural(m).length);
+  const normal = drops.filter(([m]) => m.b === 0);
+  const pick = (normal.length ? normal : drops).slice(0, 3);
+  const shop = i.src.filter(x => x[0] === 'Loja NPC').slice(0, 1);
+  const parts = pick.map(([m, r]) => { const w = weak(m)[0]; const mp = natural(m).sort((a, b) => b[1] - a[1])[0];
+    return `<a class="mw" href="#mob-${m.id}">${mobSp(m, 40)}<span><b>${esc(m.n)}</b>${m.b ? ' ' + bossChip(m) : ''} <span class="rtx">${rateTxt(r)}</span><br><span class="small muted">${mp ? esc(mapName(mp[0])) + ' (' + esc(mp[0]) + ')' : ''}${w ? ' · fraco a ' + esc(w[0]) : ''}</span></span></a>`; });
+  for (const x of shop) parts.push(`<div class="mw"><span class="chip" style="flex:none">loja</span><span><b>Loja: ${esc(x[1])}</b><br><span class="small muted">${esc(x[2])}${i.buy ? ' · ' + fmt(i.buy) + 'z' : ''}</span></span></div>`);
+  if (!parts.length) { const o = i.src[0]; parts.push(`<div class="mw"><span class="small muted">${o ? esc(o[0] + ': ' + o[1]) : i.box.length ? 'Sai de caixa: ' + esc(i.box[0]) : 'Sem fonte de drop registrada'}</span></div>`); }
+  return parts.join('');
+}
+const QCSS = `<style>
+.mats{display:grid;gap:10px}.mat2{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:12px;padding:12px;background:var(--card);border:2px solid var(--line)}
+.mat2 .q{display:flex;gap:10px;align-items:center}.mat2 .q b{font-family:var(--px);color:var(--moon);font-size:20px}
+.mw{display:flex;gap:10px;align-items:center;padding:4px 0;color:var(--ink);text-decoration:none}.mw .rtx{font-family:var(--px);color:var(--green)}
+.navi{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+.art{display:block;max-width:100%;height:auto;filter:drop-shadow(0 0 14px #ffe8a044) drop-shadow(3px 4px 0 #05030f)}
+@media(max-width:600px){.mat2{grid-template-columns:1fr}}
+</style>`;
+function copyBtn(t) { return t ? `<button class="btn sm" data-copy="${esc(t)}">Copiar ${esc(t)}</button>` : ''; }
+function bindCopy(root) { root.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy).then(() => toast('Copiado: ' + b.dataset.copy), () => toast(b.dataset.copy)); }); }
+function matsHtml(m) {
+  return `<div class="mats">${m.map(([id, c]) => { const x = IT.get(id); if (!x) return ''; return `<div class="mat2"><a class="q" href="#item-${id}" style="color:var(--ink);text-decoration:none">${itSp(x, 32)}<span><b>${fmt(c)}×</b><br>${esc(x.n)}</span></a><div>${matWhere(id)}</div></div>`; }).join('')}</div>`;
+}
+function openQuest(id) {
+  fillQBY(); const i = IT.get(id); const qs = QBY.get(id) || []; loadArt();
+  const facts = [i.loc.join(', '), i.sl ? i.sl + ' slot' + (i.sl > 1 ? 's' : '') : '', i.a ? 'ATQ ' + i.a : '', i.m ? 'ATQM ' + i.m : '', i.df ? 'DEF ' + i.df : '', i.lv ? 'Nível ' + i.lv : ''].filter(Boolean);
+  openModal(MCSS + QCSS + `<div class="mh" style="align-items:center"><div style="min-width:110px;display:flex;justify-content:center">${artImg(i, 150)}</div><div><h2>${esc(i.n)}</h2><div class="chips">${facts.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div></div></div>
+  <div class="mb">${i.d ? `<pre class="desc">${esc(i.d)}</pre>` : ''}
+  ${qs.map(q => `<div><h3>O que precisa · ${esc(q.npc)}</h3><div class="navi" style="margin-bottom:12px">${q.nv ? `<span class="chip">${esc(q.nv)}</span>` + copyBtn(q.nv) : ''}${q.z ? `<span class="chip">${fmt(q.z)} zeny</span>` : ''}</div>${q.d ? `<p class="small muted">${esc(q.d)}</p>` : ''}${matsHtml(q.m)}</div>`).join('')}
+  </div>`);
+  bindCopy($('#mbody'));
+}
+function fillQBY() { if (QBY.size) return; for (const c of QUESTS.cats) for (const q of c.q) { if (!QBY.has(q.id)) QBY.set(q.id, []); QBY.get(q.id).push(q); } }
+RENDER.quests = () => {
+  fillQBY();
+  const f = store.get('mr-fq', {c: QUESTS.cats[0].k, q: ''});
+  $('#v-quests').innerHTML = `<style>
+  .qg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+  .qc{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px 12px;background:var(--card) url(img/estrelas.png);border:2px solid var(--line);box-shadow:var(--sh);color:var(--ink);text-decoration:none;min-height:230px;overflow:hidden}
+  .qc .ph{flex:1;display:flex;align-items:center;justify-content:center;min-height:150px}
+  .qc .nm{font-family:var(--px);text-align:center;font-size:14px;line-height:1.3}
+  .qc .ov{position:absolute;inset:0;background:rgba(10,8,32,.96);padding:12px;display:flex;flex-direction:column;gap:6px;opacity:0;transition:opacity .15s;overflow:auto;font-size:13px;text-align:left}
+  .qc:hover .ov,.qc:focus-visible .ov{opacity:1}.qc:hover{border-color:var(--moon)}
+  .ov b{font-family:var(--px);color:var(--moon);font-size:13px}.ov .fx{color:#e3dbff;white-space:pre-line}.ov .mm{display:flex;flex-wrap:wrap;gap:4px}.ov .mm span{display:inline-flex;align-items:center;gap:3px;background:var(--bg2);padding:1px 5px;font-family:var(--px);font-size:12px}
+  .qtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  @media(hover:none){.qc .ov{display:none}}
+  </style><div class="wrap"><h2 class="h2">Quests</h2><p class="lead">Passe o mouse para ver o efeito e o que precisa. Clique para abrir a quest com cada material, onde dropa, o mapa e a fraqueza do bicho.</p>
+  <div class="qtabs" id="qtabs">${QUESTS.cats.map(c => `<button class="btn sm" data-c="${c.k}">${esc(c.t)} <span style="opacity:.7">${c.q.length}</span></button>`).join('')}</div>
+  <div class="filters"><input id="qq" type="search" placeholder="Buscar item ou material em todas as quests" value="${esc(f.q)}" aria-label="Buscar quest"></div>
+  <div class="qg" id="qlist"></div></div>`;
+  let cur = QUESTS.cats.some(c => c.k === f.c) ? f.c : QUESTS.cats[0].k;
+  const draw = () => {
+    const q = norm($('#qq').value); store.set('mr-fq', {c: cur, q: $('#qq').value});
+    document.querySelectorAll('#qtabs button').forEach(b => b.classList.toggle('pri', b.dataset.c === cur && !q));
+    let L = q ? QUESTS.cats.flatMap(c => c.q) : QUESTS.cats.find(c => c.k === cur).q;
+    if (q) L = L.filter(x => { const i = IT.get(x.id); return i && (norm(i.n).includes(q) || x.m.some(([id]) => norm(IT.get(id)?.n).includes(q))); });
+    const seen = new Set(); L = L.filter(x => !seen.has(x.id) && seen.add(x.id));
+    $('#qlist').innerHTML = L.map(x => { const i = IT.get(x.id); if (!i) return '';
+      const fx = i.d.split('\n').filter(l => l.trim() && !/^(Tipo|Classe|Peso|Defesa|Equipa em|Nível|Classes|Combina|Força de Ataque|Ataque|Slots?)\b/i.test(l)).slice(0, 6).join('\n');
+      return `<a class="qc" href="#quest-${i.id}"><div class="ph">${artImg(i, 140)}</div><div class="nm">${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</div>
+       <div class="ov"><b>${esc(i.n)}</b><div class="fx">${esc(fx)}</div><b style="margin-top:4px">Precisa</b><div class="mm">${x.m.map(([id, c]) => { const y = IT.get(id); return y ? `<span>${itSp(y)}${fmt(c)}× ${esc(y.n)}</span>` : ''; }).join('')}${x.z ? `<span>${fmt(x.z)}z</span>` : ''}</div><span class="muted">${esc(x.npc)} ${esc(x.nv)}</span></div></a>`; }).join('') || '<p class="muted">Nada encontrado.</p>';
+  };
+  document.querySelectorAll('#qtabs button').forEach(b => b.onclick = () => { cur = b.dataset.c; $('#qq').value = ''; draw(); });
+  $('#qq').addEventListener('input', draw);
+  draw(); loadArt();
+};
+
+function openAccess(k) {
+  const a = QUESTS.acc.find(x => x.k === k);
+  const mobs = [...new Map(a.maps.flatMap(c => (ONMAP.get(c) || []).map(([m]) => [m.id, m]))).values()].sort((x, y) => x.lv - y.lv);
+  openModal(MCSS + QCSS + `<div class="mh" style="background:#120c30 url(img/ceu.png) center bottom/cover"><div><h2>${esc(a.t)}</h2><p class="muted" style="margin:6px 0 0;color:#e3dbff">${esc(a.sub)}</p><div class="chips">${a.maps.map(c => `<a class="chip" href="#mapa-${encodeURIComponent(c)}" style="text-decoration:none">${esc(mapName(c))}</a>`).join('')}</div></div></div>
+  <div class="mb"><div><h3>Onde entregar</h3><div class="navi"><span class="chip">Quests de acesso · /navi prontera 160/192</span>${copyBtn('/navi prontera 160/192')}</div><p class="small muted">Os itens são consumidos na entrega. A teleportadora da Guild Point ignora as quests de acesso.</p>${a.note ? `<p class="small" style="color:var(--moon)">${esc(a.note)}</p>` : ''}</div>
+  <div><h3>O que precisa e onde dropa</h3>${matsHtml(a.mats)}</div>
+  <div><h3>Monstros que você vai encontrar lá</h3><div style="display:flex;flex-wrap:wrap;gap:10px">${mobs.slice(0, 30).map(m => `<a href="#mob-${m.id}" title="${esc(m.n)}" style="display:flex;flex-direction:column;align-items:center;width:84px;text-align:center;color:var(--ink);text-decoration:none;font-size:12px">${mobSp(m, 64)}${esc(m.n)}<span class="muted">nv ${m.lv}</span></a>`).join('')}</div></div></div>`);
+  bindCopy($('#mbody'));
+}
+RENDER.acesso = () => {
+  $('#v-acesso').innerHTML = `<style>
+  .ag2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+  .ac{display:block;background:#120c30 url(img/ceu.png) center bottom/cover;border:2px solid var(--line);box-shadow:var(--sh);color:var(--ink);text-decoration:none;overflow:hidden}
+  .ac:hover{border-color:var(--moon)}.ac .top2{padding:16px 16px 0}.ac h3{font-size:22px;color:var(--moon)}.ac p{margin:4px 0 0;color:#e3dbff;font-size:14px}
+  .ac .crew2{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:96px;padding:0 8px}
+  .ac .foot{display:flex;justify-content:space-between;gap:8px;padding:10px 16px;background:rgba(10,8,32,.85);font-size:14px}
+  .ac .foot b{font-family:var(--px);color:var(--moon)}
+  </style><div class="wrap"><h2 class="h2">Quests de acesso</h2><p class="lead">Clique no lugar que quer liberar para ver tudo que precisa entregar, quem dropa cada item, o mapa e a fraqueza. Entrega no NPC em /navi prontera 160/192.</p>
+  <div class="ag2">${QUESTS.acc.map(a => { const mobs = [...new Map(a.maps.flatMap(c => (ONMAP.get(c) || []).map(([m, n]) => [m.id, [m, n]]))).values()].sort((x, y) => y[1] - x[1]).map(x => x[0]).filter(m => m.b === 0).slice(0, 5);
+    return `<a class="ac" href="#acesso-${a.k}"><div class="top2"><h3>${esc(a.t)}</h3><p>${esc(a.sub)} · ${a.maps.length} mapa${a.maps.length > 1 ? 's' : ''}</p></div><div class="crew2">${mobs.map(m => mobSp(m, 72)).join('')}</div><div class="foot"><span>${a.mats.length} ${a.mats.length > 1 ? 'itens diferentes' : 'item'}</span><b>Ver o que precisa</b></div></a>`; }).join('')}</div></div>`;
+};
+
+// ---------- pets ----------
+const petBonus = p => p.b.replace(/^(Com|B[ôo]nus (para|com)) lealdade[^:]*:\s*/i, '');
+function openPet(mid) {
+  const p = PETS.find(x => x.mob === mid), m = MB.get(mid);
+  const it = id => IT.get(id);
+  const tame = it(p.tame), egg = it(p.egg), food = it(p.food), acc = it(p.acc);
+  const meals = Math.ceil((910 - 250) / (p.fed || 50)), every = p.full ? Math.max(1, Math.round(20 / p.full)) : 0;
+  const maps = natural(m).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const row = (n, title, body) => `<div class="mat2" style="grid-template-columns:44px minmax(0,1fr)"><b style="font-family:var(--px);font-size:26px;color:var(--moon)">${n}</b><div><h3 style="font-size:17px;margin-bottom:8px">${title}</h3>${body}</div></div>`;
+  const itl = x => x ? `<a href="#item-${x.id}" style="display:inline-flex;gap:6px;align-items:center;color:var(--ink);text-decoration:none;font-weight:800">${itSp(x)}${esc(x.n)}</a>` : '<span class="muted">-</span>';
+  openModal(MCSS + QCSS + `<div class="mh" style="background:#120c30 url(img/ceu.png) center bottom/cover;align-items:flex-end">${mobSp(m, 130)}<div><h2>${esc(m.n)}</h2><div class="chips"><span class="chip">Nv ${m.lv}</span>${elChip(m.e, m.el)}<span class="chip">${esc(m.r)}</span><span class="chip">Captura base ${String(p.rate).replace('.', ',')}%</span></div></div></div>
+  <div class="mb">
+   <div class="card" style="border-color:var(--moon)"><span class="muted small">Bônus com lealdade alta</span><div style="font-family:var(--px);font-size:22px;color:var(--moon);margin-top:4px">${esc(petBonus(p))}</div></div>
+   <div><h3>Como pegar</h3><div class="mats">
+    ${row(1, 'Consiga o item de captura: ' + (tame ? esc(tame.n) : '?'), tame ? `<div>${itl(tame)}</div><div style="margin-top:6px">${matWhere(tame.id)}</div>` : '')}
+    ${row(2, 'Use o item no ' + esc(m.n), `<p style="margin:0 0 8px">Clique no item e depois no monstro. A chance base é ${String(p.rate).replace('.', ',')}% e sobe com o seu nível acima do dele, com SOR e quando o bicho está com pouco HP. Se falhar, o item some: leve vários.</p>${maps.length ? maps.map(x => `<a class="mw" href="#mapa-${encodeURIComponent(x[0])}"><span style="color:var(--moon);width:20px;text-align:center">◆</span><span><b>${esc(mapName(x[0]))}</b> <span class="muted small">${esc(x[0])} · ${x[1]}×</span></span></a>`).join('') : '<span class="muted">Não nasce em mapa fixo.</span>'}`)}
+    ${row(3, 'Choque o ovo', `<div>${itl(egg)}</div><p style="margin:6px 0 0">Use uma Incubadora (Loja de Utilidades) para chocar. Para guardar, use Voltar ao ovo no menu do pet.</p>`)}
+    ${row(4, 'Alimente até ficar leal', `<div>Comida: ${itl(food)}</div><div style="margin-top:6px">${food ? matWhere(food.id) : ''}</div><p style="margin:8px 0 0">Dê comida quando ele estiver com fome. Comida demais tira lealdade. Cada refeição dá +${p.fed} de lealdade: são cerca de ${meals} refeições até chegar em Leal${every ? `, uma a cada ~${every} min (estimativa)` : ''}.</p>`)}
+    ${acc ? row(5, 'Acessório (opcional)', `<div>${itl(acc)}</div><div style="margin-top:6px">${matWhere(acc.id)}</div>`) : ''}
+   </div></div>
+   <p class="small muted" style="margin:0">MVPs e chefes não podem ser capturados. Se o pet ficar com fome por muito tempo, a lealdade cai e ele pode fugir.</p>
+  </div>`);
+}
+RENDER.pets = () => {
+  const keys = ['ATQ', 'FOR', 'AGI', 'VIT', 'INT', 'DES', 'SOR', 'Crítico', 'Esquiva', 'Precisão', 'HP', 'SP', 'DEF', 'resistência', 'dano'];
+  $('#v-pets').innerHTML = `<style>
+  .pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .pc{position:relative;display:flex;flex-direction:column;background:var(--card);border:2px solid var(--line);box-shadow:var(--sh);color:var(--ink);text-decoration:none;overflow:hidden}
+  .pc:hover{border-color:var(--moon)}
+  .pc .sky{height:130px;background:#120c30 url(img/ceu.png) center bottom/cover;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px}
+  .pc .bd{padding:10px 12px 12px;display:grid;gap:6px}.pc .nm{font-family:var(--px);font-size:17px;color:var(--moon)}
+  .pc .bn{font-size:14px;color:#e3dbff}.pc .tm{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .pc .ov{position:absolute;inset:0;background:rgba(10,8,32,.96);padding:12px;display:grid;align-content:start;gap:8px;opacity:0;transition:opacity .15s;font-size:13px}
+  .pc:hover .ov{opacity:1}.pc .ov b{font-family:var(--px);color:var(--moon)}.pc .ov div{display:flex;gap:6px;align-items:center}
+  @media(hover:none){.pc .ov{display:none}}
+  </style><div class="wrap"><h2 class="h2">Pets</h2><p class="lead">Como pegar cada pet, quem dropa o item de captura, a comida e o bônus quando ele fica leal. Passe o mouse para o resumo, clique para o passo a passo.</p>
+  <div class="filters"><input id="pq" type="search" placeholder="Buscar pet, bônus ou item" aria-label="Buscar pet"><select id="pb" aria-label="Bônus"><option value="">Qualquer bônus</option>${keys.map(k => `<option>${k}</option>`).join('')}</select><select id="po" aria-label="Ordem"><option value="rate">Mais fácil de pegar</option><option value="lv">Nível</option><option value="n">Nome</option></select></div>
+  <div class="pg" id="plist"></div></div>`;
+  const draw = () => {
+    const q = norm($('#pq').value), b = norm($('#pb').value), o = $('#po').value;
+    let L = PETS.map(p => ({p, m: MB.get(p.mob)})).filter(x => x.m);
+    if (q) L = L.filter(({p, m}) => norm(m.n + ' ' + p.b + ' ' + (IT.get(p.tame)?.n || '') + ' ' + (IT.get(p.food)?.n || '')).includes(q));
+    if (b) L = L.filter(({p}) => norm(p.b).includes(b));
+    L.sort(o === 'rate' ? (x, y) => y.p.rate - x.p.rate : o === 'lv' ? (x, y) => x.m.lv - y.m.lv : (x, y) => x.m.n.localeCompare(y.m.n));
+    $('#plist').innerHTML = L.map(({p, m}) => { const t = IT.get(p.tame), f = IT.get(p.food), a = IT.get(p.acc);
+      return `<a class="pc" href="#pet-${m.id}"><div class="sky">${mobSp(m, 100)}</div><div class="bd"><span class="nm">${esc(m.n)}</span><span class="bn">${esc(petBonus(p))}</span><span class="tm">${t ? itSp(t) + esc(t.n) : ''}</span></div>
+       <div class="ov"><b>${esc(m.n)}</b><span style="color:#e3dbff">${esc(petBonus(p))}</span><span class="muted">Captura base ${String(p.rate).replace('.', ',')}% · Nv ${m.lv}</span>${t ? `<div>${itSp(t)}<span>Pegar com: ${esc(t.n)}</span></div>` : ''}${f ? `<div>${itSp(f)}<span>Comida: ${esc(f.n)}</span></div>` : ''}${a ? `<div>${itSp(a)}<span>Acessório: ${esc(a.n)}</span></div>` : ''}<span class="muted">Clique para ver onde dropa</span></div></a>`; }).join('') || '<p class="muted">Nenhum pet.</p>';
+  };
+  ['pq', 'pb', 'po'].forEach(id => $('#' + id).addEventListener('input', draw));
+  draw();
+};
+
+// ---------- atualização automática (programa) ----------
+if (window.moonDesk?.onGuideUpdate) {
+  const bar = document.createElement('div'); bar.id = 'upd';
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:120px;z-index:45;background:var(--card);border:2px solid var(--moon);box-shadow:var(--sh);padding:10px 14px;display:none;gap:12px;align-items:center;max-width:94vw;flex-wrap:wrap';
+  document.body.append(bar);
+  const showBar = html => { bar.innerHTML = html; bar.style.display = 'flex'; };
+  window.moonDesk.onGuideUpdate(d => {
+    if (d.state === 'baixando') showBar(`<span>Baixando a versão ${d.v} do guia...</span>`);
+    else if (d.state === 'pronto') { showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">Recarregar agora</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
+    else if (d.state === 'ok') { toast('O guia já está na versão mais nova.'); bar.style.display = 'none'; }
+    else if (d.state === 'erro') { toast('Não consegui verificar atualização: ' + d.msg); bar.style.display = 'none'; }
+  });
+  window.moonDesk.onAppUpdate(d => showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).</span><a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a><button class="btn sm" id="updx2">Depois</button>`) || ($('#updx2').onclick = () => bar.style.display = 'none'));
+}
+
+boot();
+}

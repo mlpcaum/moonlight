@@ -1,0 +1,20 @@
+{
+  "name": "moonlight-guia",
+  "version": "1.5.0",
+  "description": "Guia do MoonRO da guild Moonlight",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [],
+  "author": "Moonlight",
+  "license": "ISC",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "pe-library": "^1.0.1",
+    "resedit": "^2.0.3"
+  },
+  "productName": "Moonlight"
+}

@@ -1,0 +1,755 @@
+{
+ "dist": "Equipamentos normais: 55% com 1 bônus, 25% com 2 e 20% com 3. Acessórios: 50% sem bônus, 35% Recuperação de Item e 15% Atributo +1. Armas forjadas por Ferreiro: 4 bônus garantidos.",
+ "tipos": {
+  "arma_magica": {
+   "nome": "Armas Mágicas",
+   "itens": "Cajados e Livros",
+   "props": [
+    [
+     "Slot 1",
+     "ATQM +%",
+     "+1% ~ 5%",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "ATQM",
+     "+10 ~ 40",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "Redução do consumo de SP",
+     "3% ~ 10%",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "Redução de pós-conjuração",
+     "1% ~ 5%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+30 ~ 100",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+20 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Redução da conjuração variável",
+     "1% ~ 5%",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "ATQM contra Tamanho",
+     "1% ~ 5%",
+     "Raro"
+    ],
+    [
+     "Slot 3",
+     "ATQM",
+     "+5 ~ 10",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ATQM contra Raça",
+     "1% ~ 5%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ASPD",
+     "+1",
+     "Lendário"
+    ]
+   ]
+  },
+  "arma_leve": {
+   "nome": "Armas Leves",
+   "itens": "Adagas, Espadas de 1 mão, Maças, Katares, Punhos/Garras, Chicotes e Instrumentos",
+   "props": [
+    [
+     "Slot 1",
+     "Crítico (CRIT)",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Precisão (HIT)",
+     "+1 ~ 5",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "ATQ",
+     "+10 ~ 20",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "ATQ +%",
+     "+1% ~ 3%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "Redução do consumo de SP",
+     "3% ~ 10%",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Redução de pós-conjuração",
+     "1% ~ 5%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+30 ~ 100",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+20 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Redução da conjuração variável",
+     "1% ~ 5%",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "ATQ contra Tamanho",
+     "1% ~ 3%",
+     "Raro"
+    ],
+    [
+     "Slot 3",
+     "ATQ contra Raça",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ASPD",
+     "+1",
+     "Lendário"
+    ]
+   ]
+  },
+  "arma_pesada": {
+   "nome": "Armas Pesadas",
+   "itens": "Espadas de 2 mãos, Machados, Lanças de 2 mãos e Maças de 2 mãos",
+   "props": [
+    [
+     "Slot 1",
+     "Crítico (CRIT)",
+     "+1 ~ 20",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Precisão (HIT)",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "ATQ",
+     "+10 ~ 30",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "ATQ +%",
+     "+1% ~ 5%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "Redução do consumo de SP",
+     "3% ~ 10%",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Redução de pós-conjuração",
+     "1% ~ 5%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+10 ~ 50",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+20 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "ATQ contra Tamanho",
+     "1% ~ 5%",
+     "Raro"
+    ],
+    [
+     "Slot 3",
+     "ATQ contra Raça",
+     "1% ~ 5%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ASPD",
+     "+1 ~ 2",
+     "Lendário"
+    ],
+    [
+     "Slot 3",
+     "Indestrutível",
+     "A arma não quebra em batalha",
+     "Lendário"
+    ]
+   ]
+  },
+  "arco": {
+   "nome": "Arcos",
+   "itens": "Arcos",
+   "props": [
+    [
+     "Slot 1",
+     "Crítico (CRIT)",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Precisão (HIT)",
+     "+1 ~ 5",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "ATQ",
+     "+10 ~ 20",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "Dano físico à distância +%",
+     "+1% ~ 3%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "Redução do consumo de SP",
+     "3% ~ 10%",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Redução de pós-conjuração",
+     "1% ~ 5%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+30 ~ 100",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+20 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "ATQ contra Tamanho",
+     "1% ~ 3%",
+     "Raro"
+    ],
+    [
+     "Slot 3",
+     "ATQ contra Raça",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ASPD",
+     "+1",
+     "Lendário"
+    ]
+   ]
+  },
+  "arma_disparo": {
+   "nome": "Armas de Disparo / Huuma",
+   "itens": "Pistolas, Rifles, Espingardas, Lança-mísseis, Huumas e Metralhadoras",
+   "props": [
+    [
+     "Slot 1",
+     "Crítico (CRIT)",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Precisão (HIT)",
+     "+1 ~ 5",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "ATQ",
+     "+10 ~ 20",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "Dano físico à distância +%",
+     "+1% ~ 3%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "Redução do consumo de SP",
+     "3% ~ 10%",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Redução de pós-conjuração",
+     "1% ~ 5%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+30 ~ 100",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+20 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "ATQ contra Tamanho",
+     "1% ~ 3%",
+     "Raro"
+    ],
+    [
+     "Slot 3",
+     "ATQ contra Raça",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ASPD",
+     "+1",
+     "Lendário"
+    ]
+   ]
+  },
+  "sapato_capa": {
+   "nome": "Sapatos e Capas",
+   "itens": "Sapatos e Capas",
+   "props": [
+    [
+     "Slot 1",
+     "Recuperação de HP +%",
+     "10% ~ 20%",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "Recuperação de SP +%",
+     "10% ~ 20%",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "HP máximo",
+     "+30 ~ 150",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "SP máximo",
+     "+10 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Esquiva (FLEE)",
+     "+1 ~ 5",
+     "Lendário"
+    ],
+    [
+     "Slot 2",
+     "DEF",
+     "+1 ~ 3",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "DEFM",
+     "+1 ~ 3",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+30 ~ 50",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Aumento de cura",
+     "5% ~ 10%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "DEF contra Tamanho",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "DEF contra Raça",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ATQ/ATQM contra Chefes",
+     "1% ~ 3%",
+     "Lendário"
+    ],
+    [
+     "Slot 3",
+     "ATQ/ATQM contra Monstros Normais",
+     "1% ~ 3%",
+     "Comum"
+    ]
+   ]
+  },
+  "armadura": {
+   "nome": "Armaduras",
+   "itens": "Armaduras",
+   "props": [
+    [
+     "Slot 1",
+     "HP máximo +%",
+     "1% ~ 3%",
+     "Mítico"
+    ],
+    [
+     "Slot 1",
+     "SP máximo +%",
+     "1% ~ 3%",
+     "Mítico"
+    ],
+    [
+     "Slot 1",
+     "HP máximo",
+     "+50 ~ 150",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "SP máximo",
+     "+10 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Esquiva (FLEE)",
+     "+1 ~ 5",
+     "Lendário"
+    ],
+    [
+     "Slot 2",
+     "DEF",
+     "+1 ~ 3",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "DEFM",
+     "+1 ~ 3",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+30 ~ 50",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Aumento de cura",
+     "5% ~ 10%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "DEF contra Tamanho",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "DEF contra Raça",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "Atributo +1",
+     "STR / AGI / VIT / INT / DEX / LUK +1",
+     "Lendário"
+    ],
+    [
+     "Slot 3",
+     "DEF contra Monstros Normais",
+     "1% ~ 3%",
+     "Comum"
+    ]
+   ]
+  },
+  "escudo": {
+   "nome": "Escudos",
+   "itens": "Escudos",
+   "props": [
+    [
+     "Slot 1",
+     "Recuperação de HP +%",
+     "10% ~ 20%",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "Recuperação de SP +%",
+     "10% ~ 20%",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "HP máximo",
+     "+30 ~ 150",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "SP máximo",
+     "+10 ~ 40",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Esquiva (FLEE)",
+     "+1 ~ 5",
+     "Lendário"
+    ],
+    [
+     "Slot 2",
+     "DEF",
+     "+1 ~ 3",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "DEFM",
+     "+1 ~ 3",
+     "Comum"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+30 ~ 50",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Aumento de cura",
+     "5% ~ 20%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "Redução de pós-conjuração",
+     "1% ~ 5%",
+     "Lendário"
+    ],
+    [
+     "Slot 3",
+     "DEF contra Tamanho",
+     "1% ~ 3%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "DEF contra Raça",
+     "1% ~ 3%",
+     "Comum"
+    ]
+   ]
+  },
+  "acessorio": {
+   "nome": "Acessórios",
+   "itens": "Acessórios",
+   "props": [
+    [
+     "—",
+     "Nenhum bônus",
+     "—",
+     "—"
+    ],
+    [
+     "Slot único",
+     "Recuperação de Item",
+     "10% ~ 20%",
+     "Comum"
+    ],
+    [
+     "Slot único",
+     "Atributo +1",
+     "STR / AGI / VIT / INT / DEX / LUK +1",
+     "Lendário"
+    ]
+   ]
+  },
+  "arma_forjada": {
+   "nome": "Armas Forjadas",
+   "itens": "Tipos não listados acima",
+   "props": [
+    [
+     "Slot 1",
+     "Crítico (CRIT)",
+     "+1 ~ 20",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "Precisão (HIT)",
+     "+1 ~ 10",
+     "Raro"
+    ],
+    [
+     "Slot 1",
+     "ATQ",
+     "+30 ~ 50",
+     "Comum"
+    ],
+    [
+     "Slot 1",
+     "ATQ +%",
+     "+5% ~ 10%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "Redução do consumo de SP",
+     "10%",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "Redução de pós-conjuração",
+     "5%",
+     "Mítico"
+    ],
+    [
+     "Slot 2",
+     "HP máximo",
+     "+300",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "SP máximo",
+     "+100",
+     "Raro"
+    ],
+    [
+     "Slot 2",
+     "ATQ contra Tamanho",
+     "5% ~ 10%",
+     "Raro"
+    ],
+    [
+     "Slot 3",
+     "ATQ contra Raça",
+     "5% ~ 10%",
+     "Comum"
+    ],
+    [
+     "Slot 3",
+     "ASPD",
+     "+1 ~ 2",
+     "Lendário"
+    ],
+    [
+     "Slot 4",
+     "Dano contra Monstros Normais",
+     "+10%",
+     "Raro"
+    ],
+    [
+     "Slot 4",
+     "Dano contra Chefes",
+     "+10%",
+     "Raro"
+    ],
+    [
+     "—",
+     "Não recebem BA pelo sistema atual",
+     "—",
+     "—"
+    ]
+   ]
+  }
+ }
+}
