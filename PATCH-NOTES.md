@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 23 · 31/12/2026
+- Timers de MVP mostram "morto por" com o nick de quem matou. Ao marcar a morte, tem um campo para o seu nick, que fica salvo.
+
 ## Versão 22 · 31/12/2026
 - Programa 1.8.1: corrigido o erro "Object has been destroyed" que aparecia ao sair pelo menu da bandeja.
 

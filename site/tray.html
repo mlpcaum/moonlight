@@ -71,7 +71,7 @@ let S = {};
 function paint() {
   $('#rate').textContent = (S.rate || 50) + 'x';
   const m = S.mvps || [];
-  $('#mvps').innerHTML = m.length ? m.map(x => `<div class="mv" data-go="mvp">${x.sp || ''}<div><div class="n">${esc(x.n)}</div><div class="s${x.k === 1 ? ' on' : ''}">${esc(x.txt)}</div></div><span class="t">${x.k === 1 ? 'AGORA' : esc(x.when)}</span></div>`).join('')
+  $('#mvps').innerHTML = m.length ? m.map(x => `<div class="mv" data-go="mvp">${x.sp || ''}<div><div class="n">${esc(x.n)}</div><div class="s${x.k === 1 ? ' on' : ''}">${esc(x.txt)}${x.by ? ' · ' + esc(x.by) : ''}</div></div><span class="t">${x.k === 1 ? 'AGORA' : esc(x.when)}</span></div>`).join('')
     : '<div class="empty" data-go="mvp">Nenhum timer rodando. Clique para marcar a morte de um MVP.</div>';
   const e = S.evs || [];
   $('#evs').innerHTML = e.length ? e.map(x => `<div class="ev${x.now ? ' now' : ''}"><span>${esc(x.t)}</span><span>${esc(x.txt)}</span></div>`).join('') : '<div class="ev"><span>Sem eventos nos próximos dias</span></div>';

@@ -286,6 +286,7 @@ function killPrompt(m) {
     <div><label>Quando morreu</label><div class="kq" id="kq">${[[0, 'Agora'], [5, 'Há 5 min'], [10, 'Há 10 min'], [15, 'Há 15 min'], [30, 'Há 30 min'], [60, 'Há 1 hora']].map(([v, t]) => `<button class="btn sm ${v ? '' : 'on'}" data-ago="${v}">${t}</button>`).join('')}</div></div>
     <div style="max-width:260px"><label for="ktime">Ou o horário exato (Brasília)</label><input id="ktime" type="time" value="${nowHM}"></div>
     <div class="kp"><div><span>Morreu às</span><b id="kd">--:--</b></div><div><span>Pode nascer a partir de</span><b id="ka">--:--</b><span id="kin"></span></div><div><span>Com certeza nasceu até</span><b id="kb">--:--</b></div></div>
+    <label style="display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700;max-width:260px">Quem matou (seu nick, aparece para a guild)<input id="knick" maxlength="24" placeholder="nick no jogo" value="${esc(SYN.nick() || '')}"></label>
     <div><button class="btn pri" id="kok">Salvar timer</button> <span class="small muted">O MVP nasce entre o respawn e 10 minutos depois.</span></div>
    </div>`);
   const deathMs = () => {
@@ -310,7 +311,7 @@ function killPrompt(m) {
   $('#kok').onclick = () => {
     const x = spots[+$('#kmap').value], d = deathMs();
     TIMERS = TIMERS.filter(t => !(t.id === m.id && t.map === x[0]));
-    const nt = {id: m.id, map: x[0], t: d, r: x[2], by: SYN.nick() || ''}; TIMERS.push(nt); saveT(); SYN.send('kill', nt);
+    const kn = ($('#knick')?.value || '').trim().slice(0, 24); if (kn) SYN.setNick(kn); const nt = {id: m.id, map: x[0], t: d, r: x[2], by: kn || SYN.nick() || '', me: 1}; TIMERS.push(nt); saveT(); SYN.send('kill', nt);
     toast(`${m.n}: nasce entre ${hhmm(d + x[2] * 60000)} e ${hhmm(d + x[2] * 60000 + 600000)}.`);
     closeModal(); location.hash = 'mvp'; RENDERED.delete('mvp'); route();
   };
@@ -386,7 +387,7 @@ function popPush() {
   if (!window.moonDesk?.popState) return;
   const now = Date.now();
   const mvps = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m && x.s.k < 2).sort((a, b) => a.s.a - b.s.a).slice(0, 4)
-    .map(x => ({n: x.m.n, map: x.t.map, mapn: mapName(x.t.map), txt: x.s.txt, k: x.s.k, sp: mobSp({...x.m, g: null}, 40), when: hhmm(x.s.a)}));
+    .map(x => ({n: x.m.n, map: x.t.map, mapn: mapName(x.t.map), txt: x.s.txt, k: x.s.k, sp: mobSp({...x.m, g: null}, 40), when: hhmm(x.s.a), by: x.t.by || ''}));
   const evs = occurrences(now, 7).slice(0, 3).map(o => ({t: o.ev.t, now: now >= o.s, txt: now >= o.s ? 'agora, até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}));
   const au = $('#raud');
   window.moonDesk.popState({mvps, evs, radio: {on: !!(au && au.src && !au.paused), has: !!(au && au.src), name: $('#rtitle')?.textContent || ''}, alarm: alarmCfg().on, rate: RATE});
@@ -580,9 +581,9 @@ RENDER.mvp = () => {
 function paintTimers() {
   const el = $('#timers'); if (!el) return;
   const L = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m).sort((a, b) => a.s.k - b.s.k || a.s.a - b.s.a);
-  el.innerHTML = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)}${x.t.by ? ' (' + esc(x.t.by) + ')' : ''} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
+  el.innerHTML = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div><div class="kby">☠ morto por <b>${x.t.by ? esc(x.t.by) : x.t.me || x.t.me === undefined ? 'você' : 'alguém da guild'}</b>${x.t.me && x.t.by ? ' (você)' : ''}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); SYN.send('del', x); });
-  el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; saveT(); paintTimers(); SYN.send('kill', x); });
+  el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; x.me = 1; saveT(); paintTimers(); SYN.send('kill', x); });
   document.querySelectorAll('#v-mvp [data-k]').forEach(b => {
     const id = +b.dataset.k; const ts = TIMERS.filter(t => t.id === id).map(timerState).filter(x => x.k < 2).sort((a, c) => a.a - c.a);
     const dead = ts.length > 0; b.classList.toggle('dead', dead); b.classList.toggle('pri', !dead);
@@ -1056,7 +1057,7 @@ const SYN = (() => {
     if (msg.k === 'kill') {
       const cur = TIMERS.find(t => same(t, d));
       if (cur && cur.t >= d.t) return;
-      TIMERS = TIMERS.filter(t => !same(t, d)); TIMERS.push({id: d.id, map: d.map, t: d.t, r: d.r || 60, by: d.by || ''}); saveT();
+      TIMERS = TIMERS.filter(t => !same(t, d)); TIMERS.push({id: d.id, map: d.map, t: d.t, r: d.r || 60, by: d.by || '', me: msg.u === uid ? 1 : 0}); saveT();
       if (msg.u !== uid && msg.time * 1000 > boot0 - 5000) {
         const txt = `${d.by || 'Alguém da guild'} marcou ${m.n} em ${mapName(d.map)}: nasce às ${hhmm(d.t + (d.r || 60) * 60000)}.`;
         toast(txt); if (window.moonDesk) window.moonDesk.notify(txt);
@@ -1099,7 +1100,7 @@ const SYN = (() => {
     nk.oninput = () => { const c = cfg(); c.nick = nk.value.trim().slice(0, 24); store.set('mr-sync', c); };
     if (status !== 'desligado') setSt(status);
   }
-  return {connect, send, bindUI, nick: () => cfg().nick};
+  return {connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); const el = document.getElementById('synnick'); if (el) el.value = n; }};
 })();
 
 // comandos do menu da bandeja

@@ -1,5 +1,12 @@
 [
  {
+  "v": 23,
+  "data": "31/12/2026",
+  "itens": [
+   "Timers de MVP mostram \"morto por\" com o nick de quem matou. Ao marcar a morte, tem um campo para o seu nick, que fica salvo."
+  ]
+ },
+ {
   "v": 22,
   "data": "31/12/2026",
   "itens": [
