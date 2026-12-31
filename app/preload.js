@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('moonDesk', {
   onGuideUpdate: cb => ipcRenderer.on('guide-update', (e, d) => cb(d)),
   onAppUpdate: cb => ipcRenderer.on('app-update', (e, d) => cb(d)),
   applyUpdate: () => ipcRenderer.send('apply-update'),
+  installApp: url => ipcRenderer.send('install-app', url),
+  onAppProgress: cb => ipcRenderer.on('app-progress', (e, d) => cb(d)),
   checkUpdate: () => ipcRenderer.send('check-update'),
   popState: d => ipcRenderer.send('pop-state', d),
   popCmd: (cmd, arg) => ipcRenderer.send('pop-cmd', cmd, arg),

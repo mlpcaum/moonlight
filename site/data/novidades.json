@@ -1,5 +1,16 @@
 [
  {
+  "v": 34,
+  "data": "31/12/2026",
+  "itens": [
+   "Programa 1.10: a partir dele, as melhorias do próprio programa também chegam pela atualização automática, sem baixar instalador. Quando precisar reiniciar, o aviso mostra \"Reiniciar e atualizar\".",
+   "Se um dia precisar de instalador novo, o botão \"Atualizar agora\" baixa e instala sozinho em segundo plano.",
+   "Se uma atualização do programa der problema ao abrir, ele volta sozinho para a versão anterior.",
+   "Mini-chefes sem respawn fixo (como Barão Coruja e Duque Coruja) agora podem ser marcados: você escolhe o tempo de respawn e ele fica salvo.",
+   "Chat: tirei a notificação do Windows a cada mensagem. Fica só o som e o contador."
+  ]
+ },
+ {
   "v": 32,
   "data": "31/12/2026",
   "itens": [

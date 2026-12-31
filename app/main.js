@@ -10,7 +10,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 
 const REPO = 'mlpcaum/moonlight';
 const RAW = `https://raw.githubusercontent.com/${REPO}/atualizacao`;
-const BUNDLED = path.join(__dirname, 'site');
+const APPDIR = global.MOON_APPDIR || __dirname, CODEDIR = __dirname, CORE_V = global.MOON_CORE_V || 0;
+const BUNDLED = path.join(APPDIR, 'site');
 const readVer = dir => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'versao.json'), 'utf8')).v || 0; } catch (e) { return 0; } };
 const CFG0 = () => path.join(app.getPath('userData'), 'config.json');
 function pickSite() {
@@ -39,16 +40,18 @@ function listBgm() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1300, height: 880, minWidth: 420, minHeight: 500, backgroundColor: '#0c0a1a',
-    title: 'Moonlight · Guia do MoonRO', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    title: 'Moonlight · Guia do MoonRO', icon: path.join(APPDIR, 'icon.png'), autoHideMenuBar: true,
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#0a0820', symbolColor: '#ffe8a0', height: 36 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { preload: path.join(CODEDIR, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   win.loadURL('app://moon/index.html');
+  win.webContents.once('did-finish-load', () => setTimeout(markOk, 5000));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
 }
 
+function markOk() { const c = readCfg(); if (c.coreTry && c.coreOk !== c.coreTry) { c.coreOk = c.coreTry; writeCfg(c); } }
 function showWin() { if (!win) return; win.show(); if (win.isMinimized()) win.restore(); win.focus(); }
 
 app.on('second-instance', showWin);
@@ -73,7 +76,7 @@ app.whenReady().then(() => {
 
   createWindow();
   ovKey(readCfg().ovkey || 'Alt+;');
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
+  tray = new Tray(nativeImage.createFromPath(path.join(APPDIR, 'tray.png')));
   tray.setToolTip('Moonlight · Guia do MoonRO');
   tray.on('click', () => { hidePop(); showWin(); });
   tray.on('right-click', () => togglePop());
@@ -81,7 +84,7 @@ app.whenReady().then(() => {
 
   ipcMain.on('notify', (e, body) => {
     if (!Notification.isSupported()) return;
-    const n = new Notification({ title: 'Moonlight', body: String(body).slice(0, 300), icon: path.join(__dirname, 'icon.png') });
+    const n = new Notification({ title: 'Moonlight', body: String(body).slice(0, 300), icon: path.join(APPDIR, 'icon.png') });
     n.on('click', showWin); n.show();
   });
   ipcMain.on('tray', (e, text) => { if (tray) tray.setToolTip(('Moonlight · ' + String(text)).slice(0, 120)); });
@@ -105,7 +108,7 @@ const alive = w => !!(w && !w.isDestroyed());
 const PW = 320, PH = 470;
 function makePop() {
   pop = new BrowserWindow({ width: PW, height: PH, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, backgroundColor: '#00000000',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false } });
+    webPreferences: { preload: path.join(CODEDIR, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false } });
   pop.loadURL('app://moon/tray.html');
   pop.on('blur', hidePop);
   pop.on('close', e => { if (!quitting) { e.preventDefault(); hidePop(); } });
@@ -147,7 +150,7 @@ function makeOv() {
   const c = readCfg().ov || {}; const wa = screen.getPrimaryDisplay().workArea;
   const b = c.b || { width: 360, height: 440, x: wa.x + wa.width - 380, y: wa.y + wa.height - 470 };
   ov = new BrowserWindow({ ...b, minWidth: 260, minHeight: 180, frame: false, transparent: true, resizable: true, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, fullscreenable: false, maximizable: false, minimizable: false, backgroundColor: '#00000000', title: 'Chat Moonlight',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false, backgroundThrottling: false } });
+    webPreferences: { preload: path.join(CODEDIR, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false, backgroundThrottling: false } });
   ov.setAlwaysOnTop(true, 'screen-saver'); ov.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   if (c.o) ov.setOpacity(c.o);
   ov.loadURL('app://moon/overlay.html');
@@ -237,20 +240,33 @@ async function checkUpdate(manual) {
     if (readVer(dest) !== info.v || !fs.existsSync(path.join(dest, 'index.html'))) throw new Error('pacote incompleto');
     const c = readCfg(); const old = c.live; c.live = dest; writeCfg(c);
     if (old && old !== dest && old.startsWith(app.getPath('userData'))) fs.rmSync(old, { recursive: true, force: true });
-    pending = { v, dir: dest };
-    send('guide-update', { state: 'pronto', v, notes: info.notas || '' });
+    const same = f => { try { return fs.readFileSync(path.join(dest, 'desk', f), 'utf8') === fs.readFileSync(path.join(CODEDIR, f), 'utf8'); } catch (e) { return !fs.existsSync(path.join(dest, 'desk', f)); } };
+    const restart = !(same('main.js') && same('preload.js'));
+    pending = { v, dir: dest, restart };
+    send('guide-update', { state: 'pronto', v, notes: info.notas || '', restart });
   } catch (e) { if (manual) send('guide-update', { state: 'erro', msg: String(e.message || e) }); }
 }
 function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; }
 function send(ch, data) { try { if (alive(win) && !win.webContents.isDestroyed()) win.webContents.send(ch, data); } catch (e) {} }
-ipcMain.on('apply-update', () => { if (pending) { SITE = pending.dir; pending = null; win.webContents.reloadIgnoringCache(); } });
+ipcMain.on('apply-update', () => { if (!pending) return; if (pending.restart) { quitting = true; app.relaunch(); app.exit(0); return; } SITE = pending.dir; pending = null; win.webContents.reloadIgnoringCache(); });
+ipcMain.on('install-app', async (e, url) => {
+  if (!/^https:\/\/github\.com\/mlpcaum\/moonlight\/raw\/atualizacao\/Moonlight-Setup\.exe/.test(String(url))) return;
+  try {
+    send('app-progress', { state: 'baixando' });
+    const r = await net.fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const f = path.join(app.getPath('temp'), 'Moonlight-Setup.exe'); fs.writeFileSync(f, Buffer.from(await r.arrayBuffer()));
+    send('app-progress', { state: 'instalando' });
+    require('child_process').spawn(f, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => { quitting = true; app.quit(); }, 800);
+  } catch (er) { send('app-progress', { state: 'erro', msg: String(er.message || er) }); }
+});
 ipcMain.on('check-update', () => checkUpdate(true));
 app.whenReady().then(() => {
   setTimeout(() => checkUpdate(false), 4000);
   setInterval(() => checkUpdate(false), 3 * 3600e3);
 });
 
-app.on('before-quit', () => { quitting = true; clearInterval(synTimer); ovSave(); });
+app.on('before-quit', () => { markOk(); quitting = true; clearInterval(synTimer); ovSave(); });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
 process.on('uncaughtException', e => { try { console.error(e); } catch (er) {} });
 app.on('window-all-closed', () => {});

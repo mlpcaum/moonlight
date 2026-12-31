@@ -22,11 +22,11 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
-VIProductVersion "1.9.1.0"
+VIProductVersion "1.10.0.0"
 VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "ProductName" "Moonlight"
 VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "FileDescription" "Instalador da Moonlight"
 VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "CompanyName" "Guild Moonlight"
-VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "FileVersion" "1.9.1"
+VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "FileVersion" "1.10.0"
 VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "LegalCopyright" "Guild Moonlight"
 Section "Moonlight"
   nsExec::Exec 'taskkill /F /IM Moonlight.exe'
@@ -40,9 +40,14 @@ Section "Moonlight"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonlight" "DisplayName" "Moonlight · Guia do MoonRO"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonlight" "DisplayIcon" "$INSTDIR\Moonlight.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonlight" "Publisher" "Guild Moonlight"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonlight" "DisplayVersion" "1.9.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonlight" "DisplayVersion" "1.10.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonlight" "UninstallString" '"$INSTDIR\Desinstalar Moonlight.exe"'
 SectionEnd
+Function .onInstSuccess
+  IfSilent 0 +2
+  Exec '"$INSTDIR\Moonlight.exe"'
+FunctionEnd
+
 Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM Moonlight.exe'
   Delete "$DESKTOP\Moonlight.lnk"

@@ -1,8 +1,8 @@
 {
   "name": "moonlight-guia",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "description": "Guia do MoonRO da guild Moonlight",
-  "main": "main.js",
+  "main": "boot.js",
   "scripts": {
     "start": "electron ."
   },

@@ -162,7 +162,7 @@ function openMob(m) {
   const nat = m.mp;
   const drops = m.dr.map(([iid, r]) => { const i = IT.get(iid); if (!i) return ''; return `<a href="#item-${i.id}" class="${i.t === 'Carta' ? 'card4' : ''}">${itSp(i)}<span>${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</span><span class="rt">${rateTxt(r)}</span></a>`; }).join('');
   const maps = nat.map(([c, n, r]) => `<a href="#mapa-${encodeURIComponent(c)}"><span>${esc(mapName(c))} <span class="muted small">${esc(c)}</span></span><span class="rt">${n ? n + '×' : ''}${r ? ' · nasce a cada ' + respawn(r) : ''}</span></a>`).join('');
-  const isM = m.b === 2 && natural(m).some(x => x[2] >= 10);
+  const isM = m.b >= 1 && natural(m).length > 0;
   openModal(MCSS + `<div class="mh">${mobSp(m, 112)}<div><h2>${esc(m.n)}</h2><div class="chips"><span class="chip">Nv ${m.lv}</span>${bossChip(m)}${elChip(m.e, m.el)}<span class="chip">${esc(m.r)}</span><span class="chip">${esc(m.s)}</span>${m.ag === 1 ? '<span class="chip ag">Agressivo</span>' : m.ag === 0 ? '<span class="chip">Passivo</span>' : ''}</div></div></div>
   <div class="mb">
    <div class="stats">
@@ -279,15 +279,16 @@ let TIMERS = store.get('mr-timers', []);
 let INSTD = store.get('mr-inst', {});
 const saveT = () => store.set('mr-timers', TIMERS);
 function killPrompt(m) {
-  const spots = natural(m).filter(x => x[2] >= 10);
+  let spots = natural(m).filter(x => x[2] >= 10); if (!spots.length) spots = natural(m);
   const nowHM = hhmm(Date.now());
   openModal(MCSS + `<style>.kq{display:flex;flex-wrap:wrap;gap:6px}.kq button.on{background:var(--lav2);border-color:var(--lav2);color:#fff}
    .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.kp div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kp b{display:block;font-size:26px;font-family:var(--px);color:var(--moon)}.kp span{color:var(--dim);font-size:14px}
    .kf label{display:block;font-weight:800;margin-bottom:6px}.kf select,.kf input{height:44px;border-radius:11px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}</style>
    <div class="mh">${mobSp(m, 80)}<div><h2>${esc(m.n)} morreu</h2><p class="muted" style="margin:6px 0 0">Diga onde e a que horas. O guia calcula quando ele volta.</p></div></div>
    <div class="mb kf">
-    <div><label for="kmap">Mapa</label><select id="kmap">${spots.map((x, k) => `<option value="${k}">${esc(mapName(x[0]))} (${esc(x[0])}) · respawn ${respawn(x[2])}</option>`).join('')}</select></div>
+    <div><label for="kmap">Mapa</label><select id="kmap">${spots.map((x, k) => `<option value="${k}">${esc(mapName(x[0]))} (${esc(x[0])}) · ${x[2] >= 10 ? 'respawn ' + respawn(x[2]) : 'sem respawn fixo'}</option>`).join('')}</select></div>
     <div><label>Quando morreu</label><div class="kq" id="kq">${[[0, 'Agora'], [5, 'Há 5 min'], [10, 'Há 10 min'], [15, 'Há 15 min'], [30, 'Há 30 min'], [60, 'Há 1 hora']].map(([v, t]) => `<button class="btn sm ${v ? '' : 'on'}" data-ago="${v}">${t}</button>`).join('')}</div></div>
+    <div style="max-width:260px"><label for="krs">Respawn (minutos)</label><input id="krs" type="number" min="1" max="1440"><span class="small muted" id="krsn"></span></div>
     <div style="max-width:260px"><label for="ktime">Ou o horário exato (Brasília)</label><input id="ktime" type="time" value="${nowHM}"></div>
     <div class="kp"><div><span>Morreu às</span><b id="kd">--:--</b></div><div><span>Pode nascer a partir de</span><b id="ka">--:--</b><span id="kin"></span></div><div><span>Com certeza nasceu até</span><b id="kb">--:--</b></div></div>
     <label style="display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700;max-width:260px">Quem matou (seu nick, aparece para a guild)<input id="knick" maxlength="24" placeholder="nick no jogo" value="${esc(SYN.nick() || '')}"></label>
@@ -300,8 +301,10 @@ function killPrompt(m) {
     if (t > Date.now() + 60000) t -= 864e5;
     return t;
   };
+  const rs = () => Math.min(1440, Math.max(1, +$('#krs').value || 10));
+  const setRs = () => { const x = spots[+$('#kmap').value]; $('#krs').value = x[2] >= 10 ? x[2] : (store.get('mr-rs-' + m.id, 10)); $('#krsn').textContent = x[2] >= 10 ? 'Da database. Mude se no servidor for diferente.' : 'Esse monstro não tem respawn fixo na database (nasce junto com os outros do mapa). Coloque o tempo que você costuma ver.'; };
   const prev = () => {
-    const x = spots[+$('#kmap').value], d = deathMs(), a = d + x[2] * 60000, b = a + 600000, now = Date.now();
+    const x = spots[+$('#kmap').value], d = deathMs(), a = d + rs() * 60000, b = a + 600000, now = Date.now();
     $('#kd').textContent = hhmm(d); $('#ka').textContent = hhmm(a); $('#kb').textContent = hhmm(b);
     $('#kin').textContent = now < a ? 'em ' + dur(a - now) : now < b ? 'janela aberta agora' : 'já passou';
   };
@@ -310,13 +313,13 @@ function killPrompt(m) {
     $('#ktime').value = hhmm(Date.now() - (+btn.dataset.ago) * 60000); prev();
   });
   $('#ktime').addEventListener('input', () => { document.querySelectorAll('#kq button').forEach(z => z.classList.remove('on')); prev(); });
-  $('#kmap').addEventListener('input', prev);
-  prev();
+  $('#kmap').addEventListener('input', () => { setRs(); prev(); }); $('#krs').addEventListener('input', prev);
+  setRs(); prev();
   $('#kok').onclick = () => {
     const x = spots[+$('#kmap').value], d = deathMs();
     TIMERS = TIMERS.filter(t => !(t.id === m.id && t.map === x[0]));
-    const kn = ($('#knick')?.value || '').trim().slice(0, 24); if (kn) SYN.setNick(kn); const nt = {id: m.id, map: x[0], t: d, r: x[2], by: kn || SYN.nick() || '', me: 1}; TIMERS.push(nt); saveT(); SYN.send('kill', nt);
-    toast(`${m.n}: nasce entre ${hhmm(d + x[2] * 60000)} e ${hhmm(d + x[2] * 60000 + 600000)}.`);
+    const kn = ($('#knick')?.value || '').trim().slice(0, 24); if (kn) SYN.setNick(kn); if (x[2] < 10) store.set('mr-rs-' + m.id, rs()); const nt = {id: m.id, map: x[0], t: d, r: rs(), by: kn || SYN.nick() || '', me: 1}; TIMERS.push(nt); saveT(); SYN.send('kill', nt);
+    toast(`${m.n}: nasce entre ${hhmm(d + rs() * 60000)} e ${hhmm(d + rs() * 60000 + 600000)}.`);
     closeModal(); location.hash = 'mvp'; RENDERED.delete('mvp'); route();
   };
 }
@@ -576,8 +579,8 @@ RENDER.mvp = () => {
     const busy = new Set(TIMERS.filter(t => timerState(t).k < 2).map(t => t.id));
     L = L.filter(m => !busy.has(m.id));
     $('#cnt2').textContent = L.length;
-    $('#vlist').innerHTML = L.map(m => { const w = weak(m)[0]; const sp = natural(m).filter(x => x[2] >= 10).sort((a, c) => a[2] - c[2]);
-      return `<div class="mr">${mobSp(m, 40)}<div class="mi"><a href="#mob-${m.id}" class="mn">${esc(m.n)}</a>${m.b === 1 ? ` <span class="chip mc">Mini${mobImportant(m) ? ' ★' : ''}</span>` : ''}<div class="ms">${w ? `<span class="wk">${esc(w[0])} ${w[1]}%</span> · ` : ''}${sp.length ? `<a href="#mapa-${encodeURIComponent(sp[0][0])}">${esc(mapName(sp[0][0]))}</a> · ${respawn(sp[0][2])}${sp.length > 1 ? ` <span class="muted">+${sp.length - 1}</span>` : ''}` : ''}</div></div>${sp.length ? `<button class="btn sm pri" data-k="${m.id}">Morreu</button>` : ''}</div>`; }).join('') || '<p class="muted small">Nenhum vivo nessa lista.</p>';
+    $('#vlist').innerHTML = L.map(m => { const w = weak(m)[0]; const sp0 = natural(m).filter(x => x[2] >= 10).sort((a, c) => a[2] - c[2]); const sp = sp0.length ? sp0 : natural(m).sort((a, c) => c[1] - a[1]);
+      return `<div class="mr">${mobSp(m, 40)}<div class="mi"><a href="#mob-${m.id}" class="mn">${esc(m.n)}</a>${m.b === 1 ? ` <span class="chip mc">Mini${mobImportant(m) ? ' ★' : ''}</span>` : ''}<div class="ms">${w ? `<span class="wk">${esc(w[0])} ${w[1]}%</span> · ` : ''}${sp.length ? `<a href="#mapa-${encodeURIComponent(sp[0][0])}">${esc(mapName(sp[0][0]))}</a> · ${sp[0][2] >= 10 ? respawn(sp[0][2]) : 'sem respawn fixo'}${sp.length > 1 ? ` <span class="muted">+${sp.length - 1}</span>` : ''}` : ''}</div></div><button class="btn sm pri" data-k="${m.id}">Morreu</button></div>`; }).join('') || '<p class="muted small">Nenhum vivo nessa lista.</p>';
     document.querySelectorAll('#vlist [data-k]').forEach(b => b.onclick = () => killPrompt(MB.get(+b.dataset.k)));
     if (typeof paintTimers === 'function' && $('#timers')) paintTimers(true);
   };
@@ -1052,12 +1055,18 @@ if (window.moonDesk?.onGuideUpdate) {
   const showBar = html => { bar.innerHTML = html; bar.style.display = 'flex'; };
   window.moonDesk.onGuideUpdate(d => {
     if (d.state === 'baixando') showBar(`<span>Baixando a versão ${d.v} do guia...</span>`);
-    else if (d.state === 'pronto') { showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">Recarregar agora</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
+    else if (d.state === 'pronto') { showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">${d.restart ? 'Reiniciar e atualizar' : 'Recarregar agora'}</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
     else if (d.state === 'ok') { if (window._quietChk) { window._quietChk = false; return; } toast('O guia já está na versão mais nova.'); bar.style.display = 'none'; }
     else if (d.state === 'erro') { if (window._quietChk) { window._quietChk = false; return; } toast('Não consegui verificar atualização: ' + d.msg); bar.style.display = 'none'; }
   });
   let appShown = false;
-  window.moonDesk.onAppUpdate(d => { if (appShown) return; appShown = true; showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).</span><a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a><button class="btn sm" id="updx2">Depois</button>`) || ($('#updx2').onclick = () => bar.style.display = 'none'); });
+  window.moonDesk.onAppUpdate(d => { if (appShown) return; appShown = true;
+    const auto = !!window.moonDesk.installApp;
+    showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).${auto ? ' Ele baixa e instala sozinho, leva uns segundos.' : ''}</span>${auto ? '<button class="btn sm pri" id="updapp">Atualizar agora</button>' : `<a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a>`}<button class="btn sm" id="updx2">Depois</button>`);
+    $('#updx2').onclick = () => bar.style.display = 'none';
+    if (auto) $('#updapp').onclick = () => { window.moonDesk.installApp(d.url); showBar('<span>Baixando a versão nova do programa...</span>'); };
+  });
+  if (window.moonDesk.onAppProgress) window.moonDesk.onAppProgress(d => { if (d.state === 'instalando') showBar('<span>Instalando... o programa fecha e abre de novo sozinho.</span>'); else if (d.state === 'erro') { showBar(`<span>Não consegui atualizar sozinho (${esc(d.msg || '')}).</span><a class="btn sm pri" href="https://github.com/mlpcaum/moonlight/raw/atualizacao/Moonlight-Setup.exe">Baixar instalador</a><button class="btn sm" id="updx3">Fechar</button>`); $('#updx3').onclick = () => bar.style.display = 'none'; } });
 }
 
 // ---------- criador de builds ----------
@@ -1275,10 +1284,10 @@ const SYN = (() => {
     if (msg.k === 'build' || msg.k === 'bdel') { BC.recv(msg); return; }
     const d0 = msg.d; if (!d0 || typeof d0 !== 'object') return;
     const m = MB.get(+d0.id); if (!m || !m.b) return;
-    const spot = natural(m).find(x => x[0] === d0.map && x[2] >= 10); if (!spot) return;
+    const spot = natural(m).find(x => x[0] === d0.map); if (!spot) return;
     const now = Date.now(), t = +d0.t;
     if (!Number.isFinite(t) || t > now + 120000 || t < now - 12 * 3600e3) return;
-    const d = {id: m.id, map: spot[0], t, r: spot[2], by: String(d0.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24)};
+    const d = {id: m.id, map: spot[0], t, r: Math.min(1440, Math.max(1, Math.round(+d0.r) || spot[2] || 10)), by: String(d0.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24)};
     if (msg.k === 'kill') { const recent = (window._synRate = (window._synRate || []).filter(x => now - x < 60000)); if (recent.length > 20) return; recent.push(now); }
     if (msg.k === 'kill') {
       const cur = TIMERS.find(t => same(t, d));
@@ -1374,7 +1383,7 @@ const CHAT = (() => {
     if (!me && t > now0 - 5000) {
       if (!isOpen()) { unread++; badge(); }
       if (store.get('mr-chatnot', true)) chime('msg');
-      if (window.moonDesk && store.get('mr-chatnot', true) && (!isOpen() || document.hidden) && !OVON) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.replace(/\{([imp]):([^}]+)\}/g, (_, k, v) => refName(k, v) || v).slice(0, 120)}`);
+      if (false) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.replace(/\{([imp]):([^}]+)\}/g, (_, k, v) => refName(k, v) || v).slice(0, 120)}`);
     }
     paint();
   }

@@ -2,6 +2,13 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 34 · 31/12/2026
+- Programa 1.10: a partir dele, as melhorias do próprio programa também chegam pela atualização automática, sem baixar instalador. Quando precisar reiniciar, o aviso mostra "Reiniciar e atualizar".
+- Se um dia precisar de instalador novo, o botão "Atualizar agora" baixa e instala sozinho em segundo plano.
+- Se uma atualização do programa der problema ao abrir, ele volta sozinho para a versão anterior.
+- Mini-chefes sem respawn fixo (como Barão Coruja e Duque Coruja) agora podem ser marcados: você escolhe o tempo de respawn e ele fica salvo.
+- Chat: tirei a notificação do Windows a cada mensagem. Fica só o som e o contador.
+
 ## Versão 32 · 31/12/2026
 - Programa 1.9.1: o atalho do chat por cima do jogo agora é Alt+Ç. Dá para trocar no chat (seletor ao lado do ⧉) por Alt+~, Alt+Z, F12 ou Ctrl+Shift+M.
 - MVPs e timers em 3 colunas: Mortos, Podem ter nascido e Vivos, mais compactas. Ctrl + rodinha do mouse muda o tamanho.
