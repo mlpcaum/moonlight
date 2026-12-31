@@ -556,25 +556,32 @@ RENDER.mvp = () => {
    <label class="btn sm"><input type="checkbox" id="alon"> Som ligado</label><label class="btn sm">Volume <input type="range" id="alvol" min="0" max="1" step="0.05" style="width:100px;accent-color:var(--moon)"></label>
    <button class="btn sm" id="alt1">Testar 5 min</button><button class="btn sm" id="alt2">Testar nasceu</button></div>
   <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px"><b style="font-family:var(--px);color:var(--moon)">Timers da guild</b><span class="muted small" id="synst">Quando alguém marca a morte de um MVP, aparece para todo mundo que usa o guia.</span>
-   <label class="btn sm"><input type="checkbox" id="synon"> Compartilhar</label><label class="btn sm">Seu nick <input id="synnick" maxlength="24" placeholder="nick no jogo" style="width:130px;margin-left:6px"></label></div>
-  <div id="timers" class="tl"></div>
-  <div class="bt vtt" style="margin:6px 0 10px"><button data-tp="2" class="on">MVPs</button><button data-tp="1">Mini-chefes</button><button data-tp="1i">Mini-chefes importantes</button><button data-tp="3">Todos</button></div>
-  <div class="filters"><input id="vq" type="search" placeholder="Nome ou mapa" aria-label="Buscar MVP"><select id="ve" aria-label="Fraqueza"><option value="">Qualquer fraqueza</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
-  <input type="hidden" id="vt" value="2"><select id="vo" aria-label="Ordem"><option value="hp">Mais fácil primeiro</option><option value="rs">Respawn mais curto</option><option value="lv">Nível</option></select></div>
-  <div class="vg" id="vlist"></div></div>`;
+   <label class="btn sm"><input type="checkbox" id="synon"> Compartilhar</label><input type="hidden" id="synnick"></div>
+  <p class="small muted" style="margin:-4px 0 10px">Dica: Ctrl + rodinha do mouse aumenta ou diminui as colunas. Ctrl + 0 volta ao normal.</p>
+  <div class="mvcols" id="mvcols">
+   <section class="mvc"><h3 class="mvh">☠ Mortos <span id="cnt0"></span></h3><div id="timers" class="tl2"></div></section>
+   <section class="mvc"><h3 class="mvh on">✦ Podem ter nascido <span id="cnt1"></span></h3><div id="timers2" class="tl2"></div></section>
+   <section class="mvc"><h3 class="mvh">♥ Vivos <span id="cnt2"></span></h3>
+    <div class="bt vtt" style="margin:0 0 8px"><button data-tp="2" class="on">MVPs</button><button data-tp="1">Minis</button><button data-tp="1i">Minis ★</button><button data-tp="3">Todos</button></div>
+    <div class="filters" style="margin-bottom:8px"><input id="vq" type="search" placeholder="Nome ou mapa" aria-label="Buscar MVP"><select id="ve" aria-label="Fraqueza"><option value="">Fraqueza</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
+    <input type="hidden" id="vt" value="2"><select id="vo" aria-label="Ordem"><option value="hp">Mais fácil</option><option value="rs">Respawn curto</option><option value="lv">Nível</option></select></div>
+    <div class="tl2" id="vlist"></div></section>
+  </div></div>`;
   const draw = () => {
     const q = norm($('#vq').value), e = $('#ve').value, tpv = $('#vt').value, tp = parseInt(tpv), o = $('#vo').value, imp = tpv === '1i';
     let L = MOBS.filter(m => (tp === 3 ? m.b >= 1 : m.b === tp) && (!imp || mobImportant(m)) && natural(m).length && (!e || m.mod[EL.indexOf(e)] > 100) && (!q || norm(m.n + ' ' + m.mp.map(x => x[0] + ' ' + mapName(x[0])).join(' ')).includes(q)));
     const minR = m => Math.min(...natural(m).map(x => x[2] || 99999));
     L.sort(o === 'hp' ? (a, b) => a.hp - b.hp : o === 'rs' ? (a, b) => minR(a) - minR(b) : (a, b) => a.lv - b.lv);
     if (tpv === '1') L.sort((a, b) => mobImportant(b) - mobImportant(a));
-    $('#vlist').innerHTML = L.map(m => { const w = weak(m)[0];
-      return `<div class="vc"><header>${mobSp(m, 72)}<div><h3><a href="#mob-${m.id}" style="color:var(--ink)">${esc(m.n)}</a>${m.b === 1 ? ` <span class="chip" style="vertical-align:middle;font-size:11px">Mini${mobImportant(m) ? ' ★' : ''}</span>` : ''}</h3><div class="small muted">Nv ${m.lv} · ${fmt(m.hp)} HP · ${esc(m.r)} · ${esc(m.s)}</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${elChip(m.e, m.el)}${w ? `<span class="chip w">Bata ${esc(w[0])} ${w[1]}%</span>` : ''}</div></div></header>
-       <ul>${natural(m).map(x => `<li><span><a href="#mapa-${encodeURIComponent(x[0])}">${esc(mapName(x[0]))}</a> <span class="muted">${esc(x[0])}</span></span><span>${x[2] >= 10 ? respawn(x[2]) : '-'}</span></li>`).join('')}</ul>
-       ${natural(m).some(x => x[2] >= 10) ? `<button class="btn sm pri" data-k="${m.id}">Morreu agora</button>` : ''}</div>`; }).join('') || '<p class="muted">Nenhum.</p>';
+    const busy = new Set(TIMERS.filter(t => timerState(t).k < 2).map(t => t.id));
+    L = L.filter(m => !busy.has(m.id));
+    $('#cnt2').textContent = L.length;
+    $('#vlist').innerHTML = L.map(m => { const w = weak(m)[0]; const sp = natural(m).filter(x => x[2] >= 10).sort((a, c) => a[2] - c[2]);
+      return `<div class="mr">${mobSp(m, 40)}<div class="mi"><a href="#mob-${m.id}" class="mn">${esc(m.n)}</a>${m.b === 1 ? ` <span class="chip mc">Mini${mobImportant(m) ? ' ★' : ''}</span>` : ''}<div class="ms">${w ? `<span class="wk">${esc(w[0])} ${w[1]}%</span> · ` : ''}${sp.length ? `<a href="#mapa-${encodeURIComponent(sp[0][0])}">${esc(mapName(sp[0][0]))}</a> · ${respawn(sp[0][2])}${sp.length > 1 ? ` <span class="muted">+${sp.length - 1}</span>` : ''}` : ''}</div></div>${sp.length ? `<button class="btn sm pri" data-k="${m.id}">Morreu</button>` : ''}</div>`; }).join('') || '<p class="muted small">Nenhum vivo nessa lista.</p>';
     document.querySelectorAll('#vlist [data-k]').forEach(b => b.onclick = () => killPrompt(MB.get(+b.dataset.k)));
-    if (typeof paintTimers === 'function' && $('#timers')) paintTimers();
+    if (typeof paintTimers === 'function' && $('#timers')) paintTimers(true);
   };
+  window._mvDraw = draw;
   ['vq', 've', 'vo'].forEach(id => $('#' + id).addEventListener('input', draw));
   { const sv = store.get('mr-vt', '2'); $('#vt').value = sv; document.querySelectorAll('.vtt button').forEach(b => { b.classList.toggle('on', b.dataset.tp === sv); b.onclick = () => { $('#vt').value = b.dataset.tp; store.set('mr-vt', b.dataset.tp); document.querySelectorAll('.vtt button').forEach(x => x.classList.toggle('on', x === b)); draw(); }; }); }
   const ac = alarmCfg(); $('#alon').checked = ac.on; $('#alvol').value = ac.vol;
@@ -585,19 +592,21 @@ RENDER.mvp = () => {
   $('#alt2').onclick = () => { const c = alarmCfg(); store.set('mr-alarm', {...c, on: true}); chime('nasceu'); store.set('mr-alarm', c); };
   draw(); paintTimers();
 };
-function paintTimers() {
-  const el = $('#timers'); if (!el) return;
+function paintTimers(fromDraw) {
+  const el = $('#timers'), el2 = $('#timers2'); if (!el) return;
   const L = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m).sort((a, b) => a.s.k - b.s.k || a.s.a - b.s.a);
-  const html = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div><div class="kby">☠ morto por <b>${x.t.by ? esc(x.t.by) : x.t.me || x.t.me === undefined ? 'você' : 'alguém da guild'}</b>${x.t.me && x.t.by ? ' (você)' : ''}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
-  if (el._h !== html) { el.innerHTML = html; el._h = html; };
-  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); SYN.send('del', x); });
-  el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; x.me = 1; saveT(); paintTimers(); SYN.send('kill', x); });
-  document.querySelectorAll('#v-mvp [data-k]').forEach(b => {
-    const id = +b.dataset.k; const ts = TIMERS.filter(t => t.id === id).map(timerState).filter(x => x.k < 2).sort((a, c) => a.a - c.a);
-    const dead = ts.length > 0; b.classList.toggle('dead', dead); b.classList.toggle('pri', !dead);
-    b.textContent = !dead ? 'Morreu agora' : ts[0].k === 1 ? 'Pode ter nascido' : 'Morto · nasce em ' + dur(ts[0].a - Date.now());
-    b.title = dead ? 'Já tem timer rodando. Clique para marcar de novo.' : '';
-  });
+  const row = (x, k) => `<div class="mr k${x.s.k}">${mobSp(x.m, 40)}<div class="mi"><a href="#mob-${x.m.id}" class="mn">${esc(x.m.n)}</a><div class="ms"><a href="#mapa-${encodeURIComponent(x.t.map)}">${esc(mapName(x.t.map))}</a> · ${hhmm(x.s.a)}–${hhmm(x.s.b)}</div><div class="kby">☠ ${x.t.by ? esc(x.t.by) : x.t.me || x.t.me === undefined ? 'você' : 'alguém da guild'}</div></div><div class="mt"><b>${x.s.k === 0 ? dur(x.s.a - Date.now()) : x.s.k === 1 ? 'AGORA' : 'nasceu'}</b><span><button class="ib" data-again="${k}" title="Morreu de novo">↻</button><button class="ib" data-del="${k}" title="Remover timer">✕</button></span></div></div>`;
+  const A = [], B = []; L.forEach((x, k) => (x.s.k === 0 ? A : B).push(row(x, k)));
+  const h1 = A.join('') || '<p class="muted small">Nenhum MVP morto. Clique em "Morreu" na coluna Vivos.</p>';
+  const h2 = B.join('') || '<p class="muted small">Nada por enquanto.</p>';
+  if (el._h !== h1) { el.innerHTML = h1; el._h = h1; }
+  if (el2 && el2._h !== h2) { el2.innerHTML = h2; el2._h = h2; }
+  if ($('#cnt0')) { $('#cnt0').textContent = A.length; $('#cnt1').textContent = B.length; }
+  for (const c of [el, el2]) { if (!c) continue;
+    c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); SYN.send('del', x); });
+    c.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; x.me = 1; saveT(); paintTimers(); SYN.send('kill', x); }); }
+  const key = TIMERS.filter(t => timerState(t).k < 2).map(t => t.id).sort().join(',');
+  if (!fromDraw && window._mvDraw && paintTimers._k !== key) { paintTimers._k = key; window._mvDraw(); } else paintTimers._k = key;
 }
 
 // Builds
@@ -1338,7 +1347,7 @@ const CHAT = (() => {
     return `<a class="ref" href="${href}" data-ref="${k}:${esc(v)}">${ic}${esc(n)}</a>`;
   };
   const render = tx => esc(tx).replace(/\{([imp]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
-  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${render(m.tx)}</div></div>`).join('')
+  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${render(m.tx)}</div></div>`).join('')
       : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
     const html = logHtml();
@@ -1360,6 +1369,7 @@ const CHAT = (() => {
     const t = (msg.time || 0) * 1000 || Date.now();
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
+    if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; store.set('mr-chat', L.filter(m => !m.pend)); paint(); return; } }
     L.push({mid: msg.mid, by, tx, t, me}); L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); store.set('mr-chat', L);
     if (!me && t > now0 - 5000) {
       if (!isOpen()) { unread++; badge(); }
@@ -1411,10 +1421,13 @@ const CHAT = (() => {
     if (fromOv) for (const r of (fromOv.refs || []).slice(0, 20)) if (Array.isArray(r) && refName(r[1], r[2])) refs.push([String(r[0]), r[1], String(r[2])]);
     if (!window.moonDesk) { toast('O chat funciona no programa da Moonlight para PC.'); return; }
     if (!SYN.nick()) { toast('Coloque seu nick antes de mandar mensagem.'); $('#chatnick').focus(); return; }
-    if (Date.now() - lastSend < 1500) return; lastSend = Date.now();
+    if (Date.now() - lastSend < 350) return; lastSend = Date.now();
     const tx = encode(raw); if (!fromOv) inp.value = ''; refs = []; $('#csug').hidden = true;
-    const ok = await SYN.post(JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx}));
-    if (!ok) { if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
+    const c = Math.random().toString(36).slice(2, 10);
+    const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true}; L.push(loc); paint(true);
+    const ok = await SYN.post(JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c}));
+    if (ok) { loc.pend = false; store.set('mr-chat', L.filter(m => !m.pend || m === loc)); paint(); }
+    else { L = L.filter(m => m !== loc); paint(); if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
   }
   // tooltip das marcações
   function tipHtml(k, v) {
@@ -1442,7 +1455,7 @@ const CHAT = (() => {
   }
   function build() {
     const w = document.createElement('div'); w.id = 'chatw';
-    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo (Ctrl+Shift+M)">⧉</button>' : ''}<button id="chatx" title="Minimizar">–</button></div>
+    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="chatx" title="Minimizar">–</button></div>
       <div class="chatlog" id="chatlog"></div><div id="csug" hidden></div><button id="ccite" hidden></button>
       <div class="chatin"><input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Mensagem ( " marca item, bicho ou mapa)' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
     document.body.append(w);
@@ -1450,8 +1463,11 @@ const CHAT = (() => {
     $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
     $('#chatx').onclick = () => open(false);
     if ($('#chatov')) $('#chatov').onclick = () => window.moonDesk.ovToggle();
+    const keyUI = d => { const sel = $('#chatkey'); if (!sel || !d || !d.keys) return; sel.innerHTML = Object.entries(d.keys).map(([k, l]) => `<option value="${esc(k)}" ${k === d.key ? 'selected' : ''}>${esc(l)}</option>`).join(''); $('#chatov').title = 'Chat por cima do jogo (' + d.label + ')'; };
+    if (window.moonDesk?.ovKey) { window.moonDesk.ovKey().then(keyUI).catch(() => {}); $('#chatkey').onchange = e => window.moonDesk.ovKey(e.target.value).then(d => { keyUI(d); toast('Atalho do chat: ' + d.label); }); }
     if (window.moonDesk?.onOv) window.moonDesk.onOv(d => {
       if (d.t === 'state') { OVON = !!d.on; return; }
+      if (d.t === 'key') { const sel = $('#chatkey'); if (sel) sel.value = d.key; return; }
       if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); return; }
       if (d.t === 'send') { if (!SYN.nick()) { window.moonDesk.ovPush({t: 'log', html: logHtml() + '<div class="cm sys" style="color:#ff7a8a">Coloque seu nick no campo do topo antes de mandar.</div>'}); return; } send({raw: String(d.raw || ''), refs: d.refs}); return; }
       if (d.t === 'nick') { SYN.setNick(String(d.nick || '').slice(0, 24)); return; }
@@ -1520,11 +1536,11 @@ fetch('versao.json').then(r => r.json()).then(v => { const seen = store.get('mr-
 
 // Zoom com Ctrl + rodinha em Itens e Quests
 {
-  const Z = {ilist: ['--zi', 'mr-zi'], qlist: ['--zq', 'mr-zq']};
+  const Z = {ilist: ['--zi', 'mr-zi'], qlist: ['--zq', 'mr-zq'], mvcols: ['--zm', 'mr-zm']};
   for (const k in Z) document.documentElement.style.setProperty(Z[k][0], store.get(Z[k][1], 1));
   let zt; const zbadge = document.createElement('div'); zbadge.id = 'zbadge'; document.body.append(zbadge);
   const setZ = (k, z) => { z = Math.round(Math.min(1.5, Math.max(0.4, z)) * 10) / 10; document.documentElement.style.setProperty(Z[k][0], z); store.set(Z[k][1], z); zbadge.textContent = 'Zoom ' + Math.round(z * 100) + '%'; zbadge.style.opacity = 1; clearTimeout(zt); zt = setTimeout(() => zbadge.style.opacity = 0, 1200); };
-  const cur = () => ['ilist', 'qlist'].find(id => { const el = document.getElementById(id); return el && el.offsetParent; });
+  const cur = () => ['ilist', 'qlist', 'mvcols'].find(id => { const el = document.getElementById(id); return el && el.offsetParent; });
   window.addEventListener('wheel', e => { if (!e.ctrlKey) return; const k = cur(); if (!k) return; e.preventDefault(); setZ(k, store.get(Z[k][1], 1) + (e.deltaY < 0 ? 0.1 : -0.1)); }, {passive: false});
   window.addEventListener('keydown', e => { if (!e.ctrlKey) return; const k = cur(); if (!k) return; if (e.key === '0') { e.preventDefault(); setZ(k, 1); } else if (e.key === '-' ) { e.preventDefault(); setZ(k, store.get(Z[k][1], 1) - 0.1); } else if (e.key === '=' || e.key === '+') { e.preventDefault(); setZ(k, store.get(Z[k][1], 1) + 0.1); } });
 }

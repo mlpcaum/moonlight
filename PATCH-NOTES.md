@@ -2,6 +2,11 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 32 · 31/12/2026
+- Programa 1.9.1: o atalho do chat por cima do jogo agora é Alt+Ç. Dá para trocar no chat (seletor ao lado do ⧉) por Alt+~, Alt+Z, F12 ou Ctrl+Shift+M.
+- MVPs e timers em 3 colunas: Mortos, Podem ter nascido e Vivos, mais compactas. Ctrl + rodinha do mouse muda o tamanho.
+- Chat mais rápido: a mensagem aparece na hora e dá para mandar várias seguidas.
+
 ## Versão 30 · 31/12/2026
 - MVPs e timers: abas MVPs, Mini-chefes, Mini-chefes importantes e Todos. Os mini-chefes também têm timer e botão "Morreu agora"; os importantes (cartas e itens usados nas builds, como Angeling, Ghostring, Eclipse, Mastering e Mysteltainn) ganham ★ e aparecem primeiro.
 

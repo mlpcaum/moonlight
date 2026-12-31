@@ -72,7 +72,7 @@ app.whenReady().then(() => {
   });
 
   createWindow();
-  try { globalShortcut.register('CommandOrControl+Shift+M', () => ovToggle()); } catch (e) {}
+  ovKey(readCfg().ovkey || 'Alt+;');
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
   tray.setToolTip('Moonlight · Guia do MoonRO');
   tray.on('click', () => { hidePop(); showWin(); });
@@ -160,6 +160,19 @@ function ovShow(focus) { if (!alive(ov)) makeOv(); ov.showInactive(); if (focus)
 function ovHide() { if (alive(ov)) ov.hide(); ovState(); }
 function ovToggle() { if (alive(ov) && ov.isVisible()) { if (!ov.isFocused()) { ov.focus(); ov.webContents.send('ov-msg', { t: 'focus' }); } else ovHide(); } else ovShow(true); }
 ipcMain.on('ov-toggle', () => ovToggle());
+const OVKEYS = { 'Alt+;': 'Alt+Ç', "Alt+'": 'Alt+~', 'Alt+Z': 'Alt+Z', 'F12': 'F12', 'CommandOrControl+Shift+M': 'Ctrl+Shift+M' };
+let curKey = null;
+function ovKey(k) {
+  if (!OVKEYS[k]) k = 'Alt+;';
+  try { if (curKey) globalShortcut.unregister(curKey); } catch (e) {}
+  let ok = false; try { ok = globalShortcut.register(k, () => ovToggle()); } catch (e) {}
+  if (!ok && k !== 'CommandOrControl+Shift+M') { try { globalShortcut.register('CommandOrControl+Shift+M', () => ovToggle()); k = 'CommandOrControl+Shift+M'; } catch (e) {} }
+  curKey = k; const c = readCfg(); c.ovkey = k; writeCfg(c);
+  const info = { t: 'key', key: k, label: OVKEYS[k], keys: OVKEYS };
+  send('ov-msg', info); if (alive(ov)) ov.webContents.send('ov-msg', info);
+  return info;
+}
+ipcMain.handle('ov-key', (e, k) => k ? ovKey(k) : { t: 'key', key: curKey, label: OVKEYS[curKey], keys: OVKEYS });
 ipcMain.on('ov-ctl', (e, cmd, arg) => {
   if (!alive(ov)) return;
   if (cmd === 'hide') ovHide();

@@ -58,7 +58,7 @@ button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #05030f}
   <button data-go="inicio">Início</button><button data-go="mvp">MVPs</button><button data-go="agenda">Agenda</button>
   <button data-go="upar">Upar</button><button data-go="quests">Quests</button><button data-go="monstros">Monstros</button>
  </div>
- <button id="ovb" style="width:100%;margin-top:8px">☾ Chat por cima do jogo <span style="color:var(--dim);font-size:10px">Ctrl+Shift+M</span></button>
+ <button id="ovb" style="width:100%;margin-top:8px">☾ Chat por cima do jogo <span id="ovk" style="color:var(--dim);font-size:10px"></span></button>
  <h4>Ajustes</h4>
  <div class="tg" id="talarm"><span>Alarme de MVP</span><span class="sw"></span></div>
  <div class="tg" id="tstart"><span>Abrir junto com o Windows</span><span class="sw"></span></div>
@@ -97,6 +97,7 @@ $('#ovb').onclick = () => D.popCmd('overlay');
 $('#quit').onclick = $('#quit2').onclick = () => D.popCmd('quit');
 addEventListener('keydown', e => { if (e.key === 'Escape') D.popCmd('hide'); });
 addEventListener('contextmenu', e => e.preventDefault());
+if (D && D.ovKey) D.ovKey().then(d => { if (d && d.label) $('#ovk').textContent = d.label; }).catch(() => {});
 if (D && D.onPopState) D.onPopState(d => { S = d || {}; paint(); });
 paint();
 </script>
