@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 14 · 31/12/2026
+- Com o programa aberto, ele procura atualização a cada 10 minutos e sempre que você volta para a janela.
+
 ## Versão 13 · 31/12/2026
 - Calculadora de up: tirada a opção da modalidade. A EXP das entregas já usa a modalidade escolhida no topo (1x, 25x ou 50x).
 

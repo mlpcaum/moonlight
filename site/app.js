@@ -1004,10 +1004,20 @@ if (window.moonDesk?.onGuideUpdate) {
   window.moonDesk.onGuideUpdate(d => {
     if (d.state === 'baixando') showBar(`<span>Baixando a versão ${d.v} do guia...</span>`);
     else if (d.state === 'pronto') { showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">Recarregar agora</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
-    else if (d.state === 'ok') { toast('O guia já está na versão mais nova.'); bar.style.display = 'none'; }
-    else if (d.state === 'erro') { toast('Não consegui verificar atualização: ' + d.msg); bar.style.display = 'none'; }
+    else if (d.state === 'ok') { if (window._quietChk) { window._quietChk = false; return; } toast('O guia já está na versão mais nova.'); bar.style.display = 'none'; }
+    else if (d.state === 'erro') { if (window._quietChk) { window._quietChk = false; return; } toast('Não consegui verificar atualização: ' + d.msg); bar.style.display = 'none'; }
   });
-  window.moonDesk.onAppUpdate(d => showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).</span><a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a><button class="btn sm" id="updx2">Depois</button>`) || ($('#updx2').onclick = () => bar.style.display = 'none'));
+  let appShown = false;
+  window.moonDesk.onAppUpdate(d => { if (appShown) return; appShown = true; showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).</span><a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a><button class="btn sm" id="updx2">Depois</button>`) || ($('#updx2').onclick = () => bar.style.display = 'none'); });
+}
+
+// checagem automática enquanto o programa está aberto
+if (window.moonDesk?.checkUpdate) {
+  let lastChk = Date.now();
+  const quiet = () => { if (Date.now() - lastChk < 120e3) return; lastChk = Date.now(); window._quietChk = true; window.moonDesk.checkUpdate(); };
+  setInterval(quiet, 10 * 60e3);
+  addEventListener('focus', quiet);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) quiet(); });
 }
 
 // ---------- proteção e créditos ----------
