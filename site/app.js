@@ -1039,8 +1039,13 @@ const SYN = (() => {
   const same = (a, b) => a.id === b.id && a.map === b.map;
   function apply(msg) {
     if (!msg || seen.has(msg.mid)) return; seen.add(msg.mid); store.set('mr-synseen', [...seen].slice(-300));
-    const d = msg.d; if (!d || !d.id || !d.map || !d.t) return;
-    const m = MB.get(d.id); if (!m) return;
+    const d0 = msg.d; if (!d0 || typeof d0 !== 'object') return;
+    const m = MB.get(+d0.id); if (!m || !m.b) return;
+    const spot = natural(m).find(x => x[0] === d0.map && x[2] >= 10); if (!spot) return;
+    const now = Date.now(), t = +d0.t;
+    if (!Number.isFinite(t) || t > now + 120000 || t < now - 12 * 3600e3) return;
+    const d = {id: m.id, map: spot[0], t, r: spot[2], by: String(d0.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24)};
+    if (msg.k === 'kill') { const recent = (window._synRate = (window._synRate || []).filter(x => now - x < 60000)); if (recent.length > 20) return; recent.push(now); }
     if (msg.k === 'kill') {
       const cur = TIMERS.find(t => same(t, d));
       if (cur && cur.t >= d.t) return;

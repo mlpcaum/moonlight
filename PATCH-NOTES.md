@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 18 · 31/12/2026
+- Timers da guild mais seguros: só entram MVPs e chefes reais, no mapa certo e com o respawn da database; horário fora do normal, nick estranho e excesso de mensagens são ignorados.
+
 ## Versão 17 · 31/12/2026
 - Timers da guild: quando alguém marca a morte de um MVP, aparece na hora para todo mundo que usa o guia, com o nick de quem marcou e notificação. Coloque seu nick na aba MVPs e timers.
 - Programa 1.7: botão direito no ícone da lua perto do relógio abre o menu da Moonlight, com próximos MVPs, agenda, rádio, atalhos, alarme, abrir com o Windows, procurar atualização e sair.
