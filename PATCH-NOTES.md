@@ -2,9 +2,10 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
-## Versão 35 · 31/12/2026
-- Mini-chefes enxugados: só os importantes (Angeling, Deviling, Ghostring, ArchAngeling, Maya Macho, Valquíria, Ilusão das Trevas, Mastering, Eclipse, Lobo Errante, Libélula, Sapo-Cururu, Mysteltainn, Tirfing, Executor, Grifo e Dragão Mutante) e só nos mapas com respawn de 10 minutos ou mais. Saíram os de Bio 3, Thanatos, Thor e os de respawn curtinho.
-- Abas da lista: só MVPs e Mini-chefes.
+## Versão 36 · 31/12/2026
+- Mini-chefes enxugados: só os importantes (Angeling, Deviling, Ghostring, ArchAngeling, Maya Macho, Valquíria, Ilusão das Trevas, Mastering, Eclipse, Lobo Errante, Libélula, Sapo-Cururu, Mysteltainn, Tirfing, Executor, Grifo e Dragão Mutante), só nos mapas com respawn de 10 minutos ou mais. Abas: só MVPs e Mini-chefes.
+- Chat com print: botão 📸 tira print da tela do jogo (o programa se esconde na hora), 🖼 manda imagem do computador, e dá para colar (Ctrl+V) ou arrastar imagem. Funciona também no chat por cima do jogo. Os prints ficam disponíveis por 3 horas.
+- Para o print funcionar, clique em "Reiniciar e atualizar" quando aparecer o aviso.
 
 ## Versão 35 · 31/12/2026
 - Mini-chefes: tirei os que são monstro comum de calabouço (Lorde Seyren e o Bio Lab, Skeggiold, Sombras, Necromante, Salamandra, Thanatos e parecidos). Ficaram os 20 que valem timer.

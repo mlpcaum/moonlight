@@ -1304,7 +1304,11 @@ const SYN = (() => {
   }
   let synBound = false, failT = 0;
   const DESK = !!window.moonDesk, NEW = !!(window.moonDesk && window.moonDesk.synStart);
-  function onMsgs(list) { for (const x of list) { try { const b = JSON.parse(x.message); apply({...b, mid: x.id, time: x.time}); } catch (er) {} } }
+  function onMsgs(list) { for (const x of list) { try {
+    let raw = x.message || ''; let att = null;
+    if (raw.startsWith('mlimg:')) { raw = decodeURIComponent(escape(atob(raw.slice(6)))); att = x.attachment && /^https:\/\/ntfy\.sh\/file\/[A-Za-z0-9_.\-]+$/.test(x.attachment.url) ? x.attachment.url : null; if (!att) continue; }
+    const b = JSON.parse(raw); if (att) { if (b.k !== 'chat') continue; b.img = att; b.imgExp = (x.attachment.expires || 0) * 1000; }
+    apply({...b, mid: x.id, time: x.time}); } catch (er) {} } }
   function connect() {
     if (es) { es.close(); es = null; }
     if (NEW) window.moonDesk.synStop();
@@ -1337,12 +1341,14 @@ const SYN = (() => {
     nk.oninput = () => SYN.setNick(nk.value.trim().slice(0, 24));
     if (status !== 'desligado') setSt(status);
   }
-  return {uid, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); }};
+  const postImg = async (b64, body) => { if (!DESK || !window.moonDesk.synImg) return false; return window.moonDesk.synImg(URL0, b64, 'mlimg:' + btoa(unescape(encodeURIComponent(body)))); };
+  return {uid, postImg, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); }};
 })();
 
 // ---------- chat da guild (janela flutuante) ----------
 const CHAT = (() => {
-  let OVON = false;
+  let OVON = false; let pendImg = null;
+  const saveL = () => store.set('mr-chat', L.filter(m => !m.pend).map(m => m.img && m.img.startsWith('data:') ? {...m, img: ''} : m));
   let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0; let refs = []; let sug = []; let sugK = 0;
   const now0 = Date.now();
   const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 600);
@@ -1356,7 +1362,7 @@ const CHAT = (() => {
     return `<a class="ref" href="${href}" data-ref="${k}:${esc(v)}">${ic}${esc(n)}</a>`;
   };
   const render = tx => esc(tx).replace(/\{([imp]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
-  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${render(m.tx)}</div></div>`).join('')
+  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}</div>`).join('')
       : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
     const html = logHtml();
@@ -1373,13 +1379,13 @@ const CHAT = (() => {
     store.set('mr-chatopen', on);
   }
   function recv(msg) {
-    const tx = clean(msg.tx); if (!tx.trim()) return;
+    const tx = clean(msg.tx); const img = typeof msg.img === 'string' ? msg.img : ''; if (!tx.trim() && !img) return;
     const by = String(msg.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
     const t = (msg.time || 0) * 1000 || Date.now();
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
-    if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; store.set('mr-chat', L.filter(m => !m.pend)); paint(); return; } }
-    L.push({mid: msg.mid, by, tx, t, me}); L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); store.set('mr-chat', L);
+    if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; if (img) { loc.img = img; loc.exp = msg.imgExp || 0; } saveL(); paint(); return; } }
+    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0}); L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
     if (!me && t > now0 - 5000) {
       if (!isOpen()) { unread++; badge(); }
       if (store.get('mr-chatnot', true)) chime('msg');
@@ -1425,17 +1431,29 @@ const CHAT = (() => {
     for (const [label, k, v] of refs) tx = tx.split('"' + label + '"').join('{' + k + ':' + v + '}');
     return tx;
   }
+  function compress(src, max = 1600, q = 0.82) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); let d = c.toDataURL('image/jpeg', q); if (d.length > 2.6e6) d = c.toDataURL('image/jpeg', 0.6); res(d); }; im.onerror = rej; im.src = src; }); }
+  async function setImg(src, fromOv) {
+    if (!window.moonDesk?.synImg) { toast('Mandar print precisa do programa 1.10 ou mais novo (atualize pelo aviso).'); return; }
+    try { pendImg = await compress(src); } catch (e) { toast('Não consegui abrir essa imagem.'); return; }
+    const pv = $('#cprev'); if (pv) { pv.hidden = false; pv.innerHTML = `<img src="${pendImg}" alt=""><span>Print pronto. Escreva algo (opcional) e envie.</span><button class="ib" id="cpx" title="Tirar">✕</button>`; $('#cpx').onclick = clearImg; }
+    if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'preview', src: pendImg});
+    if (!fromOv) $('#chattx')?.focus();
+  }
+  function clearImg() { pendImg = null; const pv = $('#cprev'); if (pv) { pv.hidden = true; pv.innerHTML = ''; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'preview', src: ''}); }
+  async function shot(fromOv) { if (!window.moonDesk?.shot) { toast('Print da tela precisa do programa 1.10 ou mais novo.'); return; } const b64 = await window.moonDesk.shot(); if (!b64) { toast('Não consegui tirar o print.'); return; } if (!fromOv) open(true); setImg('data:image/jpeg;base64,' + b64, fromOv); }
   async function send(fromOv) {
-    const inp = $('#chattx'); const raw = clean(fromOv ? fromOv.raw : inp.value).trim(); if (!raw) return;
+    const inp = $('#chattx'); const raw = clean(fromOv ? fromOv.raw : inp.value).trim(); if (!raw && !pendImg) return;
     if (fromOv) for (const r of (fromOv.refs || []).slice(0, 20)) if (Array.isArray(r) && refName(r[1], r[2])) refs.push([String(r[0]), r[1], String(r[2])]);
     if (!window.moonDesk) { toast('O chat funciona no programa da Moonlight para PC.'); return; }
     if (!SYN.nick()) { toast('Coloque seu nick antes de mandar mensagem.'); $('#chatnick').focus(); return; }
     if (Date.now() - lastSend < 350) return; lastSend = Date.now();
     const tx = encode(raw); if (!fromOv) inp.value = ''; refs = []; $('#csug').hidden = true;
     const c = Math.random().toString(36).slice(2, 10);
-    const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true}; L.push(loc); paint(true);
-    const ok = await SYN.post(JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c}));
-    if (ok) { loc.pend = false; store.set('mr-chat', L.filter(m => !m.pend || m === loc)); paint(); }
+    const im = pendImg; if (im) clearImg();
+    const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || ''}; L.push(loc); paint(true);
+    const body = JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c});
+    const ok = im ? await SYN.postImg(im.split(',')[1], body) : await SYN.post(body);
+    if (ok) { loc.pend = false; saveL(); paint(); }
     else { L = L.filter(m => m !== loc); paint(); if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
   }
   // tooltip das marcações
@@ -1466,7 +1484,7 @@ const CHAT = (() => {
     const w = document.createElement('div'); w.id = 'chatw';
     w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="chatx" title="Minimizar">–</button></div>
       <div class="chatlog" id="chatlog"></div><div id="csug" hidden></div><button id="ccite" hidden></button>
-      <div class="chatin"><input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Mensagem ( " marca item, bicho ou mapa)' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
+      <div id="cprev" hidden></div><div class="chatin">${window.moonDesk ? '<button class="ib cbt" id="cshot" title="Tirar print da tela (esconde o programa e fotografa o jogo)">📸</button><button class="ib cbt" id="cfile" title="Mandar imagem do computador">🖼</button><input type="file" id="cfin" accept="image/*" hidden>' : ''}<input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Mensagem ( " marca item, bicho ou mapa)' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
     document.body.append(w);
     $('#chatnick').oninput = e => SYN.setNick(e.target.value.trim().slice(0, 24));
     $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
@@ -1479,11 +1497,19 @@ const CHAT = (() => {
       if (d.t === 'key') { const sel = $('#chatkey'); if (sel) sel.value = d.key; return; }
       if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); return; }
       if (d.t === 'send') { if (!SYN.nick()) { window.moonDesk.ovPush({t: 'log', html: logHtml() + '<div class="cm sys" style="color:#ff7a8a">Coloque seu nick no campo do topo antes de mandar.</div>'}); return; } send({raw: String(d.raw || ''), refs: d.refs}); return; }
+      if (d.t === 'shot') { shot(true); return; }
+      if (d.t === 'img') { if (typeof d.data === 'string' && d.data.startsWith('data:image/')) setImg(d.data, true); return; }
+      if (d.t === 'clearimg') { clearImg(); return; }
       if (d.t === 'nick') { SYN.setNick(String(d.nick || '').slice(0, 24)); return; }
       if (d.t === 'open') { const h = String(d.href || ''); if (/^#(item|mob|mapa)-/.test(h)) location.hash = h; return; }
       if (d.t === 'sug') { const list = findRefs(String(d.term || '')).map(r => ({k: r[2], v: String(r[3]), lb: refName(r[2], r[3]), ty: sugType(r), ic: sugIcon(r)})); window.moonDesk.ovPush({t: 'sug', list}); }
     }); $('#copen').onclick = () => open(!isOpen());
     $('#chatgo').onclick = () => send();
+    if ($('#cshot')) { $('#cshot').onclick = () => shot(); $('#cfile').onclick = () => $('#cfin').click(); $('#cfin').onchange = e => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); } e.target.value = ''; }; }
+    const fromFiles = files => { const f = [...(files || [])].find(x => x.type.startsWith('image/')); if (!f) return false; const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); return true; };
+    $('#chattx').addEventListener('paste', e => { if (fromFiles(e.clipboardData && e.clipboardData.files)) e.preventDefault(); });
+    w.addEventListener('dragover', e => e.preventDefault()); w.addEventListener('drop', e => { e.preventDefault(); fromFiles(e.dataTransfer && e.dataTransfer.files); });
+    w.addEventListener('click', e => { const a = e.target.closest('a.cimg'); if (!a) return; e.preventDefault(); openModal(`<div style="padding:44px 16px 16px;text-align:center"><img src="${esc(a.dataset.img)}" style="max-width:100%;max-height:80vh;border:2px solid var(--line)"></div>`); });
     const inp = $('#chattx');
     inp.addEventListener('input', suggest); inp.addEventListener('click', suggest);
     inp.addEventListener('keydown', e => {

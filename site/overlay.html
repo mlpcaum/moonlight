@@ -31,6 +31,8 @@ a.ref:hover{border-color:var(--moon)}
 #tx{flex:1;min-width:0;background:var(--bg);color:var(--ink);border:2px solid var(--line);padding:6px 8px;font:13px "Nunito Sans",system-ui,sans-serif;border-radius:4px}
 #tx:focus{outline:none;border-color:var(--moon)}
 #go{background:var(--moon);color:#1a1040;border:none;font:700 12px var(--px);padding:0 10px;cursor:pointer;border-radius:4px}
+#pv{display:flex;align-items:center;gap:6px;padding:5px 6px;border-top:2px solid var(--line);background:rgba(18,14,44,.95);font-size:11px;color:var(--dim)}#pv[hidden]{display:none}#pv img{max-height:46px;max-width:90px;border:1px solid var(--moon)}#pv span{flex:1}#pv button,#sh{background:none;border:1px solid var(--line);color:var(--ink);cursor:pointer;border-radius:3px}#sh{width:30px;font-size:14px}#sh:hover,#pv button:hover{border-color:var(--moon)}
+.cimg{display:block;margin:3px 0}.cimg img{display:block;max-width:100%;max-height:150px;border:1px solid var(--line);border-radius:3px}
 #sug{position:absolute;left:6px;right:6px;bottom:100%;background:#120e2c;border:2px solid var(--moon);max-height:220px;overflow-y:auto;margin-bottom:4px}
 #sug .cs{display:flex;align-items:center;gap:6px;padding:3px 6px;cursor:pointer;font-size:12px}#sug .cs .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sug .cs .ty{color:var(--dim);font-size:10px}
 #sug .cs.on,#sug .cs:hover{background:#2a2160}
@@ -45,7 +47,8 @@ a.ref:hover{border-color:var(--moon)}
   <button id="gh" title="Modo fantasma: os cliques passam para o jogo. O atalho volta.">👻</button>
   <button id="x" title="Fechar o chat (o atalho abre de novo)">×</button></div>
  <div id="log"></div>
- <div class="in"><div id="sug" hidden></div><input id="tx" maxlength="600" placeholder='Mensagem ( " marca item, bicho ou mapa)' autocomplete="off"><button id="go">Enviar</button></div>
+ <div id="pv" hidden><img id="pvi" alt=""><span>Print pronto. Escreva algo (opcional) e envie.</span><button id="pvx" title="Tirar">✕</button></div>
+ <div class="in"><div id="sug" hidden></div><button id="sh" title="Tirar print da tela do jogo">📸</button><input id="tx" maxlength="600" placeholder='Mensagem ( " marca item, bicho ou mapa)' autocomplete="off"><button id="go">Enviar</button></div>
  <div class="hint" id="hint">Modo fantasma · Alt+Ç para voltar</div>
 </div>
 <script>
@@ -62,7 +65,8 @@ function showSug(list) {
   box.hidden = false; box.querySelectorAll('.cs').forEach(d => d.onmousedown = e => { e.preventDefault(); pick(+d.dataset.k); });
 }
 function pick(k) { const r = sug[k], x = query(); if (!r || !x) return; tx.value = tx.value.slice(0, x.q) + '"' + r.lb + '" ' + tx.value.slice(x.p); refs.push([r.lb, r.k, r.v]); const p = x.q + r.lb.length + 3; tx.setSelectionRange(p, p); tx.focus(); $('#sug').hidden = true; sug = []; }
-function send() { const raw = tx.value.trim(); if (!raw) return; D.ovToWin({t: 'send', raw, refs}); tx.value = ''; refs = []; $('#sug').hidden = true; }
+let hasImg = false;
+function send() { const raw = tx.value.trim(); if (!raw && !hasImg) return; D.ovToWin({t: 'send', raw, refs}); tx.value = ''; refs = []; $('#sug').hidden = true; }
 tx.addEventListener('input', ask);
 tx.addEventListener('keydown', e => {
   const box = $('#sug');
@@ -75,18 +79,24 @@ tx.addEventListener('keydown', e => {
   if (e.key === 'Escape') { tx.blur(); D.ovCtl('blur'); }
 });
 $('#go').onclick = send;
+$('#sh').onclick = () => D.ovToWin({t: 'shot'});
+$('#pvx').onclick = () => D.ovToWin({t: 'clearimg'});
+tx.addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])].find(x => x.type.startsWith('image/')); if (!f) return; e.preventDefault(); const r = new FileReader(); r.onload = () => D.ovToWin({t: 'img', data: r.result}); r.readAsDataURL(f); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = [...(e.dataTransfer && e.dataTransfer.files || [])].find(x => x.type.startsWith('image/')); if (!f) return; const r = new FileReader(); r.onload = () => D.ovToWin({t: 'img', data: r.result}); r.readAsDataURL(f); });
 $('#x').onclick = () => D.ovCtl('hide');
 $('#nick').oninput = e => D.ovToWin({t: 'nick', nick: e.target.value.trim().slice(0, 24)});
 const op = $('#op'); op.value = localStorage.getItem('mr-ovop') || 0.95; op.oninput = () => { localStorage.setItem('mr-ovop', op.value); D.ovCtl('opacity', op.value); };
 let ghost = false;
 const setGhost = g => { ghost = g; document.body.classList.toggle('ghost', g); $('#gh').classList.toggle('on', g); D.ovCtl('click', g); };
 $('#gh').onclick = () => setGhost(true);
-document.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href') || ''; if (h.startsWith('#')) D.ovToWin({t: 'open', href: h}); });
+document.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); if (a.classList.contains('cimg')) return; const h = a.getAttribute('href') || ''; if (h.startsWith('#')) D.ovToWin({t: 'open', href: h}); });
 addEventListener('contextmenu', e => e.preventDefault());
 D.onOv(d => {
   if (d.t === 'log') setLog(d.html);
   else if (d.t === 'nick') { if (document.activeElement !== $('#nick')) $('#nick').value = d.nick || ''; }
   else if (d.t === 'sug') showSug(d.list);
+  else if (d.t === 'preview') { hasImg = !!d.src; $('#pv').hidden = !d.src; $('#pvi').src = d.src || ''; if (d.src) tx.focus(); }
   else if (d.t === 'key') { $('#hint').textContent = 'Modo fantasma · ' + d.label + ' para voltar'; $('#gh').title = 'Modo fantasma: os cliques passam para o jogo. ' + d.label + ' volta.'; $('#x').title = 'Fechar o chat (' + d.label + ' abre de novo)'; }
   else if (d.t === 'focus') { if (ghost) setGhost(false); tx.focus(); }
 });

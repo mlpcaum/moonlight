@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, protocol, net, shell, nativeImage, screen, globalShortcut } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, protocol, net, shell, nativeImage, screen, globalShortcut, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -188,6 +188,23 @@ ipcMain.on('ov-to-win', (e, d) => { if (d && d.t === 'open') showWin(); send('ov
 
 // ---------- timers da guild (ntfy.sh pelo processo principal, sem CORS) ----------
 const SYN_OK = /^https:\/\/ntfy\.sh\/moonlight-guild-[a-z0-9]+$/;
+ipcMain.handle('syn-img', async (e, url, b64, head) => {
+  if (!SYN_OK.test(url) || typeof b64 !== 'string' || b64.length > 6e6 || typeof head !== 'string' || head.length > 3500 || !/^[\x20-\x7e]+$/.test(head)) return false;
+  try { const r = await net.fetch(url, { method: 'PUT', body: Buffer.from(b64, 'base64'), headers: { 'Filename': 'print.jpg', 'Message': head } }); return r.ok; } catch (er) { return false; }
+});
+ipcMain.handle('shot', async () => {
+  const ovV = alive(ov) && ov.isVisible(), wV = alive(win) && win.isVisible() && !win.isMinimized() && win.isFocused();
+  try {
+    if (ovV) ov.hide(); if (wV) win.minimize();
+    await new Promise(r => setTimeout(r, 350));
+    const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
+    const srcs = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+    const src = srcs.find(x => String(x.display_id) === String(d.id)) || srcs[0];
+    return src ? src.thumbnail.toJPEG(88).toString('base64') : null;
+  } catch (er) { return null; }
+  finally { if (ovV) ov.showInactive(); if (wV) win.restore(); }
+});
 ipcMain.handle('syn-post', async (e, url, body) => {
   if (!SYN_OK.test(url) || typeof body !== 'string' || body.length > 2000) return false;
   try { const r = await net.fetch(url, { method: 'POST', body }); return r.ok; } catch (er) { return false; }
