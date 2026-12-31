@@ -1053,9 +1053,11 @@ if (window.moonDesk?.onGuideUpdate) {
   bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:120px;z-index:45;background:var(--card);border:2px solid var(--moon);box-shadow:var(--sh);padding:10px 14px;display:none;gap:12px;align-items:center;max-width:94vw;flex-wrap:nowrap;white-space:nowrap';
   document.body.append(bar);
   const showBar = html => { bar.innerHTML = html; bar.style.display = 'flex'; };
+  const hb = $('#hupd'); const hupd = (txt, fn, title) => { if (!hb) return; if (!txt) { hb.hidden = true; return; } hb.hidden = false; hb.textContent = txt; hb.title = title || ''; hb.onclick = fn; };
   window.moonDesk.onGuideUpdate(d => {
+    if (d.state === 'baixando') hupd('⟳ Baixando...', null, 'Baixando a versão nova do guia');
     if (d.state === 'baixando') showBar(`<span>Baixando a versão ${d.v} do guia...</span>`);
-    else if (d.state === 'pronto') { showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">${d.restart ? 'Reiniciar e atualizar' : 'Recarregar agora'}</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
+    else if (d.state === 'pronto') { hupd(d.restart ? '⟳ Reiniciar e atualizar' : '⟳ Atualizar', () => window.moonDesk.applyUpdate(), d.notes || 'Versão nova pronta'); showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">${d.restart ? 'Reiniciar e atualizar' : 'Recarregar agora'}</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
     else if (d.state === 'ok') { if (window._quietChk) { window._quietChk = false; return; } toast('O guia já está na versão mais nova.'); bar.style.display = 'none'; }
     else if (d.state === 'erro') { if (window._quietChk) { window._quietChk = false; return; } toast('Não consegui verificar atualização: ' + d.msg); bar.style.display = 'none'; }
   });
@@ -1065,6 +1067,7 @@ if (window.moonDesk?.onGuideUpdate) {
     showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).${auto ? ' Ele baixa e instala sozinho, leva uns segundos.' : ''}</span>${auto ? '<button class="btn sm pri" id="updapp">Atualizar agora</button>' : `<a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a>`}<button class="btn sm" id="updx2">Depois</button>`);
     $('#updx2').onclick = () => bar.style.display = 'none';
     if (auto) $('#updapp').onclick = () => { window.moonDesk.installApp(d.url); showBar('<span>Baixando a versão nova do programa...</span>'); };
+    hupd('⟳ Atualizar programa', () => { if (auto) { window.moonDesk.installApp(d.url); showBar('<span>Baixando a versão nova do programa...</span>'); hupd('⟳ Baixando...', null); } else location.href = d.url; }, 'Versão nova do programa: ' + d.app);
   });
   if (window.moonDesk.onAppProgress) window.moonDesk.onAppProgress(d => { if (d.state === 'instalando') showBar('<span>Instalando... o programa fecha e abre de novo sozinho.</span>'); else if (d.state === 'erro') { showBar(`<span>Não consegui atualizar sozinho (${esc(d.msg || '')}).</span><a class="btn sm pri" href="https://github.com/mlpcaum/moonlight/raw/atualizacao/Moonlight-Setup.exe">Baixar instalador</a><button class="btn sm" id="updx3">Fechar</button>`); $('#updx3').onclick = () => bar.style.display = 'none'; } });
 }

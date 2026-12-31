@@ -78,7 +78,7 @@ nav a:hover{color:var(--ink)}
     <input id="q" type="search" placeholder="Buscar monstro, item, carta, mapa, build ou sistema…" autocomplete="off" aria-label="Buscar">
     <div id="sres" role="listbox"></div>
    </div>
-   <label class="hnick" title="Seu nick no jogo: aparece no chat, nos timers e nas builds"><span>Nick</span><input id="hnick" maxlength="24" placeholder="seu nick"></label><button class="rbtn" id="copen" aria-label="Chat da guild">Chat<span id="chatn" class="cbadge" hidden></span></button><button class="rbtn" id="ropen" aria-label="Rádio">♪ Rádio</button>
+   <button class="rbtn hupd" id="hupd" hidden>⟳ Atualizar</button><label class="hnick" title="Seu nick no jogo: aparece no chat, nos timers e nas builds"><span>Nick</span><input id="hnick" maxlength="24" placeholder="seu nick"></label><button class="rbtn" id="copen" aria-label="Chat da guild">Chat<span id="chatn" class="cbadge" hidden></span></button><button class="rbtn" id="ropen" aria-label="Rádio">♪ Rádio</button>
    <div class="rate" role="group" aria-label="Modalidade">
     <button data-r="1">1x</button><button data-r="25">25x</button><button data-r="50">50x</button>
    </div>
@@ -160,6 +160,7 @@ h1 a,h2 a,h3 a,h4 a,.vc h3 a{text-decoration:none!important}h1 a:hover,h2 a:hove
 .kby{margin-top:3px;font-size:12px;color:var(--lav)}.kby b{color:var(--moon);font-family:var(--px);font-weight:700}
 .cbadge{display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;box-shadow:2px 2px 0 #05030f}
 .cbadge[hidden]{display:none}
+.hupd{background:var(--green)!important;color:#0b2a17!important;border-color:#5fc28b!important;animation:pulse 1.6s infinite}.hupd[hidden]{display:none}
 .hnick{display:flex;align-items:center;gap:6px;height:44px;padding:0 6px 0 10px;border:1px solid var(--line);border-radius:11px;background:var(--bg2);flex:none}.hnick span{font-family:var(--px);font-size:12px;color:var(--lav)}.hnick input{width:110px;height:32px;border:none;background:var(--bg);padding:0 8px;color:var(--moon);font-family:var(--px);font-size:14px;border-radius:6px}.hnick input:focus{outline:1px solid var(--moon)}.hnick.need{border-color:var(--red);animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 3px #ff7a8a55}}
 @media(max-width:900px){.hnick span{display:none}.hnick input{width:80px}}
 #chatw{position:fixed;right:16px;bottom:16px;z-index:80;width:min(400px,calc(100vw - 32px));height:min(540px,calc(100vh - 140px));display:none;flex-direction:column;background:var(--bg) url(img/estrelas.png);border:2px solid var(--moon);box-shadow:0 0 0 2px #05030f,6px 6px 0 2px #05030f;border-radius:6px;overflow:hidden}

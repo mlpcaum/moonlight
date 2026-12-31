@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 39 · 31/12/2026
+- Botão verde "⟳ Atualizar" no topo, que aparece sozinho quando tem versão nova pronta. Um clique e atualiza.
+
 ## Versão 38 · 31/12/2026
 - Builds: a descrição de como jogar agora é separada por fase (Early, Mid e Late). Fica também um resumo geral da build.
 

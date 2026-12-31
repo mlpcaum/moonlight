@@ -1,5 +1,12 @@
 [
  {
+  "v": 39,
+  "data": "31/12/2026",
+  "itens": [
+   "Botão verde \"⟳ Atualizar\" no topo, que aparece sozinho quando tem versão nova pronta. Um clique e atualiza."
+  ]
+ },
+ {
   "v": 38,
   "data": "31/12/2026",
   "itens": [
