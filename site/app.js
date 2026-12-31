@@ -364,13 +364,31 @@ function notifyOnce(key, text) {
   if (window.moonDesk && prefs[key.split(':')[0]] !== false) window.moonDesk.notify(text.slice(0, 300));
   return prefs[key.split(':')[0]] !== false;
 }
+function evAlert(ev, m, txt) {
+  let box = $('#evalert'); if (!box) { box = document.createElement('div'); box.id = 'evalert'; document.body.append(box); }
+  const M = (window.EVMOD || {})[ev.ev] || ['📅', '#ffd76a'];
+  box.innerHTML = `<div class="eva" style="border-color:${M[1]}"><span class="i">${M[0]}</span><span><b>${esc(ev.t)}</b><small>${m ? (m === 3 ? 'Entrada aberta' : 'Começa em') : 'Começou agora'}</small></span><span class="n" style="color:${M[1]}">${m || 'JÁ'}</span><button title="Fechar">✕</button></div>`;
+  box.querySelector('button').onclick = () => box.innerHTML = '';
+  clearTimeout(box._t); box._t = setTimeout(() => { box.innerHTML = ''; }, m ? 50000 : 90000);
+  if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'evalert', ic: M[0], co: M[1], name: ev.t, m, sub: m ? (m === 3 ? 'Entrada aberta' : 'Começa em') : 'Começou agora'});
+}
 function tickAll() {
   const now = Date.now();
+  { const C = evCfg();
   for (const o of occurrences(now, 1)) {
-    const kind = o.ev.tipo;
-    if (o.s - now <= 15 * 60000 && o.s > now) notifyOnce(`${kind}:${o.ev.k}:${o.s}:15`, `${o.ev.t} começa em ${dur(o.s - now)} (${hhmm(o.s)}).`);
-    if (now >= o.s && now < o.s + 5 * 60000) notifyOnce(`${kind}:${o.ev.k}:${o.s}:0`, `Começou: ${o.ev.t}. Até ${hhmm(o.f)}.`);
-  }
+    if (!evOn(o.ev.ev)) continue;
+    const left = o.s - now;
+    if (left > 0 && left <= 5 * 60000 + 4000) {
+      const m = Math.max(1, Math.ceil((left - 4000) / 60000)), key = `ev:${o.ev.k}:${o.s}:m${m}`;
+      if (!SENT.has(key)) {
+        SENT.add(key); store.set('mr-sent', [...SENT].slice(-300));
+        const txt = m === 3 ? `${o.ev.t}: entrada aberta, começa em 3 min (${hhmm(o.s)}).` : `${o.ev.t} em ${m} min (${hhmm(o.s)}).`;
+        if (C.count || m === 5 || m === 3) { evAlert(o.ev, m, txt); if (C.sound) chime(m === 3 ? 'aviso' : 'msg'); }
+        if (C.win && (m === 5 || m === 3)) { if (window.moonDesk) window.moonDesk.notify(txt); else if (DESK?.notification) DESK.notification.show({body: txt}).catch(() => {}); }
+      }
+    }
+    if (C.start && now >= o.s && now < o.s + 3 * 60000) { const key = `ev:${o.ev.k}:${o.s}:0`; if (!SENT.has(key)) { SENT.add(key); store.set('mr-sent', [...SENT].slice(-300)); evAlert(o.ev, 0, `Começou agora: ${o.ev.t}.`); if (C.sound) chime('nasceu'); if (C.win && window.moonDesk) window.moonDesk.notify(`Começou agora: ${o.ev.t}.`); } }
+  } }
   for (const t of TIMERS) {
     const s = timerState(t); const m = MB.get(t.id);
     if (!m) continue;
@@ -513,7 +531,7 @@ RENDER.inicio = () => {
 function paintNow() {
   const el = $('#now'); if (!el) return;
   const now = Date.now();
-  const ev = occurrences(now, 7).slice(0, 3).map(o => `<a href="#agenda" class="${now >= o.s ? 'live' : ''}"><span>${now >= o.s ? '<b>Agora</b> · ' : ''}${esc(o.ev.t)}</span><span class="muted" style="margin-left:auto">${now >= o.s ? 'até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}</span></a>`).join('');
+  const ev = occurrences(now, 7).slice(0, 3).map(o => `<a href="#agenda" class="${now >= o.s ? 'live' : ''}"><span>${((window.EVMOD || {})[o.ev.ev] || [''])[0]} ${now >= o.s ? '<b>Agora</b> · ' : ''}${esc(o.ev.t)}</span><span class="muted" style="margin-left:auto">${now >= o.s ? 'até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}</span></a>`).join('');
   const tm = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m && x.s.k < 2).sort((a, b) => a.s.a - b.s.a).slice(0, 3).map(x => `<a href="#mvp">${mobSp(x.m, 32)}<span>${esc(x.m.n)} <span class="muted small">${esc(x.t.map)}</span></span><span class="muted" style="margin-left:auto">${x.s.txt}</span></a>`).join('');
   const html = (ev + tm) || '<div class="muted">Nada agora.</div>'; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
@@ -851,7 +869,7 @@ RENDER.zeny = () => {
     'Professor': [['Fúria da Terra', 1.8], ['Lanças (um alvo)', 1]],
     'Mestre-Ferreiro': [['Cart Revolution', 2.5], ['Mammonita', 1], ['Ataque normal', 1]],
     'Criador': [['Terror Ácido', 1], ['Fogo Grego', 1.8]],
-    'Atirador de Elite': [['Rajada de Flechas', 1], ['Chuva de Flechas', 3], ['Ataque do Falcão', 2.5], ['Ataque normal', 1]],
+    'Atirador de Elite': [['Tiro Preciso', 2.5], ['Rajada de Flechas', 1], ['Chuva de Flechas', 3], ['Ataque do Falcão', 2.5], ['Ataque normal', 1]],
     'Menestrel': [['Rajada de Flechas', 1], ['Estilingue', 1], ['Chuva de Flechas', 3], ['Vulcão de Flechas', 1]],
     'Cigana': [['Rajada de Flechas', 1], ['Estilingue', 1], ['Chuva de Flechas', 3], ['Vulcão de Flechas', 1]],
     'Algoz': [['Lâminas Destruidoras', 2.5], ['Ataque normal', 1]],
@@ -965,36 +983,87 @@ RENDER.zeny = () => {
 
 RENDER.agenda = () => {
   $('#v-agenda').innerHTML = `<style>
-  .ag{display:grid;gap:8px}.ae{display:grid;grid-template-columns:110px 1fr auto;gap:14px;align-items:center;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
-  .ae.live{border-color:var(--green);background:#13261f}.ae b.t{font-family:var(--px);font-size:20px;color:var(--moon)}
-  .ae .ty{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-  .ins{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-  .ins div{padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;gap:8px}
-  @media(max-width:600px){.ae{grid-template-columns:1fr}}
+  .agc .mvc{display:grid;gap:8px;align-content:start}
+  .evbig{padding:14px 16px;border:2px solid var(--line);background:var(--card);display:grid;gap:4px}
+  .evbig .hd2{display:flex;gap:12px;align-items:center}.evbig .ic{font-size:34px;line-height:1;flex:none;width:42px;text-align:center}.evbig b.n{font-family:var(--px);font-size:22px;color:var(--moon)}.evbig .cd{font-family:var(--px);font-size:20px}
+  .evbig.live{border-color:var(--green);background:linear-gradient(135deg,#13261f,var(--card))}
+  .evr{display:grid;grid-template-columns:52px 24px 1fr auto auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);background:var(--card);border-radius:10px}
+  .evr b.t{font-family:var(--px);color:var(--moon);font-size:15px}.evr .e{font-size:17px;text-align:center}.evr.past{opacity:.35}.evr.live{border-color:var(--green);background:#13261f}.evr .bell{cursor:pointer;opacity:.35;font-size:14px;background:none;border:0;padding:0}.evr .bell.on{opacity:1}.evr .in{font-size:12px;color:var(--dim);white-space:nowrap}
+  .mini{display:flex;gap:4px;margin-left:auto}.mini button{height:24px;padding:0 9px;border:1px solid var(--line);background:none;color:var(--dim);cursor:pointer;font:12px var(--px)}.mini button.on{border-color:var(--moon);color:var(--moon)}
+  .inst{padding:12px 14px;border:2px solid var(--line);background:var(--card);display:grid;gap:6px}.inst.ok{border-color:var(--green)}.inst.wait{border-color:#c8963c}
+  .inst .nm{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.inst .nm b{font-size:16px}.inst .st{font-family:var(--px);font-size:18px}.inst.ok .st{color:var(--green)}.inst.wait .st{color:#ffc46a}
+  .inst .bar{height:6px;background:#2a2450;border-radius:3px;overflow:hidden}.inst .bar i{display:block;height:100%;background:linear-gradient(90deg,#c8963c,#ffd76a)}
+  .inst .bt{display:flex;gap:6px}
+  .agx{margin-top:18px;border:2px solid var(--line);background:#0e0b26}.agx>summary{cursor:pointer;padding:12px 14px;font-family:var(--px);color:var(--lav);font-size:15px}.agx[open]>summary{color:var(--moon);border-bottom:1px solid var(--line)}.agx>div{padding:12px 14px}
+  .evmods{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.evm{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);background:var(--card);border-radius:12px}
+  .evm .e{font-size:24px}.evm b{font-size:14px}.evm small{display:block;font-size:11.5px;color:var(--dim)}.evm.off{opacity:.5}
+  .sw{position:relative;width:40px;height:22px;border-radius:11px;background:#3a3270;border:0;cursor:pointer;flex:none}.sw::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#cfc6ff;transition:.15s}.sw.on{background:var(--green)}.sw.on::after{left:21px;background:#fff}
+  .wk{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:6px;overflow-x:auto}.wk>div{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px;display:grid;gap:3px;align-content:start}.wk h4{margin:0 0 4px;font-family:var(--px);color:var(--moon);font-size:13px}.wk>div.today{border-color:var(--moon)}
+  .wk span{font-size:12px;display:flex;gap:5px;align-items:center;white-space:nowrap}.wk span i{font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}.wk span.mute{opacity:.4}
+  .evset{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 12px}.evset label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
   </style><div class="wrap">
-  <h2 class="h2">Agenda da semana</h2><p class="lead">Horários de Brasília. Com o guia aberto você recebe avisos 15 minutos antes e no início; instalado como app no computador, vira notificação do Windows ou do Mac e mostra o próximo evento na bandeja.</p>
-  <div id="desk" style="margin-bottom:18px"></div>
-  <div class="ag" id="agl"></div>
-  <h2 class="h2" style="margin-top:40px;font-size:30px">Instâncias e voto</h2><p class="lead">Marque quando fez e veja quando libera de novo.</p>
-  <div class="ins" id="insl"></div></div>`;
-  paintAgenda(); paintDesk();
+  <h2 class="h2">Agenda</h2><p class="lead">Eventos do MoonRO no horário de Brasília (<a href="https://moonro.com.br/eventos.html" target="_blank">cronograma oficial</a>) e suas instâncias. O programa conta 5, 4, 3, 2, 1 antes de cada evento com 🔔.</p>
+  <div class="mvcols agc">
+   <section class="mvc"><h3 class="mvh on">✦ Agora e em breve</h3><div id="evnow" style="display:grid;gap:8px"></div></section>
+   <section class="mvc"><h3 class="mvh">📅 <span id="evdl" style="margin:0;background:none;border:0;padding:0;font-size:16px;color:inherit">Hoje</span><span class="mini" style="background:none;border:0;padding:0"><button data-et="hoje">Hoje</button><button data-et="amanha">Amanhã</button></span></h3><div id="evbody" class="tl2" style="display:grid;gap:6px"></div></section>
+   <section class="mvc"><h3 class="mvh">🗝 Instâncias e voto</h3><div id="insl" style="display:grid;gap:8px"></div></section>
+  </div>
+  <details class="agx" id="agav"><summary>🔔 Avisos dos eventos</summary><div id="evav"></div></details>
+  <details class="agx"><summary>🗓 Semana completa</summary><div id="evwk"></div></details>
+  <details class="agx"><summary>⚔ WoE e BG (opcional)</summary><div id="evwb"></div></details>
+  <div id="desk" style="margin-top:18px"></div></div>`;
+  $('#v-agenda').querySelectorAll('[data-et]').forEach(b => b.onclick = () => { window._evtab = b.dataset.et; $('#evbody')._h = ''; paintAgenda(); });
+  paintAgenda(); paintAgendaExtra(); paintDesk();
 };
+const evCfg = () => Object.assign({count: true, win: true, start: true, sound: true, mods: {}}, store.get('mr-evn', {}));
+const evOn = n => evCfg().mods[n] !== false;
+const evIc = n => ((window.EVMOD || {})[n] || ['📅'])[0], evCo = n => ((window.EVMOD || {})[n] || [, '#888'])[1];
+function evRow(o, now, showIn) { const past = o.f <= now, live = now >= o.s && now < o.f; return `<div class="evr ${past ? 'past' : ''} ${live ? 'live' : ''}" style="border-left:4px solid ${evCo(o.ev.ev)}"><b class="t">${hhmm(o.s)}</b><span class="e">${evIc(o.ev.ev)}</span><span><b>${esc(o.ev.t)}</b>${live ? ' <span class="small" style="color:var(--green)">agora</span>' : ''}</span><span class="in">${showIn && !past && !live ? 'em ' + dur(o.s - now) : ''}</span><button class="bell ${evOn(o.ev.ev) ? 'on' : ''}" data-bell="${esc(o.ev.ev)}" title="${evOn(o.ev.ev) ? 'Avisando sobre ' : 'Sem aviso para '}${esc(o.ev.ev)}. Clique para trocar.">${evOn(o.ev.ev) ? '🔔' : '🔕'}</button></div>`; }
+function bindBells(root) { root.querySelectorAll('[data-bell],[data-sw]').forEach(b => b.onclick = () => { const n = b.dataset.bell || b.dataset.sw; const c = evCfg(); c.mods[n] = !evOn(n); store.set('mr-evn', c); refreshAgenda(); }); }
+function refreshAgenda() { for (const id of ['evnow', 'evbody', 'evav', 'evwk']) { const el = document.getElementById(id); if (el) el._h = ''; } paintAgenda(); paintAgendaExtra(); }
 function paintAgenda() {
-  const el = $('#agl'); if (!el) return;
-  const now = Date.now();
-  const col = {woe: 'var(--red)', bg: 'var(--blue)'};
-  const html = occurrences(now, 7).slice(0, 14).map(o => `<div class="ae ${now >= o.s ? 'live' : ''}"><div><b class="t">${hhmm(o.s)}</b><div class="small muted">${dayTxt(o.s)}</div></div><div><span class="ty" style="background:${col[o.ev.tipo]}"></span><b>${esc(o.ev.t)}</b><div class="small muted">até ${hhmm(o.f)}</div></div><span class="muted">${now >= o.s ? 'acontecendo' : 'em ' + dur(o.s - now)}</span></div>`).join('');
-  if (el._h !== html) { el.innerHTML = html; el._h = html; };
+  const now = Date.now(), M = window.EVMOD || {};
+  const nw = $('#evnow');
+  if (nw) {
+    const occ = occurrences(now - 15 * 60000, 2); const live = occ.filter(o => now >= o.s && now < o.f), nxt = occ.filter(o => o.s > now);
+    const big = live[0] || nxt[0];
+    const html = (big ? `<div class="evbig ${live[0] ? 'live' : ''}" style="border-left:6px solid ${evCo(big.ev.ev)}"><span class="small muted">${live[0] ? 'Acontecendo agora' : 'Próximo evento'}</span><div class="hd2"><span class="ic">${evIc(big.ev.ev)}</span><div><b class="n">${esc(big.ev.t)}</b><div class="small muted">${esc((M[big.ev.ev] || [, , ''])[2])}</div></div></div><span class="cd">${live[0] ? 'começou às ' + hhmm(big.s) : 'em ' + dur(big.s - now) + ' · ' + hhmm(big.s)}</span><span class="small">${evOn(big.ev.ev) ? '🔔 Você vai ser avisado' : '🔕 Sem aviso para este evento'}</span></div>` : '')
+      + nxt.filter(o => o !== big).slice(0, 6).map(o => evRow(o, now, true)).join('');
+    if (nw._h !== html) { nw.innerHTML = html; nw._h = html; bindBells(nw); }
+  }
+  const body = $('#evbody');
+  if (body) {
+    const tab = window._evtab || 'hoje'; const b0 = new Date(now - BRT); const d0 = Date.UTC(b0.getUTCFullYear(), b0.getUTCMonth(), b0.getUTCDate() + (tab === 'amanha' ? 1 : 0)) + BRT, d1 = d0 + 86400e3;
+    const html = occurrences(d0 - 1, 2).filter(o => o.s >= d0 && o.s < d1).map(o => evRow(o, now, false)).join('');
+    if (body._h !== html) { body.innerHTML = html; body._h = html; bindBells(body); const dl = $('#evdl'); if (dl) dl.textContent = tab === 'amanha' ? 'Amanhã' : 'Hoje'; document.querySelectorAll('#v-agenda [data-et]').forEach(x => x.classList.toggle('on', x.dataset.et === tab)); if (tab === 'hoje') { const l = body.querySelector('.evr.live') || body.querySelector('.evr:not(.past)'); if (l) body.scrollTop = Math.max(0, l.offsetTop - body.offsetTop - 60); } }
+  }
   const il = $('#insl'); if (!il) return;
-  il.innerHTML = window.INST.map(it => { const d = INSTD[it.k]; const ok = d ? d + it.cd * 60000 : 0;
-    return `<div><b>${esc(it.t)}</b><span class="small muted">Nível ${esc(it.lv)} · volta em ${dur(it.cd * 60000)}</span><span>${!d ? 'Sem registro' : now >= ok ? '<b style="color:var(--green)">Liberado</b>' : 'Libera ' + dayTxt(ok) + ' ' + hhmm(ok) + ' (em ' + dur(ok - now) + ')'}</span><span><button class="btn sm pri" data-did="${it.k}">Fiz agora</button>${d ? ` <button class="btn sm" data-clr="${it.k}">Limpar</button>` : ''}</span></div>`; }).join('');
-  il.querySelectorAll('[data-did]').forEach(b => b.onclick = () => { INSTD[b.dataset.did] = Date.now(); store.set('mr-inst', INSTD); paintAgenda(); });
-  il.querySelectorAll('[data-clr]').forEach(b => b.onclick = () => { delete INSTD[b.dataset.clr]; store.set('mr-inst', INSTD); paintAgenda(); });
+  const ih = window.INST.map(it => { const d = INSTD[it.k]; const cd = it.cd * 60000, ok = d ? d + cd : 0; const st = !d ? 'none' : now >= ok ? 'ok' : 'wait'; const pct = st === 'wait' ? Math.round(100 * (now - d) / cd) : 0;
+    return `<div class="inst ${st === 'ok' ? 'ok' : st === 'wait' ? 'wait' : ''}"><div class="nm"><b>${esc(it.t)}</b><span class="small muted">Nível ${esc(it.lv)}</span></div><span class="st">${st === 'none' ? '<span class="small muted" style="font-family:inherit">Ainda não marcou · volta a cada ' + dur(cd) + '</span>' : st === 'ok' ? 'Liberado ✔' : 'em ' + dur(ok - now)}</span>${st === 'wait' ? `<div class="bar"><i style="width:${pct}%"></i></div><span class="small muted">Libera ${dayTxt(ok)} às ${hhmm(ok)}</span>` : ''}<div class="bt"><button class="btn sm pri" data-did="${it.k}">Fiz agora</button>${d ? `<button class="btn sm" data-clr="${it.k}">Limpar</button>` : ''}</div></div>`; }).join('');
+  if (il._h !== ih) { il.innerHTML = ih; il._h = ih;
+    il.querySelectorAll('[data-did]').forEach(b => b.onclick = () => { INSTD[b.dataset.did] = Date.now(); store.set('mr-inst', INSTD); paintAgenda(); });
+    il.querySelectorAll('[data-clr]').forEach(b => b.onclick = () => { delete INSTD[b.dataset.clr]; store.set('mr-inst', INSTD); paintAgenda(); }); }
+}
+function paintAgendaExtra() {
+  const now = Date.now(), M = window.EVMOD || {}, C = evCfg();
+  const av = $('#evav');
+  if (av) { const html = `<div class="evset"><label><input type="checkbox" id="evcount" ${C.count ? 'checked' : ''}> Contagem 5, 4, 3, 2, 1 (a entrada abre aos 3 min)</label><label><input type="checkbox" id="evwin" ${C.win ? 'checked' : ''}> Notificação do Windows aos 5 e aos 3 min</label><label><input type="checkbox" id="evstart" ${C.start ? 'checked' : ''}> Avisar quando começar</label><label><input type="checkbox" id="evsound" ${C.sound ? 'checked' : ''}> Com som</label><button class="btn sm" id="evtest">Testar aviso</button><button class="btn sm" id="evall">Ligar todos</button><button class="btn sm" id="evnone">Desligar todos</button></div>
+      <div class="evmods">${Object.keys(M).map(n => { const cnt = window.AGENDA.filter(e => e.ev === n).reduce((s, e) => s + e.dow.length, 0); return `<div class="evm ${evOn(n) ? '' : 'off'}" style="border-left:4px solid ${evCo(n)}"><span class="e">${evIc(n)}</span><span><b>${esc(n)}</b><small>${esc(M[n][2])}</small><small>${cnt}x por semana</small></span><button class="sw ${evOn(n) ? 'on' : ''}" data-sw="${esc(n)}" title="Avisar"></button></div>`; }).join('')}</div>`;
+    if (av._h !== html) { av.innerHTML = html; av._h = html; bindBells(av);
+      const setC = f => { const c = evCfg(); f(c); store.set('mr-evn', c); refreshAgenda(); };
+      $('#evcount').onchange = e => setC(c => { c.count = e.target.checked; }); $('#evwin').onchange = e => setC(c => { c.win = e.target.checked; });
+      $('#evstart').onchange = e => setC(c => { c.start = e.target.checked; }); $('#evsound').onchange = e => setC(c => { c.sound = e.target.checked; });
+      $('#evall').onclick = () => setC(c => { c.mods = {}; }); $('#evnone').onclick = () => setC(c => { for (const n in M) c.mods[n] = false; });
+      $('#evtest').onclick = () => { const ev = window.AGENDA[0]; let m = 5; const step = () => { evAlert(ev, m, ''); if (evCfg().sound) chime(m === 3 ? 'aviso' : m ? 'msg' : 'nasceu'); if (m-- > 0) setTimeout(step, 1200); }; step(); }; } }
+  const wk = $('#evwk');
+  if (wk) { const todayDow = new Date(now - BRT).getUTCDay(); const html = `<div class="wk">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="${d === todayDow ? 'today' : ''}"><h4>${DOW[d][0].toUpperCase() + DOW[d].slice(1)}</h4>${window.AGENDA.filter(e => e.dow.includes(d)).sort((a, b) => a.ini.localeCompare(b.ini)).map(e => `<span class="${evOn(e.ev) ? '' : 'mute'}"><i>${e.ini}</i>${evIc(e.ev)} ${esc(e.t)}</span>`).join('')}</div>`).join('')}</div>`; if (wk._h !== html) { wk.innerHTML = html; wk._h = html; } }
+  const wb = $('#evwb');
+  if (wb && !wb._h) { wb._h = 1; wb.innerHTML = `<p class="small muted" style="margin:0 0 8px">Só para consulta, sem aviso.</p><div style="display:grid;gap:6px">${(window.AGENDA_WB || []).map(e => `<div class="evr" style="grid-template-columns:1fr auto"><span><b>${esc(e.t)}</b></span><span class="small muted">${e.dow.length === 7 ? 'todo dia' : e.dow.map(d => DOW[d]).join(', ')} · ${e.ini} às ${e.fim}</span></div>`).join('')}</div>`; }
 }
 async function paintDesk() {
   const el = $('#desk'); if (!el) return;
   const prefs = store.get('mr-notif', {woe: true, bg: true, mvp: true, inst: true});
-  const toggles = `<div class="filters" style="margin:10px 0 0">${[['woe', 'WoE'], ['bg', 'Happy Hour da BG'], ['mvp', 'Timers de MVP'], ['inst', 'Instâncias']].map(([k, t]) => `<label class="btn sm"><input type="checkbox" data-np="${k}" ${prefs[k] !== false ? 'checked' : ''}> ${t}</label>`).join('')}</div>`;
+  const toggles = `<div class="filters" style="margin:10px 0 0">${[['ev', 'Eventos'], ['mvp', 'Timers de MVP'], ['inst', 'Instâncias']].map(([k, t]) => `<label class="btn sm"><input type="checkbox" data-np="${k}" ${prefs[k] !== false ? 'checked' : ''}> ${t}</label>`).join('')}</div>`;
   if (window.moonDesk) {
     let su = false; try { su = await window.moonDesk.getStartup(); } catch (e) {}
     el.innerHTML = `<div class="card"><b>Programa Moonlight instalado.</b> Os avisos chegam como notificação do Windows, e o programa continua na bandeja quando você fecha a janela. <label class="btn sm" style="margin-top:10px"><input type="checkbox" id="dstart" ${su ? 'checked' : ''}> Abrir junto com o Windows</label> <button class="btn sm" id="dupd" style="margin-top:10px">Procurar atualização</button> <span class="small muted" id="dver"></span>${toggles}</div>`;
@@ -1159,10 +1228,10 @@ function openAccess(k) {
 RENDER.acesso = () => {
   $('#v-acesso').innerHTML = `<style>
   .ag2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
-  .ac{display:block;background:#120c30 url(img/ceu.png) center bottom/cover;border:2px solid var(--line);box-shadow:var(--sh);color:var(--ink);text-decoration:none;overflow:hidden}
-  .ac:hover{border-color:var(--moon)}.ac .top2{padding:16px 16px 0}.ac h3{font-size:22px;color:var(--moon)}.ac p{margin:4px 0 0;color:#e3dbff;font-size:14px}
-  .ac .crew2{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:96px;padding:0 8px}
-  .ac .foot{display:flex;justify-content:space-between;gap:8px;padding:10px 16px;background:rgba(10,8,32,.85);font-size:14px}
+  .ac{display:block;background:var(--card);border:2px solid var(--line);box-shadow:var(--sh);color:var(--ink);text-decoration:none;overflow:hidden}
+  .ac:hover{border-color:var(--moon)}.ac .top2{padding:14px 16px 12px}.ac h3{font-size:22px;color:var(--moon);margin:0}.ac p{margin:4px 0 0;color:var(--dim);font-size:14px}
+  .ac .crew2{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:100px;padding:6px 8px 8px;background:#0b0820;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .ac .foot{display:flex;justify-content:space-between;gap:8px;padding:10px 16px;font-size:14px}
   .ac .foot b{font-family:var(--px);color:var(--moon)}
   </style><div class="wrap"><h2 class="h2">Quests de acesso</h2><p class="lead">Clique no lugar que quer liberar para ver tudo que precisa entregar, quem dropa cada item, o mapa e a fraqueza. Entrega no NPC em /navi prontera 160/192.</p>
   <div class="ag2">${QUESTS.acc.map(a => { const mobs = [...new Map(a.maps.flatMap(c => (ONMAP.get(c) || []).map(([m, n]) => [m.id, [m, n]]))).values()].sort((x, y) => y[1] - x[1]).map(x => x[0]).filter(m => m.b === 0).slice(0, 5);

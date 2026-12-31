@@ -1,5 +1,17 @@
 [
  {
+  "v": 58,
+  "rot": "0.9",
+  "data": "31/12/2026",
+  "itens": [
+   "Agenda nova em 3 colunas: Agora e em breve, a lista de Hoje/Amanhã e as Instâncias em destaque (com barra de progresso e Liberado em verde).",
+   "Os 10 eventos do MoonRO com os horários do site oficial. Contagem 5, 4, 3, 2, 1 antes de cada evento que você deixar com 🔔, também no overlay. A entrada abre aos 3 min.",
+   "Avisos, semana completa e WoE/BG (opcional) ficam em seções que abrem com um clique.",
+   "Quests de acesso mais fáceis de ler. Zeny: Tiro Preciso no Atirador de Elite.",
+   "A procura de atualização não estoura mais o limite do GitHub. Precisa clicar em Reiniciar e atualizar."
+  ]
+ },
+ {
   "v": 57,
   "rot": "0.8",
   "data": "31/12/2026",

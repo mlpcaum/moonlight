@@ -318,7 +318,7 @@ function unpack(buf, dest) {
 }
 const GH = { etag: null, info: null }; let chkBusy = false;
 async function checkUpdate(manual) {
-  if (chkBusy && !manual) return; chkBusy = true; try { return await checkUpdate0(manual); } finally { chkBusy = false; }
+  if (chkBusy) return; const gap = Date.now() - (GH.last || 0); if (gap < (manual ? 15e3 : 75e3)) { if (manual) send('guide-update', { state: 'ok', v: pending ? pending.v : readVer(SITE) }); return; } GH.last = Date.now(); chkBusy = true; try { return await checkUpdate0(manual); } finally { chkBusy = false; }
 }
 async function checkUpdate0(manual) {
   try {
@@ -361,7 +361,7 @@ ipcMain.on('install-app', async (e, url) => {
 ipcMain.on('check-update', () => checkUpdate(true));
 app.whenReady().then(() => {
   setTimeout(() => checkUpdate(false), 4000);
-  setInterval(() => checkUpdate(false), 30e3);
+  setInterval(() => checkUpdate(false), 80e3);
 });
 
 app.on('before-quit', () => { markOk(); quitting = true; clearInterval(synTimer); ovSave(); });

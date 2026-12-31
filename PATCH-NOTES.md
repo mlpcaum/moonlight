@@ -2,6 +2,13 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 0.9 · 31/12/2026
+- Agenda nova em 3 colunas: Agora e em breve, a lista de Hoje/Amanhã e as Instâncias em destaque (com barra de progresso e Liberado em verde).
+- Os 10 eventos do MoonRO com os horários do site oficial. Contagem 5, 4, 3, 2, 1 antes de cada evento que você deixar com 🔔, também no overlay. A entrada abre aos 3 min.
+- Avisos, semana completa e WoE/BG (opcional) ficam em seções que abrem com um clique.
+- Quests de acesso mais fáceis de ler. Zeny: Tiro Preciso no Atirador de Elite.
+- A procura de atualização não estoura mais o limite do GitHub. Precisa clicar em Reiniciar e atualizar.
+
 ## Versão 0.8 · 31/12/2026
 - Chat, reações, timers, builds, perfis e online agora passam pelo Firebase: acabou o limite de 250 envios por dia. Prints e GIFs continuam pelo servidor antigo.
 - Online instantâneo: quem fecha o programa sai da lista na hora. No chat, cada canal mostra só quem está com ele aberto.

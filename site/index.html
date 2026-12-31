@@ -70,6 +70,9 @@ body.gated #chatw,body.gated #radio{display:none!important}
 #crep{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:2px solid var(--line);background:#16113a;font-size:12px;color:var(--dim)}#crep[hidden]{display:none}#crep span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#crep b{color:var(--moon)}
 .cm.flash{animation:cflash 1.2s}@keyframes cflash{0%,40%{background:#ffd76a33}}
 .chatlog,.chatlog *,.view,.view *,#mbody,#mbody *{-webkit-user-select:text;user-select:text}.chatlog button,.view button,#mbody button,.view a.btn{-webkit-user-select:none;user-select:none}
+#evalert{position:fixed;right:18px;bottom:18px;z-index:120}.eva{display:flex;align-items:center;gap:12px;min-width:280px;padding:12px 14px;background:#17123a;border:2px solid;border-radius:14px;box-shadow:0 12px 30px #000a;animation:evin .25s}
+.eva .i{font-size:30px}.eva b{display:block;font-size:15px}.eva small{color:var(--dim);font-size:12px}.eva .n{margin-left:auto;font-family:var(--px);font-size:38px;min-width:46px;text-align:center}.eva button{background:none;border:0;color:var(--dim);cursor:pointer;align-self:flex-start}
+@keyframes evin{from{transform:translateY(20px);opacity:0}}
 </style>
 </head>
 <body>
