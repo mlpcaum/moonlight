@@ -655,13 +655,12 @@ RENDER.upar = () => {
    <div class="filters" style="margin:12px 0 0">
     <label class="btn sm"><input type="checkbox" id="c-bq"> Banquete (+80%)</label>
     <label class="btn sm"><input type="checkbox" id="c-2x" checked> Evento de EXP 2x</label>
-    <label class="btn sm"><input type="checkbox" id="c-rt" checked> EXP da entrega multiplica pela modalidade (${RATE}x)</label>
     <label class="btn sm"><input type="checkbox" id="c-bio"> Sou Mestre: do 95 ao 99 pela caçada da Bio</label>
     <label class="btn sm"><input type="checkbox" id="c-ml" checked> Uma entrega pode passar mais de um nível</label>
    </div>
    <div class="cg" id="c-tem" style="margin-top:12px"></div>
    <div id="c-out" style="margin-top:16px"></div>
-   <p class="small muted" style="margin:12px 0 0">Tabela de EXP oficial do pré-renewal. A wiki avisa que o resultado da entrega pode depender da modalidade, por isso dá para ligar e desligar o multiplicador. Os bônus de EXP (item, Banquete e Relíquias) somam entre si; o evento 2x e a modalidade multiplicam. O MoonRO não publica uma taxa própria de EXP de quest, só avisa que o resultado depende da modalidade.</p>
+   <p class="small muted" style="margin:12px 0 0">Tabela de EXP oficial do pré-renewal. A EXP de cada entrega já vem multiplicada pela modalidade escolhida no topo (1x, 25x ou 50x). Os bônus de EXP (item, Banquete e Relíquias) somam entre si; o evento 2x e a modalidade multiplicam.</p>
   </div>
   <div class="tip">
    <div><b>Junte e entregue tudo de uma vez</b><p style="margin:6px 0 0">Não entregue na hora. Junte os itens, espere o evento de EXP 2x, use o Grimório de Combate (EXP +100% por 30 min) e o Banquete, e entregue tudo de uma vez.</p></div>
@@ -703,7 +702,7 @@ const CROTA = [
   {id: 7799, q: 50, de: 96, ate: 98, b: 2500000, preco: 0}
 ];
 function calcInit() {
-  const ids = ['c-de', 'c-pc', 'c-ate', 'c-cl', 'c-it', 'c-ds', 'c-bq', 'c-rl', 'c-2x', 'c-rt', 'c-bio', 'c-ml'];
+  const ids = ['c-de', 'c-pc', 'c-ate', 'c-cl', 'c-it', 'c-ds', 'c-bq', 'c-rl', 'c-2x', 'c-bio', 'c-ml'];
   const saved = store.get('mr-calc2', {});
   for (const id of ids) if (id in saved) { const e = $('#' + id); if (e.type === 'checkbox') e.checked = saved[id]; else e.value = saved[id]; }
   $('#c-tem').innerHTML = CROTA.map(r => { const i = IT.get(r.id); return `<label>Já tenho ${esc(i ? i.n.replace(/ \[Q\]$/, '') : '')}<input id="t-${r.id}" type="number" min="0" value="${(saved.tem || {})[r.id] || 0}" inputmode="numeric"></label>`; }).join('');
@@ -712,7 +711,7 @@ function calcInit() {
     const st = {}; for (const id of ids) st[id] = v(id); st.tem = {}; for (const r of CROTA) st.tem[r.id] = +$('#t-' + r.id).value || 0; store.set('mr-calc2', st);
     let lv = Math.max(1, Math.min(98, +v('c-de') || 1)); const ate = Math.max(lv + 1, Math.min(99, +v('c-ate') || 99));
     const T = v('c-cl') === 't' ? EXPT.t : EXPT.n;
-    const mult = (v('c-rt') ? RATE : 1) * (v('c-2x') ? 2 : 1) * (1 + ((+v('c-it')) + (v('c-bq') ? 80 : 0) + (+v('c-rl') || 0)) / 100);
+    const mult = RATE * (v('c-2x') ? 2 : 1) * (1 + ((+v('c-it')) + (v('c-bq') ? 80 : 0) + (+v('c-rl') || 0)) / 100);
     const desc = (+v('c-ds') || 0) / 100, multi = v('c-ml'), bio = v('c-bio');
     let exp = Math.floor(T[lv - 1] * Math.min(99, +v('c-pc') || 0) / 100);
     const cnt = {}, bioN = {n: 0}; let guard = 0, start = lv;

@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 13 · 31/12/2026
+- Calculadora de up: tirada a opção da modalidade. A EXP das entregas já usa a modalidade escolhida no topo (1x, 25x ou 50x).
+
 ## Versão 12 · 31/12/2026
 - Itens e Quests: Ctrl + rodinha do mouse aumenta ou diminui a lista (40% a 150%). Ctrl + 0 volta ao normal. O zoom fica salvo.
 
