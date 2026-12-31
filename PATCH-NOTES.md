@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 27 · 31/12/2026
+- Botão de fechar (×) das janelas arrumado no programa: responde sempre e fica visível mesmo rolando a página. Esc e clique fora também fecham.
+
 ## Versão 26 · 31/12/2026
 - Chat virou uma janelinha flutuante (botão Chat no topo). Dá para conversar enquanto navega pelo guia.
 - Marcar no chat: digite " e o nome de um item, monstro ou mapa e escolha na lista. Passando o mouse na marcação aparece a info; clicando, abre.

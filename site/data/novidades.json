@@ -1,5 +1,12 @@
 [
  {
+  "v": 27,
+  "data": "31/12/2026",
+  "itens": [
+   "Botão de fechar (×) das janelas arrumado no programa: responde sempre e fica visível mesmo rolando a página. Esc e clique fora também fecham."
+  ]
+ },
+ {
   "v": 26,
   "data": "31/12/2026",
   "itens": [
