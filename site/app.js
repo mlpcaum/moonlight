@@ -1354,6 +1354,7 @@ const SYN = (() => {
   function apply(msg) {
     if (!msg || seen.has(msg.mid)) return; seen.add(msg.mid); store.set('mr-synseen', [...seen].slice(-300));
     if (msg.k === 'chat') { CHAT.recv(msg); return; }
+    if (msg.k === 'react') { CHAT.react(msg); return; }
     if (msg.k === 'build' || msg.k === 'bdel') { BC.recv(msg); return; }
     const d0 = msg.d; if (!d0 || typeof d0 !== 'object') return;
     const m = MB.get(+d0.id); if (!m || !m.b) return;
@@ -1419,6 +1420,38 @@ const SYN = (() => {
   return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
 })();
 
+// ---------- reações: emojis e carinhas no estilo do Ragnarok ----------
+const RXN = (() => {
+  const BUB = ['................', '..KKKKKKKKKKKK..', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '..KKKKWWKKKKKK..', '......KWK.......', '......KK........'];
+  const BP = {K: '#2a1f5a', W: '#ffffff'};
+  const mk = (icon, pal, cls) => { let r = ''; BUB.forEach((row, y) => [...row].forEach((c, x) => { if (BP[c]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${BP[c]}"/>`; }));
+    icon.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) r += `<rect x="${x + 2}" y="${y + 2}" width="1.02" height="1.02" fill="${pal[c]}"/>`; }));
+    return `<svg class="roe ${cls}" viewBox="0 0 16 16" shape-rendering="crispEdges">${r}</svg>`; };
+  const face = {o: '#7a4a10', F: '#ffd34d', e: '#2a1a10', m: '#a03a2a', L: '#ff4f7a'};
+  const D = {
+    '!': mk(['.....RR.....', '.....RR.....', '.....RR.....', '.....RR.....', '.....RR.....', '............', '.....RR.....', '.....RR.....'], {R: '#e03b3b'}, 'shk'),
+    '?': mk(['....BBBB....', '...BB..BB...', '.......BB...', '......BB....', '.....BB.....', '.....BB.....', '............', '.....BB.....'], {B: '#2f6fe0'}, 'tilt'),
+    'lv': mk(['............', '..PPP..PPP..', '.PPhPPPPPPP.', '.PhPPPPPPPP.', '.PPPPPPPPPP.', '..PPPPPPPP..', '...PPPPPP...', '....PPPP....', '.....PP.....'], {P: '#ff4f7a', h: '#ffd0dc'}, 'pulse'),
+    'ho': mk(['.....MMMMMM.', '.....M....M.', '.....M....M.', '.....M....M.', '..MMMM..MMMM', '.MMMMM.MMMMM', '.MMMM..MMMM.'], {M: '#7a4bd8'}, 'bob'),
+    'swt': mk(['......D.....', '.....DD.....', '....DDDD....', '...DDDDDD...', '...DhDDDD...', '...DhDDDD...', '....DDDD....'], {D: '#4fb7ff', h: '#d8f1ff'}, 'drip'),
+    'ic': mk(['....YYYY....', '...YYYYYY...', '...YYhYYY...', '...YYYYYY...', '....YYYY....', '.....gg.....', '....gggg....', '.....gg.....'], {Y: '#ffd23a', h: '#fff6c0', g: '#8a8aa0'}, 'blink'),
+    'an': mk(['............', '...RR..RR...', '...R....R...', '..RR....RR..', '............', '..RR....RR..', '...R....R...', '...RR..RR...'], {R: '#e03b3b'}, 'pulse'),
+    'heh': mk(['...oooooo...', '..oFFFFFFo..', '.oFFeFFeFFo.', '.oFFFFFFFFo.', '.oFmFFFFmFo.', '.oFFmmmmFFo.', '..oFFFFFFo..', '...oooooo...'], face, 'bob'),
+    'omg': mk(['...oooooo...', '..oFFFFFFo..', '.oFeeFFeeFo.', '.oFeeFFeeFo.', '.oFFFmmFFFo.', '.oFFFmmFFFo.', '..oFFFFFFo..', '...oooooo...'], face, 'shk'),
+    'kis': mk(['...oooooo...', '..oFFFFFFo..', '.oFeeFFeeFo.', '.oFFFFFFFFo.', '.oFFFFFLLFo.', '.oFFFFFLLFo.', '..oFFFFFFo..', '...oooooo...'], face, 'pulse'),
+    'zzz': mk(['.......ZZZZ.', '.........Z..', '........Z...', '.......ZZZZ.', '..ZZZ.......', '....Z.......', '...Z........', '..ZZZ.......'], {Z: '#6a6aa0'}, 'bob'),
+    'money': mk(['....GGGG....', '..GGllllGG..', '..GlldddlG..', '..GldlllllG.', '..GllddllG..', '..GlllldlG..', '..GldddllG..', '..GGllllGG..', '....GGGG....'], {G: '#c98a10', l: '#ffd84a', d: '#8a5a00'}, 'spin'),
+    'gg': mk(['............', '.GGGG..GGGG.', '.G.....G....', '.G.GG..G.GG.', '.G..G..G..G.', '.GGGG..GGGG.'], {G: '#2fa060'}, 'pulse'),
+    'no1': mk(['....oo......', '...oSo......', '...oSo......', '..ooSoooooo.', '.oSSSSSSSSo.', '.oSSSSSSSSo.', '.oSSSSSSSo..', '..ooooooo...'], {o: '#7a4a20', S: '#ffcf9a'}, 'bob'),
+  };
+  const RO = Object.keys(D);
+  const EM = ['👍', '❤️', '😂', '😮', '😢', '🔥', '💀', '🎉', '🙏', '😡', '👀', '🌙'];
+  const ok = k => RO.includes(k) || EM.includes(k);
+  const icon = k => D[k] ? D[k] : `<span class="rxe">${k}</span>`;
+  const name = k => D[k] ? '/' + k : k;
+  return {RO, EM, ok, icon, name};
+})();
+
 // ---------- chat da guild (janela flutuante) ----------
 const CHAT = (() => {
   let OVON = false; let pendImg = null;
@@ -1436,7 +1469,11 @@ const CHAT = (() => {
     return `<a class="ref" href="${href}" data-ref="${k}:${esc(v)}">${ic}${esc(n)}</a>`;
   };
   const render = tx => esc(tx).replace(/\{([imp]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
-  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}</div>`).join('')
+  const rxHtml = m => { if (m.pend || !m.mid || String(m.mid).startsWith('local-')) return ''; const rx = m.rx || {};
+    const chips = Object.entries(rx).filter(([, us]) => Object.keys(us).length).map(([k, us]) => { const names = Object.values(us).map(x => x || 'sem nick'); const mine = !!us[SYN.uid];
+      return `<button class="rx${mine ? ' me' : ''}" data-react="${esc(m.mid)}|${esc(k)}" data-who="${esc(RXN.name(k) + ': ' + names.join(', '))}">${RXN.icon(k)}<b>${names.length}</b></button>`; }).join('');
+    return `<div class="rxs">${chips}<button class="radd" data-rpick="${esc(m.mid)}" title="Reagir">☺+</button></div>`; };
+  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
       : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
     const html = logHtml();
@@ -1451,6 +1488,31 @@ const CHAT = (() => {
     document.body.classList.toggle('chaton', on); $('#copen').classList.toggle('on', on);
     if (on) { unread = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
     store.set('mr-chatopen', on);
+  }
+  function showWho(el) { let t = $('#rwho'); if (!t) { t = document.createElement('div'); t.id = 'rwho'; document.body.append(t); } t.textContent = el.dataset.who; t.hidden = false; const r = el.getBoundingClientRect(); t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left)) + 'px'; t.style.top = (r.top - t.offsetHeight - 6) + 'px'; }
+  function react(msg) {
+    const k = String(msg.e || ''); if (!RXN.ok(k)) return; const tgt = L.find(m => m.mid === String(msg.m || '')); if (!tgt) return;
+    const u = String(msg.u || '').slice(0, 12); if (!u) return; const by = String(msg.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
+    tgt.rx = tgt.rx || {}; tgt.rx[k] = tgt.rx[k] || {};
+    if (msg.off) delete tgt.rx[k][u]; else tgt.rx[k][u] = by;
+    if (!Object.keys(tgt.rx[k]).length) delete tgt.rx[k];
+    saveL(); paint();
+  }
+  function sendReact(mid, k) {
+    const tgt = L.find(m => m.mid === mid); if (!tgt || !RXN.ok(k)) return;
+    if (!window.moonDesk) { toast('Reagir funciona no programa da Moonlight para PC.'); return; }
+    const off = !!(tgt.rx && tgt.rx[k] && tgt.rx[k][SYN.uid]);
+    react({e: k, m: mid, u: SYN.uid, by: SYN.nick(), off: off ? 1 : 0});
+    SYN.post(JSON.stringify({k: 'react', u: SYN.uid, by: SYN.nick() || '', m: mid, e: k, off: off ? 1 : 0}));
+  }
+  function picker(anchor, mid) {
+    let pk = $('#rpk'); if (!pk) { pk = document.createElement('div'); pk.id = 'rpk'; document.body.append(pk); document.addEventListener('mousedown', e => { if (!e.target.closest('#rpk') && !e.target.closest('[data-rpick]')) pk.hidden = true; }); }
+    const tab = store.get('mr-rpkt', 'ro');
+    pk.innerHTML = `<div class="rpt"><button data-t="ro" class="${tab === 'ro' ? 'on' : ''}">Ragnarok</button><button data-t="em" class="${tab === 'em' ? 'on' : ''}">Emojis</button></div><div class="rpg">${(tab === 'ro' ? RXN.RO : RXN.EM).map(k => `<button data-k="${esc(k)}" title="${esc(RXN.name(k))}">${RXN.icon(k)}</button>`).join('')}</div>`;
+    pk.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { store.set('mr-rpkt', b.dataset.t); picker(anchor, mid); });
+    pk.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sendReact(mid, b.dataset.k); pk.hidden = true; });
+    pk.hidden = false; const r = anchor.getBoundingClientRect(); const w = 260, h = pk.offsetHeight;
+    pk.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - w / 2)) + 'px'; pk.style.top = (r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6) + 'px';
   }
   function members(on) { const w = $('#chatw'); if (!w) return; w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); }
   function recv(msg) {
@@ -1572,9 +1634,10 @@ const CHAT = (() => {
     if (window.moonDesk?.onOv) window.moonDesk.onOv(d => {
       if (d.t === 'state') { OVON = !!d.on; return; }
       if (d.t === 'key') { const sel = $('#chatkey'); if (sel) sel.value = d.key; return; }
-      if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); try { PRES.paint(); } catch (e) {} return; }
+      if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'emotes', ro: RXN.RO.map(k => [k, RXN.icon(k), RXN.name(k)]), em: RXN.EM}); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); try { PRES.paint(); } catch (e) {} return; }
       if (d.t === 'send') { if (!SYN.nick()) { window.moonDesk.ovPush({t: 'log', html: logHtml() + '<div class="cm sys" style="color:#ff7a8a">Coloque seu nick no campo do topo antes de mandar.</div>'}); return; } send({raw: String(d.raw || ''), refs: d.refs}); return; }
       if (d.t === 'shot') { shot(true); return; }
+      if (d.t === 'react') { sendReact(String(d.mid || ''), String(d.k || '')); return; }
       if (d.t === 'img') { if (typeof d.data === 'string' && d.data.startsWith('data:image/')) setImg(d.data, true); return; }
       if (d.t === 'clearimg') { clearImg(); return; }
       if (d.t === 'nick') { SYN.setNick(String(d.nick || '').slice(0, 24)); return; }
@@ -1586,6 +1649,10 @@ const CHAT = (() => {
     const fromFiles = files => { const f = [...(files || [])].find(x => x.type.startsWith('image/')); if (!f) return false; const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); return true; };
     $('#chattx').addEventListener('paste', e => { if (fromFiles(e.clipboardData && e.clipboardData.files)) e.preventDefault(); });
     w.addEventListener('dragover', e => e.preventDefault()); w.addEventListener('drop', e => { e.preventDefault(); fromFiles(e.dataTransfer && e.dataTransfer.files); });
+    w.addEventListener('click', e => { const rp = e.target.closest('[data-rpick]'); if (rp) { picker(rp, rp.dataset.rpick); return; } const rc = e.target.closest('[data-react]'); if (rc) { const [mid, k] = rc.dataset.react.split('|'); sendReact(mid, k); } });
+    w.addEventListener('contextmenu', e => { const rc = e.target.closest('[data-react]'); if (rc) { e.preventDefault(); e.stopPropagation(); showWho(rc); } });
+    w.addEventListener('mouseover', e => { const rc = e.target.closest('[data-react]'); if (rc) showWho(rc); });
+    w.addEventListener('mouseout', e => { if (e.target.closest('[data-react]')) { const t = $('#rwho'); if (t) t.hidden = true; } });
     w.addEventListener('click', e => { const a = e.target.closest('a.cimg'); if (!a) return; e.preventDefault(); openModal(`<div style="padding:44px 16px 16px;text-align:center"><img src="${esc(a.dataset.img)}" style="max-width:100%;max-height:80vh;border:2px solid var(--line)"></div>`); });
     const inp = $('#chattx');
     inp.addEventListener('input', suggest); inp.addEventListener('click', suggest);
@@ -1608,7 +1675,7 @@ const CHAT = (() => {
     addEventListener('hashchange', cite); cite(); window._cite = cite;
     bindTip(); paint(true); if (store.get('mr-chatopen', false)) open(true);
   }
-  return {recv, build, open, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
+  return {recv, react, build, open, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
 })();
 
 // ---------- quem está online ----------

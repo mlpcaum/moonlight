@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 47 · 31/12/2026
+- Chat com reações: passe o mouse na mensagem e clique em ☺+. Tem duas abas: Ragnarok (carinhas animadas em balão, estilo /heh /omg /lv /swt /gg) e Emojis. Clique numa reação para reagir também ou tirar a sua; passando o mouse (ou com o botão direito) aparece quem reagiu. Funciona também no chat por cima do jogo.
+
 ## Versão 46 · 31/12/2026
 - Itens: chapéu que ocupa mais de um espaço (como Chapéu de Munak e máscaras de rosto inteiro) aparece só no filtro Topo. Meio e Baixo mostram só o que é daquele espaço. Vale também no criador de builds.
 

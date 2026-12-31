@@ -35,6 +35,15 @@ a.ref:hover{border-color:var(--moon)}
 #go{background:var(--moon);color:#1a1040;border:none;font:700 12px var(--px);padding:0 10px;cursor:pointer;border-radius:4px}
 #pv{display:flex;align-items:center;gap:6px;padding:5px 6px;border-top:2px solid var(--line);background:rgba(18,14,44,.95);font-size:11px;color:var(--dim)}#pv[hidden]{display:none}#pv img{max-height:46px;max-width:90px;border:1px solid var(--moon)}#pv span{flex:1}#pv button,#sh{background:none;border:1px solid var(--line);color:var(--ink);cursor:pointer;border-radius:3px}#sh{width:30px;font-size:14px}#sh:hover,#pv button:hover{border-color:var(--moon)}
 .cimg{display:block;margin:3px 0}.cimg img{display:block;max-width:100%;max-height:150px;border:1px solid var(--line);border-radius:3px}
+.rxs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.rx{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 6px;background:#1d1750;border:1px solid var(--line);border-radius:12px;color:var(--ink);cursor:pointer;font-size:12px}.rx:hover{border-color:var(--lav)}.rx.me{background:#2c2380;border-color:var(--moon)}.rx b{font:11px var(--px)}
+.radd{height:22px;padding:0 6px;background:none;border:1px dashed transparent;color:var(--dim);cursor:pointer;border-radius:11px;font-size:12px;opacity:0;transition:opacity .15s}.cm:hover .radd{opacity:1;border-color:var(--line)}.radd:hover{color:var(--moon);border-color:var(--moon)!important}
+.roe{width:22px;height:22px;image-rendering:pixelated;display:block}.rxe{font-size:15px;line-height:1}
+#rpk{position:fixed;z-index:96;width:240px;background:#120e2c;border:2px solid var(--moon);box-shadow:4px 4px 0 #05030f;border-radius:6px;padding:6px}#rpk[hidden]{display:none}
+.rpt{display:flex;gap:4px;margin-bottom:6px}.rpt button{flex:1;height:26px;background:var(--bg2);border:1px solid var(--line);color:var(--dim);cursor:pointer;font:12px var(--px)}.rpt button.on{background:var(--moon);color:#1a1040}
+.rpg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.rpg button{height:38px;background:#1d1750;border:1px solid transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:4px}.rpg button:hover{border-color:var(--moon);background:#2c2380}.rpg .roe{width:30px;height:30px}.rpg .rxe{font-size:18px}
+#rwho{position:fixed;z-index:97;max-width:260px;background:#05030f;border:1px solid var(--moon);color:var(--ink);font-size:12px;padding:5px 8px;border-radius:4px;pointer-events:none}#rwho[hidden]{display:none}
+.roe.shk{animation:shk .6s infinite}.roe.tilt{animation:tilt 1.2s ease-in-out infinite}.roe.pulse{animation:pls 1s ease-in-out infinite}.roe.bob{animation:bob2 1s ease-in-out infinite}.roe.drip{animation:drip 1.2s infinite}.roe.blink{animation:blk 1s steps(2) infinite}.roe.spin{animation:spn 1.4s linear infinite}
+@keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-1px)}75%{transform:translateX(1px)}}@keyframes tilt{50%{transform:rotate(-12deg)}}@keyframes pls{50%{transform:scale(1.15)}}@keyframes bob2{50%{transform:translateY(-2px)}}@keyframes drip{0%{transform:translateY(-1px)}60%{transform:translateY(2px)}}@keyframes blk{50%{filter:brightness(1.6)}}@keyframes spn{50%{transform:scaleX(-1)}}
 #sug{position:absolute;left:6px;right:6px;bottom:100%;background:#120e2c;border:2px solid var(--moon);max-height:220px;overflow-y:auto;margin-bottom:4px}
 #sug .cs{display:flex;align-items:center;gap:6px;padding:3px 6px;cursor:pointer;font-size:12px}#sug .cs .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sug .cs .ty{color:var(--dim);font-size:10px}
 #sug .cs.on,#sug .cs:hover{background:#2a2160}
@@ -84,6 +93,18 @@ $('#go').onclick = send;
 if (localStorage.getItem('mr-ovmem') !== '0') document.body.classList.add('mem');
 $('#onl').onclick = () => { const on = !document.body.classList.contains('mem'); document.body.classList.toggle('mem', on); localStorage.setItem('mr-ovmem', on ? '1' : '0'); };
 $('#sh').onclick = () => D.ovToWin({t: 'shot'});
+let EMO = {ro: [], em: []};
+const pk = document.createElement('div'); pk.id = 'rpk'; pk.hidden = true; document.body.append(pk);
+function picker(anchor, mid, tab) {
+  tab = tab || localStorage.getItem('mr-rpkt2') || 'ro';
+  pk.innerHTML = `<div class="rpt"><button data-t="ro" class="${tab === 'ro' ? 'on' : ''}">Ragnarok</button><button data-t="em" class="${tab === 'em' ? 'on' : ''}">Emojis</button></div><div class="rpg">${tab === 'ro' ? EMO.ro.map(([k, ic, n]) => `<button data-k="${k}" title="${n}">${ic}</button>`).join('') : EMO.em.map(k => `<button data-k="${k}"><span class="rxe">${k}</span></button>`).join('')}</div>`;
+  pk.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { localStorage.setItem('mr-rpkt2', b.dataset.t); picker(anchor, mid, b.dataset.t); });
+  pk.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { D.ovToWin({t: 'react', mid, k: b.dataset.k}); pk.hidden = true; });
+  pk.hidden = false; const r = anchor.getBoundingClientRect(); pk.style.left = Math.max(6, Math.min(innerWidth - 246, r.left - 120)) + 'px'; pk.style.top = Math.max(6, r.top - pk.offsetHeight - 6) + 'px';
+}
+document.addEventListener('mousedown', e => { if (!e.target.closest('#rpk') && !e.target.closest('[data-rpick]')) pk.hidden = true; });
+document.addEventListener('click', e => { const rp = e.target.closest('[data-rpick]'); if (rp) { picker(rp, rp.dataset.rpick); return; } const rc = e.target.closest('[data-react]'); if (rc) { const [mid, k] = rc.dataset.react.split('|'); D.ovToWin({t: 'react', mid, k}); } });
+document.addEventListener('mouseover', e => { const rc = e.target.closest('[data-react]'); if (rc && !rc.title) rc.title = rc.dataset.who; });
 $('#pvx').onclick = () => D.ovToWin({t: 'clearimg'});
 tx.addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])].find(x => x.type.startsWith('image/')); if (!f) return; e.preventDefault(); const r = new FileReader(); r.onload = () => D.ovToWin({t: 'img', data: r.result}); r.readAsDataURL(f); });
 document.addEventListener('dragover', e => e.preventDefault());
@@ -100,6 +121,7 @@ D.onOv(d => {
   if (d.t === 'log') setLog(d.html);
   else if (d.t === 'nick') { if (document.activeElement !== $('#nick')) $('#nick').value = d.nick || ''; }
   else if (d.t === 'sug') showSug(d.list);
+  else if (d.t === 'emotes') { EMO = {ro: d.ro || [], em: d.em || []}; }
   else if (d.t === 'preview') { hasImg = !!d.src; $('#pv').hidden = !d.src; $('#pvi').src = d.src || ''; if (d.src) tx.focus(); }
   else if (d.t === 'online') { $('#onl').textContent = '● ' + d.n; const e = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
     $('#mem').innerHTML = (d.list || []).map(x => `<div class="mu${x.on ? ' on' : ''}" title="${x.on ? 'Online agora' : 'Visto ' + e(x.ago)}"><i></i><span>${e(x.by)}${x.me ? ' (você)' : ''}</span>${x.on ? '' : `<small>${e(x.ago)}</small>`}</div>`).join('') || '<div class="mu">Ninguém ainda</div>'; }
