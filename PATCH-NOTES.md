@@ -2,6 +2,15 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 0.7 · 31/12/2026
+- Chat: responder mensagem (↩ ao passar o mouse ou botão direito). A resposta mostra o trecho original e, clicando nele, o chat pula até a mensagem.
+- Chat: marcar pessoas com @. Quem é marcado vê a mensagem destacada, ouve o som e ganha um @1 vermelho no botão Chat, no canal e no overlay.
+- Chat: agora dá para selecionar e copiar com Ctrl+C, e o botão direito na mensagem tem Copiar, Responder, Marcar e Ver perfil. Também dá para copiar texto no guia todo.
+- Salas com senha: a lista de online mostra só quem está na sala.
+- Nova aba Zeny: ranking dos mapas, monstros e itens que mais dão zeny vendendo para o NPC, com estimativa de 30 min, 1 h e 2 h a partir do seu dano.
+- O nome e a foto do Discord atualizam sozinhos. No perfil tem o botão ↻ Discord. Saia e entre de novo uma vez para ativar.
+- Atualizações chegam em até 30 segundos. Precisa clicar em Reiniciar e atualizar.
+
 ## Versão 0.6.1 · 31/12/2026
 - Tirado o triângulo vermelho que aparecia no nome das pessoas no chat. Ele só deve aparecer quando alguém tenta se passar por outra conta verificada.
 

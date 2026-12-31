@@ -232,6 +232,19 @@ ipcMain.on('syn-stop', () => { clearInterval(synTimer); synTimer = null; synUrl 
 // ---------- login do Discord (verificação de identidade) ----------
 const DISCORD_ID = '1585007631217725652', DISCORD_REDIR = 'http://127.0.0.1/moonlight-login';
 ipcMain.handle('discord-keys', async () => { try { const r = await net.fetch('https://discord.com/api/oauth2/keys'); return r.ok ? await r.json() : null; } catch (e) { return null; } });
+ipcMain.handle('discord-me', async (e, at, rt) => {
+  const get = async tok => { const r = await net.fetch('https://discord.com/api/users/@me', { headers: { Authorization: 'Bearer ' + tok } }); return r.ok ? await r.json() : (r.status === 401 ? null : undefined); };
+  try {
+    let me = at ? await get(at) : null; let tok = null;
+    if (me === null && rt) {
+      const r = await net.fetch('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: DISCORD_ID, grant_type: 'refresh_token', refresh_token: rt }).toString() });
+      const j = await r.json().catch(() => ({})); if (!r.ok) return { error: 'refresh: ' + (j.error || r.status), expired: true };
+      tok = { at: j.access_token, rt: j.refresh_token || rt, exp: Date.now() + (j.expires_in || 604800) * 1000 }; me = await get(tok.at);
+    }
+    if (!me) return { error: 'sem dados', expired: me === null };
+    return { ...(tok || {}), user: { id: me.id, username: me.username, global_name: me.global_name, avatar: me.avatar } };
+  } catch (er) { return { error: String(er.message || er) }; }
+});
 let DKEYS = null, DKEYST = 0;
 ipcMain.handle('discord-verify', async (e, jwt) => {
   const why = {};
@@ -281,7 +294,7 @@ ipcMain.handle('discord-login', async (e, nonce) => {
         if (!r.ok) return finish({ error: 'token: ' + (j.error_description || j.error || r.status) });
         const ru = await net.fetch('https://discord.com/api/users/@me', { headers: { Authorization: 'Bearer ' + j.access_token } });
         const me = ru.ok ? await ru.json() : {};
-        finish({ id_token: j.id_token || null, scope: j.scope || '', user: { id: me.id, username: me.username, global_name: me.global_name, avatar: me.avatar } });
+        finish({ id_token: j.id_token || null, scope: j.scope || '', at: j.access_token || '', rt: j.refresh_token || '', exp: Date.now() + (j.expires_in || 604800) * 1000, user: { id: me.id, username: me.username, global_name: me.global_name, avatar: me.avatar } });
       } catch (er) { finish({ error: String(er.message || er) }); }
     };
     w.webContents.on('will-redirect', handle); w.webContents.on('will-navigate', handle);
@@ -301,10 +314,14 @@ function unpack(buf, dest) {
   }
   return head.v;
 }
+const GH = { etag: null, info: null }; let chkBusy = false;
 async function checkUpdate(manual) {
+  if (chkBusy && !manual) return; chkBusy = true; try { return await checkUpdate0(manual); } finally { chkBusy = false; }
+}
+async function checkUpdate0(manual) {
   try {
     let info = null;
-    try { const ra = await net.fetch(`https://api.github.com/repos/${REPO}/contents/versao.json?ref=atualizacao`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw' } }); if (ra.ok) info = await ra.json(); } catch (er) {}
+    try { const h = { Accept: 'application/vnd.github.raw' }; if (GH.etag) h['If-None-Match'] = GH.etag; const ra = await net.fetch(`https://api.github.com/repos/${REPO}/contents/versao.json?ref=atualizacao`, { cache: 'no-store', headers: h }); if (ra.status === 304 && GH.info) info = GH.info; else if (ra.ok) { info = await ra.json(); GH.etag = ra.headers.get('etag'); GH.info = info; } } catch (er) {}
     if (!info || !info.v) { const r = await net.fetch(`${RAW}/versao.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); info = await r.json(); }
     const cur = pending ? pending.v : readVer(SITE);
     if (info.app && cmpVer(info.app, app.getVersion()) > 0) send('app-update', { app: info.app, url: `https://github.com/${REPO}/raw/atualizacao/Moonlight-Setup.exe` });
@@ -342,7 +359,7 @@ ipcMain.on('install-app', async (e, url) => {
 ipcMain.on('check-update', () => checkUpdate(true));
 app.whenReady().then(() => {
   setTimeout(() => checkUpdate(false), 4000);
-  setInterval(() => checkUpdate(false), 3 * 3600e3);
+  setInterval(() => checkUpdate(false), 30e3);
 });
 
 app.on('before-quit', () => { markOk(); quitting = true; clearInterval(synTimer); ovSave(); });

@@ -62,6 +62,14 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--moon);outline-offse
 .pgbox{max-width:440px;text-align:center;padding:30px;display:grid;justify-items:center;gap:12px;-webkit-app-region:no-drag}.pgbox h1{font-family:var(--px);color:var(--moon);margin:0;font-size:34px}.pgbox p{margin:0;color:var(--dim)}
 .pgbtn{display:flex;align-items:center;gap:10px;height:50px;padding:0 26px;border:0;border-radius:12px;background:#5865f2;color:#fff;font-size:16px;font-weight:800;cursor:pointer}.pgbtn:hover{background:#4752c4}
 body.gated #chatw,body.gated #radio{display:none!important}
+
+.chchs i.soft{background:#3a3270;color:#cfc6ff}.chchs i.mt{background:var(--red);color:#fff;font-weight:700}.cbadge.soft{background:#3a3270;color:#cfc6ff}
+.ment{color:#9ec8ff;background:#3a5aa833;padding:0 3px;border-radius:4px;font-weight:700;cursor:context-menu}.ment.me{color:#ffe08a;background:#ffd76a2b}
+.cm.tome{background:linear-gradient(90deg,#ffd76a1c,transparent);box-shadow:inset 3px 0 0 #ffd76a}
+.crq{font-size:12px;color:var(--dim);margin:0 0 3px;padding:2px 8px;border-left:2px solid var(--lav2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.crq b{color:var(--lav)}.crq:hover{color:var(--ink)}
+#crep{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:2px solid var(--line);background:#16113a;font-size:12px;color:var(--dim)}#crep[hidden]{display:none}#crep span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#crep b{color:var(--moon)}
+.cm.flash{animation:cflash 1.2s}@keyframes cflash{0%,40%{background:#ffd76a33}}
+.chatlog,.chatlog *,.view,.view *,#mbody,#mbody *{-webkit-user-select:text;user-select:text}.chatlog button,.view button,#mbody button,.view a.btn{-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body>
@@ -110,7 +118,7 @@ nav a:hover{color:var(--ink)}
    </div>
   </div>
   <nav id="nav">
-   <a href="#inicio">Início</a><a href="#monstros">Monstros</a><a href="#itens">Itens</a><a href="#mvp">MVPs e timers</a><a href="#quests">Quests</a><a href="#acesso">Quests de acesso</a><a href="#pets">Pets</a><a href="#builds">Builds</a><a href="#upar">Upar</a><a href="#agenda">Agenda</a><a href="#sistemas">Sistemas</a><a href="#bonus">Bônus aleatórios</a>
+   <a href="#inicio">Início</a><a href="#monstros">Monstros</a><a href="#itens">Itens</a><a href="#mvp">MVPs e timers</a><a href="#quests">Quests</a><a href="#acesso">Quests de acesso</a><a href="#pets">Pets</a><a href="#builds">Builds</a><a href="#upar">Upar</a><a href="#zeny">Zeny</a><a href="#agenda">Agenda</a><a href="#sistemas">Sistemas</a><a href="#bonus">Bônus aleatórios</a>
   <button class="online" id="online" hidden title="Quem está online"></button></nav>
  </div>
 </header>
@@ -151,6 +159,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px
  <section class="view" id="v-pets"></section>
  <section class="view" id="v-builds"></section>
  <section class="view" id="v-upar"></section>
+ <section class="view" id="v-zeny"></section>
  <section class="view" id="v-agenda"></section>
  <section class="view" id="v-sistemas"></section>
  <section class="view" id="v-bonus"></section>

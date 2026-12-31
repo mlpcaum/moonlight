@@ -104,7 +104,7 @@ document.querySelectorAll('.rate button').forEach(b => b.onclick = () => { RATE 
 paintRate();
 
 // ---------- rotas ----------
-const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'agenda', 'sistemas', 'bonus'];
+const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'zeny', 'agenda', 'sistemas', 'bonus'];
 const RENDERED = new Set();
 let lastView = 'inicio';
 function show(v) {
@@ -839,6 +839,81 @@ function calcInit() {
 }
 
 // Agenda
+RENDER.zeny = () => {
+  const cfg = Object.assign({dps: 3000, lv: 99, oc: 24, eq: 1, area: 0, ag: 1}, store.get('mr-zeny', {}));
+  $('#v-zeny').innerHTML = `<style>
+  .zf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}.zf label{display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700}.zf input,.zf select{height:40px}
+  .zt{width:100%;border-collapse:collapse;font-size:14px}.zt th{text-align:left;font-size:12px;color:var(--dim);padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}.zt td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .zt td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.zt th.n{text-align:right}.zt tr:hover td{background:#ffffff08}.zt a{color:var(--ink);text-decoration:none}.zt a:hover{color:var(--moon)}
+  .zt .zz{color:var(--moon);font-weight:800}.zt .rk{font-family:var(--px);color:var(--dim);width:28px}.zt .ms{display:flex;align-items:center;gap:8px}.zt .ms .sp{flex:none}.zsub{font-size:12px;color:var(--dim)}
+  .ztabs{display:flex;gap:6px;margin:8px 0 12px}.ztabs button{height:38px;padding:0 14px;border:2px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer;font-weight:700}.ztabs button.on{border-color:var(--moon);color:var(--moon)}
+  .zbest{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 18px}.zbest>div{border:2px solid var(--line);background:var(--card);padding:12px 14px}.zbest b{display:block;font-family:var(--px);color:var(--moon);font-size:22px}.zbest span{font-size:13px;color:var(--dim)}
+  </style><div class="wrap"><h2 class="h2">Farmar zeny</h2><p class="lead">Ranking de onde dá mais zeny vendendo os drops para o NPC, com os drops do servidor (${RATE}x). Diga quanto de dano você tira por segundo e o programa estima quanto você faz em 30 minutos, 1 hora e 2 horas.</p>
+  <div class="zf">
+   <label>Seu dano por segundo<select id="zdps"><option value="500">Iniciante (~500/s)</option><option value="3000">Médio (~3 mil/s)</option><option value="12000">Forte (~12 mil/s)</option><option value="40000">Muito forte (~40 mil/s)</option><option value="c">Outro valor</option></select></label>
+   <label id="zdpsc" hidden>Dano por segundo<input id="zdpsv" type="number" min="50" step="100"></label>
+   <label>Nível máximo do monstro<input id="zlv" type="number" min="1" max="99"></label>
+   <label>Overcharge (Mercador)<select id="zoc">${[0, 7, 9, 11, 13, 15, 17, 19, 21, 23, 24].map(v => `<option value="${v}">${v ? '+' + v + '%' : 'Não tenho'}</option>`).join('')}</select></label>
+   <label>Jeito de matar<select id="zarea"><option value="0">Um por um</option><option value="1">Em área (puxa vários)</option></select></label>
+   <label>Contar equipamentos<select id="zeq"><option value="1">Sim, vendo tudo</option><option value="0">Só itens comuns</option></select></label>
+   <label>Monstros agressivos<select id="zag"><option value="1">Pode incluir</option><option value="0">Só passivos</option></select></label>
+  </div>
+  <div class="zbest" id="zbest"></div>
+  <div class="ztabs"><button data-zt="map" class="on">Melhores mapas</button><button data-zt="mob">Melhores monstros</button><button data-zt="item">Itens que mais valem</button></div>
+  <div style="overflow-x:auto"><table class="zt" id="ztab"></table></div>
+  <p class="small muted" style="margin-top:14px">É uma estimativa: conta só a venda para o NPC (cartas e itens raros valem bem mais vendendo para jogador), considera que você pega todo o loot e não para para vender. O tempo de andar entre um monstro e outro sai de quantos nascem no mapa.</p></div>`;
+  let tab = 'map';
+  const sell = it => Math.floor((it.buy || 0) / 2);
+  function calc() {
+    const dps = Math.max(50, +cfg.dps || 3000), oc = 1 + (+cfg.oc || 0) / 100;
+    const mobs = MOBS.filter(m => !m.b && m.lv <= cfg.lv && (cfg.ag || m.ag !== 1) && natural(m).length);
+    const per = new Map();
+    for (const m of mobs) {
+      let z = 0, w = 0; const parts = [];
+      for (const [id, r] of m.dr) { const it = IT.get(id); if (!it || it.t === 'Carta' || it.t === 'Cash' || (!cfg.eq && /Equipamento|Arma/.test(it.t))) continue; const p = Math.min(100, r * dropMul()) / 100; const v = sell(it) * oc; if (!v) continue; z += p * v; w += p * (it.w || 0) / 10; parts.push([it, p * v]); }
+      parts.sort((a, b) => b[1] - a[1]);
+      per.set(m.id, {m, z, w, parts, kt: m.hp / dps + 0.8});
+    }
+    const travel = n => Math.max(1.2, 26 / Math.sqrt(Math.max(1, n)));
+    const areaMul = n => cfg.area ? Math.min(4, 1 + n / 25) : 1;
+    const mapRows = [];
+    for (const [code] of ONMAP) {
+      const L = []; for (const x of per.values()) { const e = x.m.mp.find(q => q[0] === code && q[1] > 0); if (e) L.push([x, e[1]]); }
+      if (!L.length) continue; const n = L.reduce((s, [, c]) => s + c, 0); if (n < 5) continue;
+      const zk = L.reduce((s, [x, c]) => s + x.z * c, 0) / n, kt = L.reduce((s, [x, c]) => s + x.kt * c, 0) / n, wk = L.reduce((s, [x, c]) => s + x.w * c, 0) / n;
+      const kph = 3600 / (kt / areaMul(n) + travel(n)); mapRows.push({code, n, L: L.sort((a, b) => b[1] - a[1]), zk, kph, zh: zk * kph, wh: wk * kph});
+    }
+    mapRows.sort((a, b) => b.zh - a.zh);
+    const mobRows = [...per.values()].filter(x => x.z > 0).map(x => { const best = natural(x.m).sort((a, b) => b[1] - a[1])[0]; const n = best[1]; const kph = 3600 / (x.kt / areaMul(n) + travel(n)); return {...x, map: best[0], n, kph, zh: x.z * kph, wh: x.w * kph}; }).sort((a, b) => b.zh - a.zh);
+    const itemMap = new Map();
+    for (const r of mobRows) for (const [it, zv] of r.parts) { const zh = zv * r.kph; const cur = itemMap.get(it.id); if (!cur || zh > cur.zh) itemMap.set(it.id, {it, zh, r}); }
+    const itemRows = [...itemMap.values()].sort((a, b) => b.zh - a.zh);
+    return {mapRows, mobRows, itemRows};
+  }
+  const z = v => fmt(Math.round(v)) + 'z';
+  function draw() {
+    store.set('mr-zeny', cfg); const R = calc();
+    const bm = R.mapRows[0], bo = R.mobRows[0], bi = R.itemRows[0];
+    $('#zbest').innerHTML = (bm ? `<div><span>Melhor mapa</span><b>${z(bm.zh)}/h</b><span><a href="#mapa-${esc(bm.code)}">${esc(mapName(bm.code))}</a></span></div>` : '') + (bo ? `<div><span>Melhor monstro</span><b>${z(bo.zh)}/h</b><span><a href="#mob-${bo.m.id}">${esc(bo.m.n)}</a> em ${esc(mapName(bo.map))}</span></div>` : '') + (bi ? `<div><span>Item que mais rende</span><b>${z(bi.zh)}/h</b><span><a href="#item-${bi.it.id}">${esc(bi.it.n)}</a> (${z(sell(bi.it) * (1 + cfg.oc / 100))} cada)</span></div>` : '');
+    const head = '<th class="n">30 min</th><th class="n">1 hora</th><th class="n">2 horas</th>';
+    const tri = zh => `<td class="n">${z(zh / 2)}</td><td class="n zz">${z(zh)}</td><td class="n">${z(zh * 2)}</td>`;
+    let h = '';
+    if (tab === 'map') h = `<tr><th></th><th>Mapa</th><th>Monstros</th><th class="n">Mortes/h</th><th class="n">Peso/h</th>${head}</tr>` + R.mapRows.slice(0, 60).map((r, i) => `<tr><td class="rk">${i + 1}</td><td><a href="#mapa-${esc(r.code)}"><b>${esc(mapName(r.code))}</b></a><div class="zsub">${esc(r.code)} · ${r.n} monstros</div></td><td><div class="zsub">${r.L.slice(0, 4).map(([x, c]) => `<a href="#mob-${x.m.id}">${esc(x.m.n)}</a> (${c})`).join(', ')}</div></td><td class="n">${fmt(Math.round(r.kph))}</td><td class="n">${fmt(Math.round(r.wh))}</td>${tri(r.zh)}</tr>`).join('');
+    else if (tab === 'mob') h = `<tr><th></th><th>Monstro</th><th>Onde</th><th class="n">Zeny/morte</th><th class="n">Mortes/h</th>${head}</tr>` + R.mobRows.slice(0, 80).map((r, i) => `<tr><td class="rk">${i + 1}</td><td><a class="ms" href="#mob-${r.m.id}">${mobSp(r.m, 36)}<span><b>${esc(r.m.n)}</b><div class="zsub">Nv ${r.m.lv} · ${fmt(r.m.hp)} HP${r.m.ag === 1 ? ' · agressivo' : ''}</div></span></a></td><td><a href="#mapa-${esc(r.map)}">${esc(mapName(r.map))}</a><div class="zsub">${r.n} nascem · rende mais: ${r.parts.slice(0, 2).map(([it]) => esc(it.n)).join(', ')}</div></td><td class="n">${z(r.z)}</td><td class="n">${fmt(Math.round(r.kph))}</td>${tri(r.zh)}</tr>`).join('');
+    else h = `<tr><th></th><th>Item</th><th class="n">Vende por</th><th>Melhor monstro</th>${head}</tr>` + R.itemRows.slice(0, 80).map((x, i) => `<tr><td class="rk">${i + 1}</td><td><a class="ms" href="#item-${x.it.id}">${itSp(x.it, 24)}<b>${esc(x.it.n)}</b></a></td><td class="n">${z(sell(x.it) * (1 + cfg.oc / 100))}</td><td><a href="#mob-${x.r.m.id}">${esc(x.r.m.n)}</a><div class="zsub">${esc(mapName(x.r.map))}</div></td>${tri(x.zh)}</tr>`).join('');
+    $('#ztab').innerHTML = h || '<tr><td class="muted">Nada com esses filtros.</td></tr>';
+  }
+  const presets = ['500', '3000', '12000', '40000'];
+  $('#zdps').value = presets.includes(String(cfg.dps)) ? String(cfg.dps) : 'c'; $('#zdpsc').hidden = $('#zdps').value !== 'c'; $('#zdpsv').value = cfg.dps;
+  $('#zlv').value = cfg.lv; $('#zoc').value = cfg.oc; $('#zarea').value = cfg.area; $('#zeq').value = cfg.eq; $('#zag').value = cfg.ag;
+  $('#zdps').onchange = e => { const v = e.target.value; $('#zdpsc').hidden = v !== 'c'; if (v !== 'c') { cfg.dps = +v; draw(); } else $('#zdpsv').focus(); };
+  $('#zdpsv').oninput = e => { cfg.dps = +e.target.value || 3000; draw(); };
+  $('#zlv').oninput = e => { cfg.lv = Math.min(99, Math.max(1, +e.target.value || 99)); draw(); };
+  for (const [id, k] of [['zoc', 'oc'], ['zarea', 'area'], ['zeq', 'eq'], ['zag', 'ag']]) $('#' + id).onchange = e => { cfg[k] = +e.target.value; draw(); };
+  document.querySelectorAll('[data-zt]').forEach(b => b.onclick = () => { tab = b.dataset.zt; document.querySelectorAll('[data-zt]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  draw();
+};
+
 RENDER.agenda = () => {
   $('#v-agenda').innerHTML = `<style>
   .ag{display:grid;gap:8px}.ae{display:grid;grid-template-columns:110px 1fr auto;gap:14px;align-items:center;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
@@ -1478,7 +1553,7 @@ const ID = (() => {
     const k = await keys(); const r = await window.moonDesk.discordLogin(await nonceOf(k.pub));
     if (!r || r.error) { toast('Não deu para entrar com o Discord: ' + ((r && r.error) || 'erro')); return; }
     const claims = r.id_token ? await verifyJwt(r.id_token, k.pub) : null;
-    store.set('mr-id', {jwt: r.id_token || null, user: r.user, pub: k.pub, claims: claims || null});
+    store.set('mr-id', {jwt: r.id_token || null, user: r.user, pub: k.pub, claims: claims || null, at: r.at || '', rt: r.rt || '', exp: r.exp || 0});
     if (label(r.user)) SYN.setNick(label(r.user).slice(0, 24), true);
     VER[SYN.uid] = null; await seen(SYN.uid, pubObj()); try { PRES.hbNow(); } catch (e) {}
     paintBtn(); try { PROF.onLogin(); } catch (e) {}
@@ -1519,8 +1594,19 @@ const ID = (() => {
     b.title = m ? `Conectado ao Discord como ${label(m.user)}${m.jwt ? ' (verificado)' : ''}. Clique para sair.` : 'Entrar com Discord (verifica que você é você)';
     b.onclick = () => m ? logout() : login();
   }
-  function init() { paintBtn(); const m = me(); if (m) seen(SYN.uid, pubObj()); }
-  return {init, login, logout, sign, check, seen, pubObj, info: u => VER[u], onVerified: f => listeners.push(f)};
+  let lastRef = 0;
+  async function refresh(manual) {
+    const m = me(); if (!m || !window.moonDesk) return;
+    if (!m.at || !window.moonDesk.discordMe) { if (manual) login(); return; }
+    if (!manual && Date.now() - lastRef < 120000) return; lastRef = Date.now();
+    const r = await window.moonDesk.discordMe(m.at, m.rt); const cur = me(); if (!cur) return;
+    if (!r || r.error) { if (manual) { if (r && r.expired) login(); else toast('Não consegui falar com o Discord agora.'); } return; }
+    const old = label(cur.user) + '|' + (cur.user.avatar || ''); cur.user = {...cur.user, ...r.user}; if (r.at) { cur.at = r.at; cur.rt = r.rt; cur.exp = r.exp; } store.set('mr-id', cur);
+    if (old !== label(cur.user) + '|' + (cur.user.avatar || '')) { SYN.setNick(label(cur.user).slice(0, 24), true); lockInputs(); try { PROF.chip(); PROF.publish(); PRES.hbNow(); } catch (e) {} if (manual) toast('Nome e foto atualizados do Discord.'); }
+    else if (manual) toast('Já está igual ao Discord.');
+  }
+  function init() { paintBtn(); const m = me(); if (m) seen(SYN.uid, pubObj()); setTimeout(() => refresh(), 3000); setInterval(() => refresh(), 20 * 60000); addEventListener('focus', () => refresh()); }
+  return {init, login, logout, refresh, sign, check, seen, pubObj, info: u => VER[u], onVerified: f => listeners.push(f)};
 })();
 
 // ---------- reações: emojis e carinhas no estilo do Ragnarok ----------
@@ -1574,9 +1660,9 @@ const CHAT = (() => {
   async function joinRoom(n, pw) {
     n = String(n || '').trim().slice(0, 24); pw = String(pw || ''); if (!n || pw.length < 4) { toast('Coloque um nome e uma senha com pelo menos 4 caracteres.'); return false; }
     const id = await roomId(n, pw); if (!ROOMS.some(r => r.id === id)) { ROOMS.push({id, n, p: pw}); store.set('mr-rooms', ROOMS); }
-    syncCHS(); const q = encQ; encQ = []; for (const m of q) await recv(m); setCh('r_' + id); toast('Você está na sala ' + n + '. Só quem tem a senha lê as mensagens.'); return true;
+    syncCHS(); try { PRES.hbNow(); } catch (e) {} const q = encQ; encQ = []; for (const m of q) await recv(m); setCh('r_' + id); toast('Você está na sala ' + n + '. Só quem tem a senha lê as mensagens.'); return true;
   }
-  function leaveRoom(id) { const r = ROOMS.find(x => x.id === id); ROOMS = ROOMS.filter(x => x.id !== id); delete RK[id]; store.set('mr-rooms', ROOMS); L = L.filter(m => m.ch !== 'r_' + id); saveL(); syncCHS(); setCh('geral'); if (r) toast('Você saiu da sala ' + r.n + '.'); }
+  function leaveRoom(id) { const r = ROOMS.find(x => x.id === id); ROOMS = ROOMS.filter(x => x.id !== id); delete RK[id]; store.set('mr-rooms', ROOMS); L = L.filter(m => m.ch !== 'r_' + id); saveL(); syncCHS(); try { PRES.hbNow(); } catch (e) {} setCh('geral'); if (r) toast('Você saiu da sala ' + r.n + '.'); }
   function roomPrompt() {
     if (!window.moonDesk) { toast('Salas com senha funcionam no programa da Moonlight para PC.'); return; }
     openModal(`<div style="padding:48px 24px 24px;max-width:460px"><h2 style="color:var(--moon);font-size:26px;margin:0 0 6px">🔒 Sala com senha</h2><p class="small muted" style="margin:0 0 14px">Para criar, escolha um nome e uma senha. Para entrar numa sala que já existe, use o mesmo nome e a mesma senha que te passaram. As mensagens saem embaralhadas: quem não tem a senha não consegue ler.</p>
@@ -1588,37 +1674,40 @@ const CHAT = (() => {
   }
   let curCh = store.get('mr-chch', 'geral');
   const unr = {}; const chOf = m => m.ch && (isRoom(m.ch) || BASE.some(c => c[0] === m.ch)) ? m.ch : 'geral';
-  let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0; let refs = []; let sug = []; let sugK = 0;
+  let L = store.get('mr-chat', []); let unread = 0; let replyTo = null; const ment = {}; let mentAll = 0; let pendPaint = false; let lastSend = 0; let refs = []; let sug = []; let sugK = 0;
   const now0 = Date.now();
   const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 600);
-  const badge = () => { const b = $('#chatn'); if (b) { b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; } chTabs(); };
-  const chTabs = () => { const el = $('#chchs'); const html = CHS.map(([k, n]) => `<button data-ch="${k}" class="${k === curCh ? 'on' : ''}${isRoom(k) ? ' room' : ''}" ${isRoom(k) ? 'title="Sala com senha. Clique com o botão direito para sair."' : ''}>${isRoom(k) ? '🔒' : '#'} ${esc(n)}${unr[k] && k !== curCh ? `<i>${unr[k] > 99 ? '99+' : unr[k]}</i>` : ''}</button>`).join('') + '<button data-ch="+" title="Criar ou entrar numa sala com senha">+ sala</button>'; if (el) el.innerHTML = html;
+  const badge = () => { const b = $('#chatn'); if (b) { const n = mentAll || unread; b.hidden = !n; b.textContent = mentAll ? '@' + (mentAll > 9 ? '9+' : mentAll) : (unread > 99 ? '99+' : unread); b.classList.toggle('soft', !mentAll); } chTabs(); try { window.moonDesk?.ovPush?.({t: 'ment', n: mentAll}); } catch (e) {} };
+  const chTabs = () => { const el = $('#chchs'); const html = CHS.map(([k, n]) => `<button data-ch="${k}" class="${k === curCh ? 'on' : ''}${isRoom(k) ? ' room' : ''}" ${isRoom(k) ? 'title="Sala com senha. Clique com o botão direito para sair."' : ''}>${isRoom(k) ? '🔒' : '#'} ${esc(n)}${ment[k] && k !== curCh ? `<i class="mt">@${ment[k]}</i>` : unr[k] && k !== curCh ? `<i class="soft">${unr[k] > 99 ? '99+' : unr[k]}</i>` : ''}</button>`).join('') + '<button data-ch="+" title="Criar ou entrar numa sala com senha">+ sala</button>'; if (el) el.innerHTML = html;
     if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'chans', html}); };
-  const setCh = k => { if (k === '+') { roomPrompt(); return; } if (!CHS.some(c => c[0] === k)) return; curCh = k; store.set('mr-chch', k); unr[k] = 0; badge(); paint(true); const i = $('#chattx'); if (i) i.placeholder = isRoom(k) ? 'Mensagem na sala ' + (CHS.find(c => c[0] === k) || [, ''])[1] + ' (com senha)' : 'Mensagem em #' + k; };
+  const setCh = k => { if (k === '+') { roomPrompt(); return; } if (!CHS.some(c => c[0] === k)) return; curCh = k; store.set('mr-chch', k); unr[k] = 0; if (isOpen()) { mentAll -= ment[k] || 0; ment[k] = 0; } badge(); try { PRES.paint(); } catch (e) {} paint(true); const i = $('#chattx'); if (i) i.placeholder = isRoom(k) ? 'Mensagem na sala ' + (CHS.find(c => c[0] === k) || [, ''])[1] + ' (com senha)' : 'Mensagem em #' + k; };
   const fmt = ms => { const d = new Date(ms - BRT); return dayTxt(ms) === 'hoje' ? hhmm(ms) : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + ' ' + hhmm(ms); };
-  const refName = (k, v) => k === 'i' ? IT.get(+v)?.n : k === 'm' ? MB.get(+v)?.n : k === 'p' ? (MAPS[v] ? MAPS[v] + ' (' + v + ')' : null) : null;
+  const refName = (k, v) => k === 'u' ? (PRES.nameOf(v) || PROF.nameOf(v, '') || null) : k === 'i' ? IT.get(+v)?.n : k === 'm' ? MB.get(+v)?.n : k === 'p' ? (MAPS[v] ? MAPS[v] + ' (' + v + ')' : null) : null;
   const refLink = (k, v) => {
+    if (k === 'u') return `<span class="ment${v === SYN.uid ? ' me' : ''}" data-pu="${esc(v)}">@${esc(refName('u', v) || 'alguém')}</span>`;
     const n = refName(k, v); if (!n) return esc('{' + k + ':' + v + '}');
     const href = k === 'i' ? '#item-' + v : k === 'm' ? '#mob-' + v : '#mapa-' + encodeURIComponent(v);
     const ic = k === 'i' ? itSp(IT.get(+v), 18) : k === 'm' ? '<span class="rk">☠</span>' : '<span class="rk">⌖</span>';
     return `<a class="ref" href="${href}" data-ref="${k}:${esc(v)}">${ic}${esc(n)}</a>`;
   };
-  const render = tx => esc(tx).replace(/\{([imp]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
+  const render = tx => esc(tx).replace(/\{([impu]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
+  const plain = tx => String(tx || '').replace(/\{([impu]):([^}]+)\}/g, (_, k, v) => (k === 'u' ? '@' : '') + (refName(k, v) || v));
   const rxHtml = m => { if (m.pend || !m.mid || String(m.mid).startsWith('local-')) return ''; const rx = m.rx || {};
     const chips = Object.entries(rx).filter(([, us]) => Object.keys(us).length).map(([k, us]) => { const names = Object.values(us).map(x => x || 'sem nick'); const mine = !!us[SYN.uid];
       return `<button class="rx${mine ? ' me' : ''}" data-react="${esc(m.mid)}|${esc(k)}" data-who="${esc(RXN.name(k) + ': ' + names.join(', '))}">${RXN.icon(k)}<b>${names.length}</b></button>`; }).join('');
-    const bar = `<div class="rhov">${['❤️', '🔥', '😂'].map(k => `<button data-react="${esc(m.mid)}|${k}" data-who="">${k}</button>`).join('')}<button data-rpick="${esc(m.mid)}" title="Mais reações">☺</button></div>`;
+    const bar = `<div class="rhov">${['❤️', '🔥', '😂'].map(k => `<button data-react="${esc(m.mid)}|${k}" data-who="">${k}</button>`).join('')}<button data-rpick="${esc(m.mid)}" title="Mais reações">☺</button><button data-reply="${esc(m.mid)}" title="Responder">↩</button></div>`;
     return bar + (chips ? `<div class="rxs">${chips}</div>` : ''); };
   const whoHtml = m => { const inf = m.u ? ID.info(m.u) : null;
     if (m.v && inf && inf.ok) return `<span class="vok" title="Verificado pelo Discord${inf.nameSigned ? '' : ' (ID ' + esc(inf.sub) + ')'}">${esc(inf.name || m.by || 'Sem nick')} <i>✔</i></span>`;
     return `${esc(m.by || 'Sem nick')}${m.sg && m.v === false && inf && inf.ok ? ' <i class="vbad" title="Assinatura não confere">⚠</i>' : ''}`; };
   ID.onVerified(async u => { let ch = false; for (const m of L) if (m.u === u && m.sg && m.v !== true) { m.v = await ID.check(u, m.cn, m.sg); ch = true; } if (ch) { saveL(); paint(); } });
-  const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who" data-pu="${esc(m.u || '')}" data-pn="${esc(m.by || '')}">${m.u ? `<img class="cav" src="${esc(PROF.avSrc(m.u))}" alt="" onerror="this.remove()">` : ''}${whoHtml(m)}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
+  const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}${!m.me && (String(m.tx || '').includes('{u:' + SYN.uid + '}') || (m.re && m.re.u === SYN.uid)) ? ' tome' : ''}" data-mid="${esc(m.mid || '')}">${m.re ? `<div class="crq" data-jump="${esc(m.re.m)}">↩ <b>${esc(m.re.by)}</b> ${esc(m.re.tx)}</div>` : ''}<div class="who" data-pu="${esc(m.u || '')}" data-pn="${esc(m.by || '')}">${m.u ? `<img class="cav" src="${esc(PROF.avSrc(m.u))}" alt="" onerror="this.remove()">` : ''}${whoHtml(m)}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
       : '<div class="cm sys">Ninguém falou nada neste canal nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
     const html = logHtml();
     if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'log', html});
     const el = $('#chatlog'); if (!el) return;
+    const sel = getSelection(); if (!stick && sel && !sel.isCollapsed && el.contains(sel.anchorNode)) { pendPaint = true; return; } pendPaint = false;
     const atEnd = stick || el.scrollHeight - el.scrollTop - el.clientHeight < 60;
     el.innerHTML = html;
     if (atEnd) el.scrollTop = el.scrollHeight;
@@ -1626,7 +1715,7 @@ const CHAT = (() => {
   const isOpen = () => document.body.classList.contains('chaton');
   function open(on) {
     document.body.classList.toggle('chaton', on); $('#copen').classList.toggle('on', on);
-    if (on) { unread = 0; unr[curCh] = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
+    if (on) { unread = 0; unr[curCh] = 0; mentAll -= ment[curCh] || 0; ment[curCh] = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
     store.set('mr-chatopen', on);
   }
   function showWho(el) { let t = $('#rwho'); if (!t) { t = document.createElement('div'); t.id = 'rwho'; document.body.append(t); } t.textContent = el.dataset.who; t.hidden = false; const r = el.getBoundingClientRect(); t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left)) + 'px'; t.style.top = (r.top - t.offsetHeight - 6) + 'px'; }
@@ -1660,20 +1749,23 @@ const CHAT = (() => {
     const cn = msg.sg ? canon(msg) : '';
     if (msg.enc) {
       const id = String(msg.ch || '').slice(2); if (!ROOMS.some(r => r.id === id)) { if (encQ.length < 400) encQ.push(msg); return; }
-      const d = await dec(id, String(msg.enc)); if (!d) return; msg = {...msg, by: d.by, tx: d.tx, enc: undefined, ch: 'r_' + id};
+      const d = await dec(id, String(msg.enc)); if (!d) return; msg = {...msg, by: d.by, tx: d.tx, re: d.re, enc: undefined, ch: 'r_' + id};
     }
     const tx = clean(msg.tx); const img = typeof msg.img === 'string' ? msg.img : ''; if (!tx.trim() && !img) return;
     const by = String(msg.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
+    const re = msg.re && typeof msg.re === 'object' ? {m: String(msg.re.m || '').slice(0, 40), by: String(msg.re.by || '').slice(0, 24), tx: String(msg.re.tx || '').slice(0, 90), u: String(msg.re.u || '').slice(0, 12)} : null;
     const t = (msg.time || 0) * 1000 || Date.now();
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
     if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; loc.u = SYN.uid; if (msg.sg) { loc.sg = msg.sg; loc.cn = cn; } if (img) { loc.img = img; loc.exp = msg.imgExp || 0; } saveL(); paint(); return; } }
     const ch = isRoom(msg.ch) ? (ROOMS.some(r => 'r_' + r.id === msg.ch) ? msg.ch : null) : BASE.some(c => c[0] === msg.ch) ? msg.ch : 'geral'; if (!ch) return;
     const v = msg.sg ? await ID.check(String(msg.u || '').slice(0, 12), cn, msg.sg) : false;
-    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0, ch, u: String(msg.u || '').slice(0, 12), sg: msg.sg || '', cn, v}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
+    L.push({mid: msg.mid, by, tx, re, t, me, img, exp: msg.imgExp || 0, ch, u: String(msg.u || '').slice(0, 12), sg: msg.sg || '', cn, v}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
     if (!me && t > now0 - 5000) {
       if (!isOpen()) unread++; if (!isOpen() || ch !== curCh) unr[ch] = (unr[ch] || 0) + 1; badge();
-      if (store.get('mr-chatnot', true)) chime('msg');
+      const toMe = tx.includes('{u:' + SYN.uid + '}') || (re && re.u === SYN.uid);
+      if (toMe && !(isOpen() && ch === curCh && document.hasFocus())) { ment[ch] = (ment[ch] || 0) + 1; mentAll++; badge(); }
+      if (store.get('mr-chatnot', true) || toMe) chime('msg');
       if (false) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.replace(/\{([imp]):([^}]+)\}/g, (_, k, v) => refName(k, v) || v).slice(0, 120)}`);
     }
     paint();
@@ -1697,8 +1789,21 @@ const CHAT = (() => {
   }
   const sugIcon = r => r[2] === 'i' ? itSp(IT.get(r[3]), 24) : r[2] === 'm' ? mobSp({...MB.get(r[3]), g: null}, 24) : '<span class="rk big">⌖</span>';
   const sugType = r => r[2] === 'i' ? esc((IT.get(r[3]) || {}).t || 'Item') : r[2] === 'm' ? ((MB.get(r[3]) || {}).b === 2 ? 'MVP' : 'Monstro') : 'Mapa';
+  function mquery(inp) {
+    inp = inp || $('#chattx'); const pos = inp.selectionStart; const before = inp.value.slice(0, pos);
+    const m = before.match(/(^|\s)@([^\s@"]{0,24})$/u); if (!m) return null; return {q: pos - m[2].length - 1, term: m[2], pos, at: true};
+  }
+  function people(term) {
+    const t = norm(term || ''); const inRoom = isRoom(curCh) ? curCh.slice(2) : null;
+    return PRES.people().filter(([u, by, on, rm]) => u !== SYN.uid && by && (!t || norm(by).includes(t)) && (!inRoom || (rm || []).includes(inRoom)))
+      .sort((a, b) => (b[2] - a[2]) || a[1].localeCompare(b[1])).slice(0, 8).map(([u, by, on]) => [0, on ? 0 : 1, 'u', u, by]);
+  }
   function suggest() {
-    const box = $('#csug'); const x = query(); if (!x) { box.hidden = true; sug = []; return; }
+    const box = $('#csug'); const mx = mquery();
+    if (mx) { sug = people(mx.term); sugK = 0; if (!sug.length) { box.hidden = true; return; }
+      box.innerHTML = sug.map((r, k) => `<div class="cs${k === 0 ? ' on' : ''}" data-k="${k}"><img class="cav" style="width:24px;height:24px" src="${esc(PROF.avSrc(r[3]))}" onerror="this.src='img/emblema.gif'"><span class="n">@${esc(r[4])}</span><span class="ty">${r[1] ? 'offline' : 'online'}</span></div>`).join('');
+      box.hidden = false; box.querySelectorAll('.cs').forEach(d => d.onmousedown = e => { e.preventDefault(); pick(+d.dataset.k); }); return; }
+    const x = query(); if (!x) { box.hidden = true; sug = []; return; }
     sug = findRefs(x.term); sugK = 0;
     if (!sug.length) { box.hidden = true; return; }
     box.innerHTML = sug.map((r, k) => `<div class="cs${k === 0 ? ' on' : ''}" data-k="${k}">${r[2] === 'i' ? itSp(IT.get(r[3]), 24) : r[2] === 'm' ? mobSp({...MB.get(r[3]), g: null}, 28) : '<span class="rk big">⌖</span>'}<span class="n">${esc(r[4])}</span><span class="ty">${r[2] === 'i' ? esc((IT.get(r[3]) || {}).t || 'Item') : r[2] === 'm' ? ((MB.get(r[3]) || {}).b === 2 ? 'MVP' : 'Monstro') : 'Mapa'}</span></div>`).join('');
@@ -1706,14 +1811,15 @@ const CHAT = (() => {
     box.querySelectorAll('.cs').forEach(d => d.onmousedown = e => { e.preventDefault(); pick(+d.dataset.k); });
   }
   function pick(k) {
-    const r = sug[k]; const x = query(); if (!r || !x) return;
+    const r = sug[k]; if (r && r[2] === 'u') { const x = mquery(); if (!x) return; const inp = $('#chattx'); const lab = '@' + r[4]; inp.value = inp.value.slice(0, x.q) + lab + ' ' + inp.value.slice(x.pos); refs.push([lab, 'u', r[3]]); const p = x.q + lab.length + 1; inp.setSelectionRange(p, p); inp.focus(); $('#csug').hidden = true; sug = []; return; }
+    const x = query(); if (!r || !x) return;
     const inp = $('#chattx'); const label = refName(r[2], r[3]);
     inp.value = inp.value.slice(0, x.q) + '"' + label + '" ' + inp.value.slice(x.pos);
     refs.push([label, r[2], r[3]]);
     const p = x.q + label.length + 3; inp.setSelectionRange(p, p); inp.focus(); $('#csug').hidden = true; sug = [];
   }
   function encode(tx) {
-    for (const [label, k, v] of refs) tx = tx.split('"' + label + '"').join('{' + k + ':' + v + '}');
+    for (const [label, k, v] of refs.slice().sort((a, b) => b[0].length - a[0].length)) tx = k === 'u' ? tx.split(label).join('{u:' + v + '}') : tx.split('"' + label + '"').join('{' + k + ':' + v + '}');
     return tx;
   }
   function compress(src, max = 1600, q = 0.82) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); let d = c.toDataURL('image/jpeg', q); if (d.length > 2.6e6) d = c.toDataURL('image/jpeg', 0.6); res(d); }; im.onerror = rej; im.src = src; }); }
@@ -1726,6 +1832,26 @@ const CHAT = (() => {
   }
   function clearImg() { pendImg = null; const pv = $('#cprev'); if (pv) { pv.hidden = true; pv.innerHTML = ''; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'preview', src: ''}); }
   async function shot(fromOv) { if (!window.moonDesk?.shot) { toast('Print da tela precisa do programa 1.10 ou mais novo.'); return; } const b64 = await window.moonDesk.shot(); if (!b64) { toast('Não consegui tirar o print.'); return; } if (!fromOv) open(true); setImg('data:image/jpeg;base64,' + b64, fromOv); }
+  function setReply(mid) {
+    const m = mid ? L.find(x => x.mid === mid) : null; replyTo = m ? {m: m.mid, by: m.by || '', tx: plain(m.tx).replace(/\s+/g, ' ').slice(0, 80) || (m.img ? '[print]' : ''), u: m.u || ''} : null;
+    const bar = $('#crep'); const html = replyTo ? `<span>↩ Respondendo <b>${esc(replyTo.by)}</b>: ${esc(replyTo.tx)}</span><button class="ib" data-noreply title="Cancelar (Esc)">✕</button>` : '';
+    if (bar) { bar.hidden = !replyTo; bar.innerHTML = html; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'reply', html});
+    if (replyTo) $('#chattx')?.focus();
+  }
+  function msgMenu(e, cm) {
+    const m = L.find(x => x.mid === cm.dataset.mid); if (!m) return; e.preventDefault();
+    const sel = String(getSelection() || ''); document.querySelector('.pmenu')?.remove();
+    const mn = document.createElement('div'); mn.className = 'pmenu';
+    mn.innerHTML = `${sel ? '<button data-a="sel">Copiar seleção</button>' : ''}<button data-a="cp">Copiar mensagem</button>${m.pend ? '' : '<button data-a="re">Responder</button>'}${m.u && !m.me ? '<button data-a="at">Marcar @' + esc(m.by) + '</button><button data-a="pf">Ver perfil</button>' : ''}`;
+    mn.style.left = Math.min(e.clientX, innerWidth - 180) + 'px'; mn.style.top = Math.min(e.clientY, innerHeight - 160) + 'px'; document.body.append(mn);
+    mn.onclick = ev => { const a = ev.target.dataset.a; mn.remove(); if (!a) return;
+      if (a === 'sel') copyTxt(sel); else if (a === 'cp') copyTxt(plain(m.tx)); else if (a === 're') setReply(m.mid); else if (a === 'pf') PROF.view(m.u);
+      else if (a === 'at') { const inp = $('#chattx'); const lab = '@' + m.by; inp.value = (inp.value && !/\s$/.test(inp.value) ? inp.value + ' ' : inp.value) + lab + ' '; refs.push([lab, 'u', m.u]); inp.focus(); } };
+  }
+  function copyTxt(t) { t = String(t || ''); if (!t) return; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }); toast('Copiado.'); }
+  addEventListener('focus', () => { if (isOpen() && ment[curCh]) { mentAll -= ment[curCh]; ment[curCh] = 0; badge(); } });
+  document.addEventListener('selectionchange', () => { if (pendPaint && getSelection().isCollapsed) paint(); });
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) { const t = String(getSelection() || ''); if (t) { e.preventDefault(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => document.execCommand('copy')); } } });
   async function send(fromOv) {
     const inp = $('#chattx'); const raw = clean(fromOv ? fromOv.raw : inp.value).trim(); if (!raw && !pendImg) return;
     if (fromOv) for (const r of (fromOv.refs || []).slice(0, 20)) if (Array.isArray(r) && refName(r[1], r[2])) refs.push([String(r[0]), r[1], String(r[2])]);
@@ -1736,8 +1862,9 @@ const CHAT = (() => {
     const c = Math.random().toString(36).slice(2, 10);
     if (isRoom(curCh) && pendImg) { toast('Print ainda não pode ir para sala com senha. Mande num canal normal.'); return; }
     const im = pendImg; if (im) clearImg();
-    try { PROF.bump('msg'); } catch (e) {} const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || '', ch: curCh}; L.push(loc); paint(true);
-    const pl = isRoom(curCh) ? {k: 'chat', u: SYN.uid, c, ch: curCh, enc: await enc(curCh.slice(2), {by: SYN.nick(), tx})} : {k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh};
+    const re = replyTo ? {...replyTo} : undefined; setReply(null); if (ment[curCh]) { mentAll -= ment[curCh]; ment[curCh] = 0; badge(); }
+    try { PROF.bump('msg'); } catch (e) {} const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, re, t: Date.now(), me: true, pend: true, img: im || '', ch: curCh}; L.push(loc); paint(true);
+    const pl = isRoom(curCh) ? {k: 'chat', u: SYN.uid, c, ch: curCh, enc: await enc(curCh.slice(2), {by: SYN.nick(), tx, re})} : {k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh, re};
     const sg = await ID.sign(canon(pl)); if (sg) { pl.sg = sg; loc.v = true; }
     const body = JSON.stringify(pl);
     const ok = im ? await SYN.postImg(im.split(',')[1], body) : await SYN.post(body);
@@ -1773,7 +1900,7 @@ const CHAT = (() => {
     w.innerHTML = `<div class="ch"><b>Chat da guild</b><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="cmemb" title="Quem está no chat">👥 <span id="cmemn">0</span></button><button id="chatx" title="Minimizar">–</button></div>
       <div class="chchs" id="chchs"></div>
       <div class="cbody"><div class="chatlog" id="chatlog"></div><div class="cmem" id="cmem"></div></div><div id="csug" hidden></div><button id="ccite" hidden></button>
-      <div id="cprev" hidden></div><div class="chatin">${window.moonDesk ? '<button class="ib cbt" id="cshot" title="Tirar print da tela (esconde o programa e fotografa o jogo)">📸</button><button class="ib cbt" id="cfile" title="Mandar imagem do computador">🖼</button><input type="file" id="cfin" accept="image/*" hidden>' : ''}<input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Escreva aqui...' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
+      <div id="crep" hidden></div><div id="cprev" hidden></div><div class="chatin">${window.moonDesk ? '<button class="ib cbt" id="cshot" title="Tirar print da tela (esconde o programa e fotografa o jogo)">📸</button><button class="ib cbt" id="cfile" title="Mandar imagem do computador">🖼</button><input type="file" id="cfin" accept="image/*" hidden>' : ''}<input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Escreva aqui...' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
     document.body.append(w);
     
     $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
@@ -1795,6 +1922,8 @@ const CHAT = (() => {
       if (d.t === 'clearimg') { clearImg(); return; }
       if (d.t === 'nick') { SYN.setNick(String(d.nick || '').slice(0, 24)); return; }
       if (d.t === 'open') { const h = String(d.href || ''); if (h === '#sala') { setCh('+'); return; } if (h.startsWith('#perfil-')) { PROF.view(h.slice(8)); return; } if (/^#(item|mob|mapa)-/.test(h)) location.hash = h; return; }
+      if (d.t === 'sug' && d.at) { window.moonDesk.ovPush({t: 'sug', list: people(String(d.term || '')).map(r => ({k: 'u', v: r[3], lb: r[4], ty: r[1] ? 'offline' : 'online', ic: `<img src="${esc(PROF.avSrc(r[3]))}" style="width:22px;height:22px;border-radius:5px">`}))}); return; }
+      if (d.t === 'reply') { setReply(String(d.mid || '')); return; }
       if (d.t === 'sug') { const list = findRefs(String(d.term || '')).map(r => ({k: r[2], v: String(r[3]), lb: refName(r[2], r[3]), ty: sugType(r), ic: sugIcon(r)})); window.moonDesk.ovPush({t: 'sug', list}); }
     }); $('#copen').onclick = () => open(!isOpen());
     $('#chatgo').onclick = () => send();
@@ -1805,7 +1934,9 @@ const CHAT = (() => {
     $('#chattx').addEventListener('paste', e => { if (fromFiles(e.clipboardData && e.clipboardData.files)) e.preventDefault(); });
     w.addEventListener('dragover', e => e.preventDefault()); w.addEventListener('drop', e => { e.preventDefault(); fromFiles(e.dataTransfer && e.dataTransfer.files); });
     w.addEventListener('click', e => { const rp = e.target.closest('[data-rpick]'); if (rp) { picker(rp, rp.dataset.rpick); return; } const rc = e.target.closest('[data-react]'); if (rc) { const [mid, k] = rc.dataset.react.split('|'); sendReact(mid, k); } });
-    w.addEventListener('contextmenu', e => { const rc = e.target.closest('[data-react]'); if (rc) { e.preventDefault(); e.stopPropagation(); showWho(rc); } });
+    w.addEventListener('contextmenu', e => { const rc = e.target.closest('[data-react]'); if (rc) { e.preventDefault(); e.stopPropagation(); showWho(rc); return; } if (e.target.closest('[data-pu]')) return; const cm = e.target.closest('.cm[data-mid]'); if (cm && cm.dataset.mid) msgMenu(e, cm); });
+    w.addEventListener('click', e => { const rp = e.target.closest('[data-reply]'); if (rp) { setReply(rp.dataset.reply); return; } if (e.target.closest('[data-noreply]')) { setReply(null); return; }
+      const j = e.target.closest('[data-jump]'); if (j) { const t = document.querySelector('#chatlog .cm[data-mid="' + CSS.escape(j.dataset.jump) + '"]'); if (t) { t.scrollIntoView({block: 'center'}); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1200); } } });
     w.addEventListener('mouseover', e => { const rc = e.target.closest('.rx[data-react]'); if (rc) showWho(rc); });
     w.addEventListener('mouseout', e => { if (e.target.closest('[data-react]')) { const t = $('#rwho'); if (t) t.hidden = true; } });
     w.addEventListener('click', e => { const a = e.target.closest('a.cimg'); if (!a) return; e.preventDefault(); openModal(`<div style="padding:44px 16px 16px;text-align:center"><img src="${esc(a.dataset.img)}" style="max-width:100%;max-height:80vh;border:2px solid var(--line)"></div>`); });
@@ -1818,6 +1949,7 @@ const CHAT = (() => {
         if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(sugK); return; }
         if (e.key === 'Escape') { box.hidden = true; return; }
       }
+      if (e.key === 'Escape' && replyTo) { setReply(null); return; }
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
     });
     inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) $('#csug').hidden = true; }, 150));
@@ -1830,7 +1962,7 @@ const CHAT = (() => {
     addEventListener('hashchange', cite); cite(); window._cite = cite;
     bindTip(); paint(true); if (store.get('mr-chatopen', false)) open(true);
   }
-  return {recv, react, build, open, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
+  return {recv, react, build, open, cur: () => curCh, roomIds: () => ROOMS.map(r => r.id), setReply, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
 })();
 
 // ---------- perfil (Discord, bonequinhos, capas, conquistas) ----------
@@ -1965,11 +2097,11 @@ const PROF = (() => {
     const x = get(u); if (!x) { toast('Essa pessoa ainda não mandou o perfil. Aparece quando ela abrir o programa conectada ao Discord.'); return; }
     const p = x.p || {}; const d = p.d || {}; const cov = (COVERS[p.cv] || COVERS.lua)[1]; const inf = ID.info(u); const ok = x.me ? !!(inf && inf.ok) : x.v === true;
     const st = p.st || {}; const bad = BADGES.map(b => { const n = st[b[0]] || 0, t = tierOf(b, n); const nx = b[3][t + 1]; return `<div class="pbad${t < 0 ? ' off' : ''}" title="${esc(b[1])}: ${n} ${esc(b[4])}${nx ? ' · próximo nível em ' + nx : ''}"><span style="color:${t >= 0 ? TIER[t][1] : '#555'}">${b[2]}</span><b>${esc(b[1])}</b><small>${t >= 0 ? TIER[t][0] : 'bloqueada'} · ${n}</small></div>`; }).join('') + (p.pio ? '<div class="pbad"><span style="color:#ffd76a">✦</span><b>Pioneiro</b><small>chegou na 0.5</small></div>' : '');
-    openModal(`<div class="prof"><div class="pcov" style="background:${cov}"></div><div class="phead"><img class="pav" src="${esc(avSrc(p))}" alt="" onerror="this.src='img/emblema.gif'"><div class="pnm"><h2>${esc(nameOf(u, x.by))}${ok ? ' <i class="vok" title="Conta do Discord verificada">✔</i>' : ''}</h2><div class="small muted">${d.un ? '@' + esc(d.un) : ''}</div>${titleHtml(p)}</div>${x.me ? '<div class="pact"><button class="btn sm pri" id="pedit">Editar perfil</button><button class="btn sm" id="pout" title="Sair da conta do Discord">Sair</button></div>' : ''}</div>
+    openModal(`<div class="prof"><div class="pcov" style="background:${cov}"></div><div class="phead"><img class="pav" src="${esc(avSrc(p))}" alt="" onerror="this.src='img/emblema.gif'"><div class="pnm"><h2>${esc(nameOf(u, x.by))}${ok ? ' <i class="vok" title="Conta do Discord verificada">✔</i>' : ''}</h2><div class="small muted">${d.un ? '@' + esc(d.un) : ''}</div>${titleHtml(p)}</div>${x.me ? '<div class="pact"><button class="btn sm pri" id="pedit">Editar perfil</button><button class="btn sm" id="pref" title="Puxar de novo o nome e a foto do Discord">↻ Discord</button><button class="btn sm" id="pout" title="Sair da conta do Discord">Sair</button></div>' : ''}</div>
       ${p.bio ? `<p class="pbio">${esc(p.bio)}</p>` : ''}
       <h3 class="psec">Personagens</h3><div class="pchars">${(p.ch || []).map(charCard).join('') || `<p class="small muted">${x.me ? 'Você ainda não colocou seus personagens. Clique em Editar perfil.' : 'Nenhum personagem cadastrado.'}</p>`}</div>
       <h3 class="psec">Conquistas</h3><div class="pbads">${bad}</div></div>`);
-    if (x.me) { $('#pedit').onclick = () => edit(); $('#pout').onclick = () => { closeModal(); ID.logout(); }; }
+    if (x.me) { $('#pref').onclick = async () => { await ID.refresh(true); view(SYN.uid); }; $('#pedit').onclick = () => edit(); $('#pout').onclick = () => { closeModal(); ID.logout(); }; }
   }
   function edit() {
     const p = mine(); const ch = p.ch.map(c => c.slice()); let av = {...p.av}; let cv = p.cv || 'lua'; const d = discOf();
@@ -2024,7 +2156,7 @@ const PROF = (() => {
     if (window.moonDesk) { setTimeout(() => publish(), 4000); setInterval(() => { if (Date.now() - lastPub > 25 * 60000) publish(); }, 5 * 60000); }
     ID.onVerified(u => { if (u === SYN.uid) chip(); });
   }
-  return {start, recv, view, bump, chip, gate, onLogin, nameOf, avSrc: u => { const x = get(u); return x ? avSrc(x.p || {}) : 'img/emblema.gif'; }, chibi};
+  return {start, recv, view, bump, chip, gate, publish, onLogin, nameOf, avSrc: u => { const x = get(u); return x ? avSrc(x.p || {}) : 'img/emblema.gif'; }, chibi};
 })();
 
 // ---------- quem está online ----------
@@ -2034,35 +2166,36 @@ const PRES = (() => {
   const clean = n => String(n || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
   const prune = () => { const lim = Date.now() - 7 * 86400e3; for (const k in seen) if (seen[k].t < lim) delete seen[k]; };
   const save = () => { prune(); store.set('mr-seen', seen); };
-  const mark = (u, by, t, off) => { if (!u) return; u = String(u).slice(0, 12); const cur = seen[u] || {}; if (t < (cur.t || 0) && !off) return; seen[u] = {by: clean(by) || cur.by || '', t: off ? Math.min(t, Date.now() - ON - 1000) : t}; };
+  const mark = (u, by, t, off, rm) => { if (!u) return; u = String(u).slice(0, 12); const cur = seen[u] || {}; if (t < (cur.t || 0) && !off) return; seen[u] = {by: clean(by) || cur.by || '', t: off ? Math.min(t, Date.now() - ON - 1000) : t, rm: Array.isArray(rm) ? rm.map(x => String(x).slice(0, 16)).slice(0, 20) : (off ? [] : cur.rm || [])}; };
   const online = () => Object.entries(seen).filter(([, x]) => Date.now() - x.t < ON);
   const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
   function paint() {
-    const me = SYN.uid; if (window.moonDesk) mark(me, SYN.nick(), Date.now());
-    const on = online(); const n = on.length;
+    const me = SYN.uid; if (window.moonDesk && SYN.nick()) mark(me, SYN.nick(), Date.now(), false, CHAT.roomIds());
+    const cur = CHAT.cur(); const room = cur && cur.startsWith('r_') ? cur.slice(2) : null; const inR = x => !room || (x.rm || []).includes(room);
+    const on = online(); const n = on.length; const onR = on.filter(([, x]) => inR(x)); const nR = onR.length;
     const pill = $('#online'); if (pill) { pill.hidden = !window.moonDesk && !n; pill.innerHTML = `<i></i>${n} online`; pill.title = on.map(([, x]) => x.by || 'sem nick').join(', ') || 'Ninguém online agora'; }
-    const cnt = $('#cmemn'); if (cnt) cnt.textContent = n;
+    const cnt = $('#cmemn'); if (cnt) cnt.textContent = nR;
     const ho = $('#honl'); if (ho) ho.innerHTML = `<div class="olc">${n}<small>${n === 1 ? 'pessoa' : 'pessoas'} com o programa aberto</small></div><div class="ol" style="margin-top:12px">${on.slice(0, 12).map(([u, x]) => `<span data-pu="${esc(u)}" data-pn="${esc(x.by)}"><i></i>${esc(x.by || 'sem nick')}</span>`).join('')}</div>${window.moonDesk ? '' : '<p class="small muted" style="margin-top:10px">Os online aparecem no programa da Moonlight para PC.</p>'}`;
     const box = $('#cmem'); if (box) {
-      const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
-      box.innerHTML = `<div class="cmh">Online · ${n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" data-pu="${esc(u)}" data-pn="${esc(x.by)}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
+      const all = Object.entries(seen).filter(([, x]) => x.by && inR(x)).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
+      box.innerHTML = `<div class="cmh">${room ? '🔒 Na sala · ' + nR : 'Online · ' + n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" data-pu="${esc(u)}" data-pn="${esc(x.by)}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
     }
-    if (window.moonDesk?.ovPush) { const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by)).slice(0, 40);
-      window.moonDesk.ovPush({t: 'online', n, list: all.map(([u, x]) => ({u, by: x.by, on: Date.now() - x.t < ON, ago: ago(x.t), me: u === me}))}); }
+    if (window.moonDesk?.ovPush) { const all = Object.entries(seen).filter(([, x]) => x.by && inR(x)).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by)).slice(0, 40);
+      window.moonDesk.ovPush({t: 'online', n: nR, list: all.map(([u, x]) => ({u, by: x.by, on: Date.now() - x.t < ON, ago: ago(x.t), me: u === me}))}); }
   }
   async function hb(force) {
     if (!window.moonDesk || !SYN.uid || !SYN.nick()) return; if (!force && Date.now() - lastHb < 100000) return; lastHb = Date.now();
-    await SYN.postTo(URLP, JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || '', id: ID.pubObj() || undefined}));
+    await SYN.postTo(URLP, JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || '', rm: CHAT.roomIds(), id: ID.pubObj() || undefined}));
   }
   function connect() {
-    try { es = new EventSource(URLP + '/sse?since=6m'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'hb') { mark(b.u, b.by, x.time * 1000); if (b.id) ID.seen(String(b.u).slice(0, 12), b.id); } else if (b.k === 'bye') mark(b.u, b.by, x.time * 1000, true); save(); paint(); } catch (er) {} }; } catch (e) {}
+    try { es = new EventSource(URLP + '/sse?since=6m'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'hb') { mark(b.u, b.by, x.time * 1000, false, b.rm); if (b.id) ID.seen(String(b.u).slice(0, 12), b.id); } else if (b.k === 'bye') mark(b.u, b.by, x.time * 1000, true); save(); paint(); } catch (er) {} }; } catch (e) {}
   }
   function start() {
     connect(); setTimeout(() => hb(true), 2500); setInterval(() => hb(), 120000); setInterval(paint, 30000); paint();
     addEventListener('beforeunload', () => { if (window.moonDesk) SYN.postTo(URLP, JSON.stringify({k: 'bye', u: SYN.uid, by: SYN.nick() || ''})); });
     $('#online')?.addEventListener('click', () => { CHAT.open(true); CHAT.members(true); });
   }
-  return {start, paint, seenMsg: (u, by, t) => { mark(u, by, t); save(); }, hbNow: () => hb(true)};
+  return {start, paint, people: () => Object.entries(seen).map(([u, x]) => [u, x.by, Date.now() - x.t < ON, x.rm || []]), nameOf: u => (seen[u] || {}).by || '', seenMsg: (u, by, t) => { mark(u, by, t); save(); }, hbNow: () => hb(true)};
 })();
 
 // comandos do menu da bandeja

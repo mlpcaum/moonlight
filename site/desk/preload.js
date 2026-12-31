@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('moonDesk', {
   discordLogin: nonce => ipcRenderer.invoke('discord-login', nonce),
   discordKeys: () => ipcRenderer.invoke('discord-keys'),
   discordVerify: jwt => ipcRenderer.invoke('discord-verify', jwt),
+  discordMe: (at, rt) => ipcRenderer.invoke('discord-me', at, rt),
   ovToggle: () => ipcRenderer.send('ov-toggle'),
   ovKey: k => ipcRenderer.invoke('ov-key', k),
   ovCtl: (c, a) => ipcRenderer.send('ov-ctl', c, a),
