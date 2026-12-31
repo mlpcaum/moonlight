@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 35 · 31/12/2026
+- Mini-chefes: tirei os que são monstro comum de calabouço (Lorde Seyren e o Bio Lab, Skeggiold, Sombras, Necromante, Salamandra, Thanatos e parecidos). Ficaram os 20 que valem timer.
+
 ## Versão 34 · 31/12/2026
 - Programa 1.10: a partir dele, as melhorias do próprio programa também chegam pela atualização automática, sem baixar instalador. Quando precisar reiniciar, o aviso mostra "Reiniciar e atualizar".
 - Se um dia precisar de instalador novo, o botão "Atualizar agora" baixa e instala sozinho em segundo plano.

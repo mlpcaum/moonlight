@@ -572,7 +572,7 @@ RENDER.mvp = () => {
   </div></div>`;
   const draw = () => {
     const q = norm($('#vq').value), e = $('#ve').value, tpv = $('#vt').value, tp = parseInt(tpv), o = $('#vo').value, imp = tpv === '1i';
-    let L = MOBS.filter(m => (tp === 3 ? m.b >= 1 : m.b === tp) && (!imp || mobImportant(m)) && natural(m).length && (!e || m.mod[EL.indexOf(e)] > 100) && (!q || norm(m.n + ' ' + m.mp.map(x => x[0] + ' ' + mapName(x[0])).join(' ')).includes(q)));
+    let L = MOBS.filter(m => (tp === 3 ? m.b >= 1 : m.b === tp) && !(m.b === 1 && MINIHIDE.has(+m.id)) && (!imp || mobImportant(m)) && natural(m).length && (!e || m.mod[EL.indexOf(e)] > 100) && (!q || norm(m.n + ' ' + m.mp.map(x => x[0] + ' ' + mapName(x[0])).join(' ')).includes(q)));
     const minR = m => Math.min(...natural(m).map(x => x[2] || 99999));
     L.sort(o === 'hp' ? (a, b) => a.hp - b.hp : o === 'rs' ? (a, b) => minR(a) - minR(b) : (a, b) => a.lv - b.lv);
     if (tpv === '1') L.sort((a, b) => mobImportant(b) - mobImportant(a));
@@ -895,6 +895,7 @@ function artImg(i, sz = 150) {
   return `<span class="artph" data-art="${i.id}" data-sz="${sz}">${itSp(i, 48)}</span>`;
 }
 let IMPSET = null;
+const MINIHIDE = new Set([1320, 1700, 1701, 1702, 1703, 1709, 1710, 1711, 1712, 1720, 1783, 1833, 1870, 1918, 1919, 1920, 1921, 1932, 1933, 1640, 1641, 1642, 1643, 1644, 1645, 1681, 1704, 1705, 1706, 1707, 1754, 1755, 1765, 1829, 1830, 1831, 1839, 1990, 1991, 1626]);
 const IMPMOB = new Set([1096, 1120, 1582, 1388, 1090, 1093, 1092, 1091, 1089, 1203, 1204, 1205, 1302, 1295, 1259, 1283, 1200, 1268, 1289, 1262, 1301, 1314, 1294, 1296]);
 function mobImportant(m) {
   if (!IMPSET) { IMPSET = new Set(); for (const c of BUILDS) for (const b of c.builds || []) { for (const w of b.weapon || []) IMPSET.add(+w.i); for (const k in b.gear || {}) for (const g of b.gear[k] || []) { IMPSET.add(+g.i); for (const x of g.c || []) IMPSET.add(+x); } } }
