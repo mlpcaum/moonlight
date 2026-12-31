@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 51 · 31/12/2026
+- Entrar com Discord (botão com o logo do Discord no topo): conecta a sua conta e coloca o seu nome do Discord no nick. Se o Discord assinar a identidade, suas mensagens no chat saem com o selo ✔ e ninguém consegue se passar por você. Precisa clicar em Reiniciar e atualizar.
+
 ## Versão 50 · 31/12/2026
 - Salas com senha no chat: clique em + sala, escolha um nome e uma senha e passe para quem você quiser (no Discord, por exemplo). As mensagens saem embaralhadas e só quem tem a senha lê. Botão direito na aba da sala para sair.
 

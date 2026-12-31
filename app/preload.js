@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('moonDesk', {
   synStart: url => ipcRenderer.send('syn-start', url),
   synStop: () => ipcRenderer.send('syn-stop'),
   onSyn: cb => ipcRenderer.on('syn', (e, d) => cb(d)),
+  discordLogin: nonce => ipcRenderer.invoke('discord-login', nonce),
+  discordKeys: () => ipcRenderer.invoke('discord-keys'),
   ovToggle: () => ipcRenderer.send('ov-toggle'),
   ovKey: k => ipcRenderer.invoke('ov-key', k),
   ovCtl: (c, a) => ipcRenderer.send('ov-ctl', c, a),

@@ -93,6 +93,7 @@ async function boot() {
   { const hn = $('#hnick'); if (hn) { const upd = () => hn.parentElement.classList.toggle('need', !SYN.nick()); hn.value = SYN.nick() || ''; upd(); hn.oninput = () => { SYN.setNick(hn.value.trim().slice(0, 24)); upd(); }; } }
   try { SYN.connect(); } catch (e) {}
   try { PRES.start(); } catch (e) { console.error(e); }
+  try { ID.init(); } catch (e) { console.error(e); }
   loadGifs();
 }
 
@@ -1420,6 +1421,73 @@ const SYN = (() => {
   return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
 })();
 
+// ---------- identidade verificada pelo Discord ----------
+const ID = (() => {
+  const CLIENT = '1585007631217725652';
+  const te = new TextEncoder();
+  const b64 = u8 => btoa(String.fromCharCode(...new Uint8Array(u8))), ub64 = s2 => Uint8Array.from(atob(s2), c => c.charCodeAt(0));
+  const b64u = u8 => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), ub64u = s2 => ub64(s2.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s2.length + 3) % 4));
+  let KP = null; const VER = {}; let JWKS = null; const listeners = [];
+  async function keys() {
+    if (KP) return KP; const k = store.get('mr-idk', null);
+    if (k) { KP = {priv: await crypto.subtle.importKey('jwk', k.priv, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']), pub: k.pub}; return KP; }
+    const g = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+    const pub = b64(await crypto.subtle.exportKey('raw', g.publicKey)); store.set('mr-idk', {priv: await crypto.subtle.exportKey('jwk', g.privateKey), pub});
+    KP = {priv: g.privateKey, pub}; return KP;
+  }
+  const nonceOf = async pub => b64u(await crypto.subtle.digest('SHA-256', te.encode('moonlight:' + pub)));
+  const me = () => store.get('mr-id', null);
+  const label = u => (u && (u.global_name || u.username)) || '';
+  async function verifyJwt(jwt, pub) {
+    try {
+      const [h, p, sg] = String(jwt).split('.'); const hd = JSON.parse(new TextDecoder().decode(ub64u(h))); const c = JSON.parse(new TextDecoder().decode(ub64u(p)));
+      if (!JWKS && window.moonDesk?.discordKeys) JWKS = await window.moonDesk.discordKeys(); if (!JWKS) return null;
+      const jwk = (JWKS.keys || []).find(k => k.kid === hd.kid) || (JWKS.keys || [])[0]; if (!jwk) return null;
+      const key = await crypto.subtle.importKey('jwk', {kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true}, {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
+      const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, ub64u(sg), te.encode(h + '.' + p)); if (!ok) return null;
+      const aud = Array.isArray(c.aud) ? c.aud : [c.aud]; if (!aud.includes(CLIENT)) return null;
+      if (c.nonce !== await nonceOf(pub)) return null;
+      return c;
+    } catch (e) { return null; }
+  }
+  async function login() {
+    if (!window.moonDesk?.discordLogin) { toast('Entrar com Discord precisa do programa atualizado. Clique em Atualizar e reinicie.'); return; }
+    const k = await keys(); const r = await window.moonDesk.discordLogin(await nonceOf(k.pub));
+    if (!r || r.error) { toast('Não deu para entrar com o Discord: ' + ((r && r.error) || 'erro')); return; }
+    const claims = r.id_token ? await verifyJwt(r.id_token, k.pub) : null;
+    store.set('mr-id', {jwt: r.id_token || null, user: r.user, pub: k.pub, claims: claims || null});
+    if (label(r.user)) SYN.setNick(label(r.user));
+    VER[SYN.uid] = null; await seen(SYN.uid, pubObj()); try { PRES.hbNow(); } catch (e) {}
+    openModal(`<div style="padding:48px 24px 24px;max-width:520px"><h2 style="color:var(--moon);margin:0 0 8px">${claims ? '✔ Conta verificada' : 'Conectado ao Discord'}</h2>
+      <p>Você entrou como <b>${esc(label(r.user))}</b> (@${esc(r.user.username || '')}).</p>
+      <p class="small muted">${claims ? 'O Discord assinou a sua identidade. Suas mensagens no chat saem com o selo ✔ e ninguém consegue se passar por você.' : 'O Discord não entregou a identidade assinada, então o selo ✔ ainda não fica ativo. O seu nome do Discord foi colocado no nick.'}</p>
+      <details class="small muted"><summary>Detalhes técnicos</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify({id_token: !!r.id_token, scope: r.scope, claims: claims ? Object.keys(claims) : null, nome_na_assinatura: claims ? (claims.preferred_username || claims.name || claims.global_name || claims.username || null) : null}, null, 1))}</pre></details></div>`);
+    paintBtn();
+  }
+  function logout() { store.set('mr-id', null); delete VER[SYN.uid]; paintBtn(); toast('Você saiu da conta do Discord.'); try { PRES.hbNow(); } catch (e) {} }
+  const pubObj = () => { const m = me(); return m && m.jwt ? {jwt: m.jwt, pub: m.pub, user: m.user} : null; };
+  async function seen(u, o) {
+    if (!u || !o || !o.jwt || !o.pub) return; if (VER[u] && VER[u].jwt === o.jwt) return;
+    const c = await verifyJwt(o.jwt, o.pub); if (!c) { VER[u] = {ok: false, jwt: o.jwt}; return; }
+    const signed = c.preferred_username || c.name || c.global_name || c.username || '';
+    VER[u] = {ok: true, jwt: o.jwt, pub: o.pub, sub: c.sub, name: signed || label(o.user), nameSigned: !!signed, avatar: o.user && o.user.avatar};
+    listeners.forEach(f => { try { f(u); } catch (e) {} });
+  }
+  async function sign(str) { const k = await keys(); if (!me() || !me().jwt) return ''; return b64(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, k.priv, te.encode(str))); }
+  async function check(u, str, sig) {
+    const v = VER[u]; if (!sig) return false; if (!v) return null; if (!v.ok) return false;
+    try { const key = await crypto.subtle.importKey('raw', ub64(v.pub), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']); return await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, key, ub64(sig), te.encode(str)); } catch (e) { return false; }
+  }
+  function paintBtn() {
+    const b = $('#hdisc'); if (!b) return; const m = me();
+    b.classList.toggle('on', !!m); b.innerHTML = m ? `<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M20 4.5A18 18 0 0 0 15.6 3l-.2.4a16 16 0 0 1 4 1.6 14 14 0 0 0-11-.1 15 15 0 0 1 4.2-1.6L12.4 3A18 18 0 0 0 8 4.5C5 9 4.2 13.3 4.6 17.6a18 18 0 0 0 5.4 2.7l.7-1.1a11 11 0 0 1-1.8-.9l.4-.3a12.7 12.7 0 0 0 11 0l.4.3a11 11 0 0 1-1.8.9l.7 1.1a18 18 0 0 0 5.4-2.7c.5-5-.8-9.3-3.4-13.1zM9.7 15c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1zm4.6 0c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1z"/></svg>${m.jwt ? '✔' : ''}` : '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M20 4.5A18 18 0 0 0 15.6 3l-.2.4a16 16 0 0 1 4 1.6 14 14 0 0 0-11-.1 15 15 0 0 1 4.2-1.6L12.4 3A18 18 0 0 0 8 4.5C5 9 4.2 13.3 4.6 17.6a18 18 0 0 0 5.4 2.7l.7-1.1a11 11 0 0 1-1.8-.9l.4-.3a12.7 12.7 0 0 0 11 0l.4.3a11 11 0 0 1-1.8.9l.7 1.1a18 18 0 0 0 5.4-2.7c.5-5-.8-9.3-3.4-13.1zM9.7 15c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1zm4.6 0c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1z"/></svg>';
+    b.title = m ? `Conectado ao Discord como ${label(m.user)}${m.jwt ? ' (verificado)' : ''}. Clique para sair.` : 'Entrar com Discord (verifica que você é você)';
+    b.onclick = () => m ? logout() : login();
+  }
+  function init() { paintBtn(); const m = me(); if (m) seen(SYN.uid, pubObj()); }
+  return {init, login, sign, check, seen, pubObj, info: u => VER[u], onVerified: f => listeners.push(f)};
+})();
+
 // ---------- reações: emojis e carinhas no estilo do Ragnarok ----------
 const RXN = (() => {
   const BUB = ['................', '..KKKKKKKKKKKK..', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '..KKKKWWKKKKKK..', '......KWK.......', '......KK........'];
@@ -1506,7 +1574,11 @@ const CHAT = (() => {
       return `<button class="rx${mine ? ' me' : ''}" data-react="${esc(m.mid)}|${esc(k)}" data-who="${esc(RXN.name(k) + ': ' + names.join(', '))}">${RXN.icon(k)}<b>${names.length}</b></button>`; }).join('');
     const bar = `<div class="rhov">${['❤️', '🔥', '😂'].map(k => `<button data-react="${esc(m.mid)}|${k}" data-who="">${k}</button>`).join('')}<button data-rpick="${esc(m.mid)}" title="Mais reações">☺</button></div>`;
     return bar + (chips ? `<div class="rxs">${chips}</div>` : ''); };
-  const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
+  const whoHtml = m => { const inf = m.v && m.u ? ID.info(m.u) : null;
+    if (m.v && inf && inf.ok) return `<span class="vok" title="Verificado pelo Discord${inf.nameSigned ? '' : ' (ID ' + esc(inf.sub) + ')'}">${esc(inf.name || m.by || 'Sem nick')} <i>✔</i></span>`;
+    return `${esc(m.by || 'Sem nick')}${m.sg && m.v === false ? ' <i class="vbad" title="Assinatura não confere">⚠</i>' : ''}`; };
+  ID.onVerified(async u => { let ch = false; for (const m of L) if (m.u === u && m.sg && m.v !== true) { m.v = await ID.check(u, m.cn, m.sg); ch = true; } if (ch) { saveL(); paint(); } });
+  const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${whoHtml(m)}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
       : '<div class="cm sys">Ninguém falou nada neste canal nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
     const html = logHtml();
@@ -1548,7 +1620,9 @@ const CHAT = (() => {
     pk.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - w / 2)) + 'px'; pk.style.top = (r.top - h - 6 < 8 ? r.bottom + 6 : r.top - h - 6) + 'px';
   }
   function members(on) { const w = $('#chatw'); if (!w) return; w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); }
+  const canon = p => [p.u, p.c, p.ch || 'geral', p.enc || p.tx || '', p.enc ? '' : (p.by || '')].join('|');
   async function recv(msg) {
+    const cn = msg.sg ? canon(msg) : '';
     if (msg.enc) {
       const id = String(msg.ch || '').slice(2); if (!ROOMS.some(r => r.id === id)) { if (encQ.length < 400) encQ.push(msg); return; }
       const d = await dec(id, String(msg.enc)); if (!d) return; msg = {...msg, by: d.by, tx: d.tx, enc: undefined, ch: 'r_' + id};
@@ -1558,9 +1632,10 @@ const CHAT = (() => {
     const t = (msg.time || 0) * 1000 || Date.now();
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
-    if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; if (img) { loc.img = img; loc.exp = msg.imgExp || 0; } saveL(); paint(); return; } }
+    if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; loc.u = SYN.uid; if (msg.sg) { loc.sg = msg.sg; loc.cn = cn; } if (img) { loc.img = img; loc.exp = msg.imgExp || 0; } saveL(); paint(); return; } }
     const ch = isRoom(msg.ch) ? (ROOMS.some(r => 'r_' + r.id === msg.ch) ? msg.ch : null) : BASE.some(c => c[0] === msg.ch) ? msg.ch : 'geral'; if (!ch) return;
-    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0, ch}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
+    const v = msg.sg ? await ID.check(String(msg.u || '').slice(0, 12), cn, msg.sg) : false;
+    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0, ch, u: String(msg.u || '').slice(0, 12), sg: msg.sg || '', cn, v}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
     if (!me && t > now0 - 5000) {
       if (!isOpen()) unread++; if (!isOpen() || ch !== curCh) unr[ch] = (unr[ch] || 0) + 1; badge();
       if (store.get('mr-chatnot', true)) chime('msg');
@@ -1627,7 +1702,9 @@ const CHAT = (() => {
     if (isRoom(curCh) && pendImg) { toast('Print ainda não pode ir para sala com senha. Mande num canal normal.'); return; }
     const im = pendImg; if (im) clearImg();
     const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || '', ch: curCh}; L.push(loc); paint(true);
-    const body = isRoom(curCh) ? JSON.stringify({k: 'chat', u: SYN.uid, c, ch: curCh, enc: await enc(curCh.slice(2), {by: SYN.nick(), tx})}) : JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh});
+    const pl = isRoom(curCh) ? {k: 'chat', u: SYN.uid, c, ch: curCh, enc: await enc(curCh.slice(2), {by: SYN.nick(), tx})} : {k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh};
+    const sg = await ID.sign(canon(pl)); if (sg) { pl.sg = sg; loc.v = true; }
+    const body = JSON.stringify(pl);
     const ok = im ? await SYN.postImg(im.split(',')[1], body) : await SYN.post(body);
     if (ok) { loc.pend = false; saveL(); paint(); }
     else { L = L.filter(m => m !== loc); paint(); if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
@@ -1746,10 +1823,10 @@ const PRES = (() => {
   }
   async function hb(force) {
     if (!window.moonDesk || !SYN.uid) return; if (!force && Date.now() - lastHb < 100000) return; lastHb = Date.now();
-    await SYN.postTo(URLP, JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || ''}));
+    await SYN.postTo(URLP, JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || '', id: ID.pubObj() || undefined}));
   }
   function connect() {
-    try { es = new EventSource(URLP + '/sse?since=6m'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'hb') mark(b.u, b.by, x.time * 1000); else if (b.k === 'bye') mark(b.u, b.by, x.time * 1000, true); save(); paint(); } catch (er) {} }; } catch (e) {}
+    try { es = new EventSource(URLP + '/sse?since=6m'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'hb') { mark(b.u, b.by, x.time * 1000); if (b.id) ID.seen(String(b.u).slice(0, 12), b.id); } else if (b.k === 'bye') mark(b.u, b.by, x.time * 1000, true); save(); paint(); } catch (er) {} }; } catch (e) {}
   }
   function start() {
     connect(); setTimeout(() => hb(true), 2500); setInterval(() => hb(), 120000); setInterval(paint, 30000); paint();

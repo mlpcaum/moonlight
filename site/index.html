@@ -78,7 +78,7 @@ nav a:hover{color:var(--ink)}
     <input id="q" type="search" placeholder="Buscar monstro, item, carta, mapa, build ou sistema…" autocomplete="off" aria-label="Buscar">
     <div id="sres" role="listbox"></div>
    </div>
-   <button class="rbtn hupd" id="hupd" hidden>⟳ Atualizar</button><label class="hnick" title="Seu nick no jogo: aparece no chat, nos timers e nas builds"><span>Nick</span><input id="hnick" maxlength="24" placeholder="seu nick"></label><button class="rbtn" id="copen" aria-label="Chat da guild">Chat<span id="chatn" class="cbadge" hidden></span></button><button class="rbtn" id="ropen" aria-label="Rádio">♪ Rádio</button>
+   <button class="rbtn hupd" id="hupd" hidden>⟳ Atualizar</button><button class="rbtn hdisc" id="hdisc" title="Entrar com Discord"></button><label class="hnick" title="Seu nick no jogo: aparece no chat, nos timers e nas builds"><span>Nick</span><input id="hnick" maxlength="24" placeholder="seu nick"></label><button class="rbtn" id="copen" aria-label="Chat da guild">Chat<span id="chatn" class="cbadge" hidden></span></button><button class="rbtn" id="ropen" aria-label="Rádio">♪ Rádio</button>
    <div class="rate" role="group" aria-label="Modalidade">
     <button data-r="1">1x</button><button data-r="25">25x</button><button data-r="50">50x</button>
    </div>
@@ -159,6 +159,8 @@ h1 a,h2 a,h3 a,h4 a,.vc h3 a{text-decoration:none!important}h1 a:hover,h2 a:hove
 .kby{margin-top:3px;font-size:12px;color:var(--lav)}.kby b{color:var(--moon);font-family:var(--px);font-weight:700}
 .cbadge{display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;box-shadow:2px 2px 0 #05030f}
 .cbadge[hidden]{display:none}
+.hdisc{display:flex;align-items:center;gap:4px;padding:0 12px!important;color:#c9c3ff}.hdisc.on{background:#5865f2!important;color:#fff!important;border-color:#7983f5!important}
+.vok{color:var(--moon)}.vok i{font-style:normal;color:#fff;background:#5865f2;font-size:9px;padding:0 4px;border-radius:6px;vertical-align:middle}.vbad{font-style:normal;color:var(--red)}
 .online{margin-left:auto;display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;align-self:center;border:1px solid var(--line);border-radius:11px;background:var(--bg2);color:var(--ink);font:13px var(--px);cursor:pointer;flex:none;white-space:nowrap}.online:hover{border-color:var(--green)}.online[hidden]{display:none}
 .online i,.cmu i{width:9px;height:9px;border-radius:50%;background:#4a4566;flex:none}.online i{background:var(--green);box-shadow:0 0 0 3px #8ef0b833;animation:blink 2s infinite}@keyframes blink{50%{box-shadow:0 0 0 6px #8ef0b811}}
 #chatw.mem{width:min(560px,calc(100vw - 32px))}.cbody{flex:1;display:flex;min-height:0}.cbody .chatlog{flex:1;min-width:0}

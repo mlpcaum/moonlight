@@ -228,6 +228,41 @@ ipcMain.on('syn-start', (e, url) => {
 });
 ipcMain.on('syn-stop', () => { clearInterval(synTimer); synTimer = null; synUrl = null; });
 
+
+// ---------- login do Discord (verificação de identidade) ----------
+const DISCORD_ID = '1585007631217725652', DISCORD_REDIR = 'http://127.0.0.1/moonlight-login';
+ipcMain.handle('discord-keys', async () => { try { const r = await net.fetch('https://discord.com/api/oauth2/keys'); return r.ok ? await r.json() : null; } catch (e) { return null; } });
+ipcMain.handle('discord-login', async (e, nonce) => {
+  const nodeCrypto = require('crypto');
+  const b64u = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const verifier = b64u(nodeCrypto.randomBytes(48)), challenge = b64u(nodeCrypto.createHash('sha256').update(verifier).digest()), state = b64u(nodeCrypto.randomBytes(12));
+  const url = `https://discord.com/oauth2/authorize?client_id=${DISCORD_ID}&response_type=code&redirect_uri=${encodeURIComponent(DISCORD_REDIR)}&scope=${encodeURIComponent('identify openid')}&code_challenge=${challenge}&code_challenge_method=S256&state=${state}&nonce=${encodeURIComponent(String(nonce || '').slice(0, 128))}&prompt=consent`;
+  const w = new BrowserWindow({ width: 520, height: 820, parent: alive(win) ? win : undefined, autoHideMenuBar: true, title: 'Entrar com Discord', backgroundColor: '#1e1f22', webPreferences: { partition: 'persist:discord', contextIsolation: true, sandbox: true } });
+  w.setMenuBarVisibility(false);
+  return new Promise(resolve => {
+    let done = false;
+    const finish = v => { if (done) return; done = true; try { if (!w.isDestroyed()) w.destroy(); } catch (er) {} resolve(v); };
+    const handle = async (ev, to) => {
+      if (!String(to).startsWith(DISCORD_REDIR)) return;
+      ev.preventDefault();
+      const u = new URL(to); const code = u.searchParams.get('code');
+      if (u.searchParams.get('state') !== state || !code) return finish({ error: u.searchParams.get('error_description') || u.searchParams.get('error') || 'cancelado' });
+      try { w.hide(); } catch (er) {}
+      try {
+        const r = await net.fetch('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: DISCORD_ID, grant_type: 'authorization_code', code, redirect_uri: DISCORD_REDIR, code_verifier: verifier }).toString() });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return finish({ error: 'token: ' + (j.error_description || j.error || r.status) });
+        const ru = await net.fetch('https://discord.com/api/users/@me', { headers: { Authorization: 'Bearer ' + j.access_token } });
+        const me = ru.ok ? await ru.json() : {};
+        finish({ id_token: j.id_token || null, scope: j.scope || '', user: { id: me.id, username: me.username, global_name: me.global_name, avatar: me.avatar } });
+      } catch (er) { finish({ error: String(er.message || er) }); }
+    };
+    w.webContents.on('will-redirect', handle); w.webContents.on('will-navigate', handle);
+    w.on('closed', () => finish({ error: 'janela fechada' }));
+    w.loadURL(url);
+  });
+});
+
 // ---------- atualização automática do guia ----------
 function unpack(buf, dest) {
   const hl = buf.readUInt32LE(0); const head = JSON.parse(buf.slice(4, 4 + hl).toString('utf8')); const base = 4 + hl;

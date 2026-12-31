@@ -1,5 +1,12 @@
 [
  {
+  "v": 51,
+  "data": "31/12/2026",
+  "itens": [
+   "Entrar com Discord (botão com o logo do Discord no topo): conecta a sua conta e coloca o seu nome do Discord no nick. Se o Discord assinar a identidade, suas mensagens no chat saem com o selo ✔ e ninguém consegue se passar por você. Precisa clicar em Reiniciar e atualizar."
+  ]
+ },
+ {
   "v": 50,
   "data": "31/12/2026",
   "itens": [
