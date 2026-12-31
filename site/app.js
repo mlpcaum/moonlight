@@ -1011,5 +1011,20 @@ if (window.moonDesk?.onGuideUpdate) {
   window.moonDesk.onAppUpdate(d => showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).</span><a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a><button class="btn sm" id="updx2">Depois</button>`) || ($('#updx2').onclick = () => bar.style.display = 'none'));
 }
 
+// ---------- proteção e créditos ----------
+addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
+for (const ev of ['copy', 'cut']) addEventListener(ev, e => { if (e.target.closest && e.target.closest('input,textarea')) return; e.preventDefault(); toast('Conteúdo da Moonlight protegido. Feito por Sleep Token.'); });
+addEventListener('dragstart', e => { if (!e.target.closest || !e.target.closest('input,textarea')) e.preventDefault(); });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(e.key.toLowerCase())) e.preventDefault(); if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(e.key.toLowerCase()))) e.preventDefault(); });
+async function openNovidades() {
+  try {
+    const L = await fetch('data/novidades.json').then(r => r.json());
+    openModal(MCSS + `<div class="mh"><img src="img/emblema.gif" width="72" height="72" alt="" style="image-rendering:pixelated"><div><h2>Notas de atualização</h2><p class="muted" style="margin:6px 0 0">Guia Moonlight · por Sleep Token</p></div></div><div class="mb">${L.map(n => `<div class="card"><b style="font-family:var(--px);color:var(--moon)">Versão ${n.v}</b> <span class="small muted">${esc(n.data)}</span><ul style="margin:8px 0 0;padding-left:20px">${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>`);
+    store.set('mr-novid', L[0].v);
+  } catch (e) {}
+}
+$('#novid').onclick = e => { e.preventDefault(); openNovidades(); };
+fetch('versao.json').then(r => r.json()).then(v => { const seen = store.get('mr-novid', 0); if (seen && v.v > seen) setTimeout(openNovidades, 2500); else if (!seen) store.set('mr-novid', v.v); }).catch(() => {});
+
 boot();
 }

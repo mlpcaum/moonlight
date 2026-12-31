@@ -1,0 +1,29 @@
+# Notas de atualização · Guia Moonlight
+
+Feito por **Sleep Token**, líder da guild Moonlight.
+
+## Versão 9 · 31/12/2026
+- Rodapé e marca d'água com os créditos: feito por Sleep Token, líder da guild Moonlight.
+- Proteção contra cópia: texto e imagens não podem ser selecionados, copiados ou arrastados.
+- Notas de atualização dentro do programa (este aviso).
+- Programa 1.6: sem menu de desenvolvedor.
+
+## Versão 8 · 31/12/2026
+- Calculadora de up respeita a faixa de nível de cada quest.
+- Tabela nova: cada quest do começo ao fim dela.
+- Banquete como opção (+80% de EXP).
+
+## Versão 7 · 31/12/2026
+- Calculadora de up na aba Upar: entregas, itens, quanto comprar e zeny com Desconto.
+- Campos de itens que você já tem.
+
+## Versão 6 · 31/12/2026
+- Aba Upar com a rota recomendada por quests de entrega.
+- Alarme de MVP com som 5 minutos antes e quando nasce.
+- Busca e ordenação por ID em itens e monstros.
+- Ícones dos itens nas quests, com janela de detalhe.
+
+## Versão 5 · 31/12/2026
+- Atualização automática: o programa baixa as novidades sozinho ao abrir.
+- Abas Quests, Quests de acesso e Pets.
+- Sprites animados dos monstros.

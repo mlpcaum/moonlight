@@ -2,7 +2,11 @@
 
 Guia da guild **Moonlight** para o MoonRO (Ragnarok pré-renewal 99/70).
 
-**Para instalar:** baixe o `Moonlight-Setup.exe` na página de [Releases](https://github.com/mlpcaum/moonlight/releases/latest).
+Feito por **Sleep Token**, líder da guild Moonlight. Todos os direitos reservados (veja [LICENSE](LICENSE)).
+
+**Para instalar:** baixe o [Moonlight-Setup.exe](https://github.com/mlpcaum/moonlight/raw/atualizacao/Moonlight-Setup.exe).
+
+**Novidades:** [PATCH-NOTES.md](PATCH-NOTES.md)
 Depois de instalado, o programa se atualiza sozinho: toda vez que abre, ele baixa a versão mais nova do guia.
 
 - Database de monstros e itens com sprites animados, drops, mapas e fraquezas

@@ -71,7 +71,7 @@ nav a:hover{color:var(--ink)}
   <div class="top">
    <a class="brand" href="#inicio" aria-label="Início">
     <img src="img/emblema.gif" width="48" height="48" alt="" style="image-rendering:pixelated">
-    <span><b>moonlight</b><small>guia da guild · MoonRO</small></span>
+    <span><b>moonlight</b><small>por Sleep Token · guild Moonlight</small></span>
    </a>
    <div class="search">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -114,7 +114,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px
 @media(max-width:600px){table{font-size:13px}.scroll .name{position:sticky;inset-inline-start:0;width:36vw;background:var(--card)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
 </style>
 <main id="main">
- <div class="wrap load" id="loading"><img src="img/emblema.gif" width="144" height="144" alt="" style="image-rendering:pixelated"><h2 style="font-size:24px;color:var(--moon)">carregando o céu...</h2><div class="bar"><i id="lbar"></i></div><p id="ltxt" class="small">0 KB</p></div>
+ <div class="wrap load" id="loading"><img src="img/emblema.gif" width="144" height="144" alt="" style="image-rendering:pixelated"><h2 style="font-size:24px;color:var(--moon)">carregando o céu...</h2><p class="small" style="color:var(--lav)">por Sleep Token · guild Moonlight</p><div class="bar"><i id="lbar"></i></div><p id="ltxt" class="small">0 KB</p></div>
 
  <section class="view" id="v-inicio"></section>
  <section class="view" id="v-monstros"></section>
@@ -142,6 +142,13 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);fon
 <div id="modal" role="dialog" aria-modal="true"><div id="mbox"><button id="mclose" aria-label="Fechar">×</button><div id="mbody"></div></div></div>
 <div id="toast" aria-live="polite"></div>
 <style>
+body{-webkit-user-select:none;user-select:none}input,textarea,select{-webkit-user-select:text;user-select:text}img,.sp,.ic{-webkit-user-drag:none;user-drag:none;pointer-events:auto}
+#wm{position:fixed;inset:0;pointer-events:none;z-index:35;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260'%3E%3Ctext x='20' y='150' transform='rotate(-18 210 130)' font-family='monospace' font-size='16' fill='%23ffe8a0' fill-opacity='0.045'%3EMoonlight %C2%B7 por Sleep Token%3C/text%3E%3C/svg%3E")}
+#wm2{position:fixed;left:12px;bottom:10px;z-index:36;pointer-events:none;font-family:Galmuri9,var(--px);font-size:11px;color:var(--moon);opacity:.55;text-shadow:1px 1px 0 #05030f}
+body.radio #wm2{bottom:92px}
+</style>
+<div id="wm" aria-hidden="true"></div><div id="wm2" aria-hidden="true">moonlight · por Sleep Token</div>
+<style>
 #radio{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#100d22;border-top:1px solid var(--line);display:none}
 #radio.on{display:block}body.radio{padding-bottom:84px}
 .rp{display:flex;gap:10px;align-items:center;padding:10px 0;flex-wrap:wrap}
@@ -160,7 +167,7 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);fon
  <button id="rclose" aria-label="Fechar rádio">×</button>
  <input type="file" id="rfiles" webkitdirectory multiple hidden>
 </div><audio id="raud" preload="auto"></audio></div>
-<footer><div class="wrap"><img src="img/emblema.gif" width="24" height="24" alt="" style="image-rendering:pixelated;vertical-align:middle"> Feito para a guild Moonlight. Dados da database e da wiki oficiais do MoonRO (dezembro de 2026). Chances de drop da database (modalidade 50x); no 1x o drop recebe +20% e no 25x +5%, já aplicados quando você troca a modalidade no topo. Sem VIP, relíquias ou eventos.</div></footer>
+<footer><div class="wrap"><img src="img/emblema.gif" width="24" height="24" alt="" style="image-rendering:pixelated;vertical-align:middle"> <b style="color:var(--moon)">Feito por Sleep Token, líder da guild Moonlight.</b> Todos os direitos reservados. Proibida a cópia ou redistribuição sem autorização. <a href="#" id="novid">Notas de atualização</a><br> Dados da database e da wiki oficiais do MoonRO (dezembro de 2026). Chances de drop da database (modalidade 50x); no 1x o drop recebe +20% e no 25x +5%, já aplicados quando você troca a modalidade no topo. Sem VIP, relíquias ou eventos.</div></footer>
 
 <script src="wiki.js"></script>
 <script src="app.js"></script>

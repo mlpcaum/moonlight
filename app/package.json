@@ -1,6 +1,6 @@
 {
   "name": "moonlight-guia",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Guia do MoonRO da guild Moonlight",
   "main": "main.js",
   "scripts": {

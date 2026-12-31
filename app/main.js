@@ -41,7 +41,7 @@ function createWindow() {
     width: 1300, height: 880, minWidth: 420, minHeight: 500, backgroundColor: '#0c0a1a',
     title: 'Moonlight · Guia do MoonRO', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#0a0820', symbolColor: '#ffe8a0', height: 36 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   win.loadURL('app://moon/index.html');
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -54,6 +54,7 @@ function showWin() { if (!win) return; win.show(); if (win.isMinimized()) win.re
 app.on('second-instance', showWin);
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
   SITE = pickSite();
   protocol.handle('app', req => {
     const u = new URL(req.url);
