@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 28 · 31/12/2026
+- Programa mais leve: os timers, a agenda e o início só redesenham quando algo muda de verdade (antes refaziam os sprites a cada 5 segundos), e a área de arrastar a janela ficou mais simples.
+
 ## Versão 27 · 31/12/2026
 - Botão de fechar (×) das janelas arrumado no programa: responde sempre e fica visível mesmo rolando a página. Esc e clique fora também fecham.
 

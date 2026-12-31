@@ -129,10 +129,10 @@ function route() {
 addEventListener('hashchange', route);
 
 // ---------- modal ----------
-function openModal(html) { $('#mbody').innerHTML = html; $('#modal').classList.add('on'); $('#modal').scrollTop = 0; document.body.style.overflow = 'hidden'; $('#mclose').focus(); }
+function openModal(html) { $('#mbody').innerHTML = html; $('#modal').classList.add('on'); document.body.classList.add('mopen'); $('#modal').scrollTop = 0; document.body.style.overflow = 'hidden'; $('#mclose').focus(); }
 function closeModal(silent) {
   if (!$('#modal').classList.contains('on')) return;
-  $('#modal').classList.remove('on'); document.body.style.overflow = '';
+  $('#modal').classList.remove('on'); document.body.classList.remove('mopen'); document.body.style.overflow = '';
   if (!silent && /^#(mob|item|mapa|quest|acesso|pet)-/.test(location.hash)) history.replaceState(null, '', '#' + lastView);
   if (window._cite) window._cite();
 }
@@ -465,7 +465,7 @@ function paintNow() {
   const now = Date.now();
   const ev = occurrences(now, 7).slice(0, 3).map(o => `<a href="#agenda" class="${now >= o.s ? 'live' : ''}"><span>${now >= o.s ? '<b>Agora</b> · ' : ''}${esc(o.ev.t)}</span><span class="muted" style="margin-left:auto">${now >= o.s ? 'até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}</span></a>`).join('');
   const tm = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m && x.s.k < 2).sort((a, b) => a.s.a - b.s.a).slice(0, 3).map(x => `<a href="#mvp">${mobSp(x.m, 32)}<span>${esc(x.m.n)} <span class="muted small">${esc(x.t.map)}</span></span><span class="muted" style="margin-left:auto">${x.s.txt}</span></a>`).join('');
-  el.innerHTML = ev + tm;
+  const html = ev + tm; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 
 // Monstros
@@ -584,7 +584,8 @@ RENDER.mvp = () => {
 function paintTimers() {
   const el = $('#timers'); if (!el) return;
   const L = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m).sort((a, b) => a.s.k - b.s.k || a.s.a - b.s.a);
-  el.innerHTML = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div><div class="kby">☠ morto por <b>${x.t.by ? esc(x.t.by) : x.t.me || x.t.me === undefined ? 'você' : 'alguém da guild'}</b>${x.t.me && x.t.by ? ' (você)' : ''}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
+  const html = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div><div class="kby">☠ morto por <b>${x.t.by ? esc(x.t.by) : x.t.me || x.t.me === undefined ? 'você' : 'alguém da guild'}</b>${x.t.me && x.t.by ? ' (você)' : ''}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
+  if (el._h !== html) { el.innerHTML = html; el._h = html; };
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); SYN.send('del', x); });
   el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; x.me = 1; saveT(); paintTimers(); SYN.send('kill', x); });
   document.querySelectorAll('#v-mvp [data-k]').forEach(b => {
@@ -796,7 +797,8 @@ function paintAgenda() {
   const el = $('#agl'); if (!el) return;
   const now = Date.now();
   const col = {woe: 'var(--red)', bg: 'var(--blue)'};
-  el.innerHTML = occurrences(now, 7).slice(0, 14).map(o => `<div class="ae ${now >= o.s ? 'live' : ''}"><div><b class="t">${hhmm(o.s)}</b><div class="small muted">${dayTxt(o.s)}</div></div><div><span class="ty" style="background:${col[o.ev.tipo]}"></span><b>${esc(o.ev.t)}</b><div class="small muted">até ${hhmm(o.f)}</div></div><span class="muted">${now >= o.s ? 'acontecendo' : 'em ' + dur(o.s - now)}</span></div>`).join('');
+  const html = occurrences(now, 7).slice(0, 14).map(o => `<div class="ae ${now >= o.s ? 'live' : ''}"><div><b class="t">${hhmm(o.s)}</b><div class="small muted">${dayTxt(o.s)}</div></div><div><span class="ty" style="background:${col[o.ev.tipo]}"></span><b>${esc(o.ev.t)}</b><div class="small muted">até ${hhmm(o.f)}</div></div><span class="muted">${now >= o.s ? 'acontecendo' : 'em ' + dur(o.s - now)}</span></div>`).join('');
+  if (el._h !== html) { el.innerHTML = html; el._h = html; };
   const il = $('#insl'); if (!il) return;
   il.innerHTML = window.INST.map(it => { const d = INSTD[it.k]; const ok = d ? d + it.cd * 60000 : 0;
     return `<div><b>${esc(it.t)}</b><span class="small muted">Nível ${esc(it.lv)} · volta em ${dur(it.cd * 60000)}</span><span>${!d ? 'Sem registro' : now >= ok ? '<b style="color:var(--green)">Liberado</b>' : 'Libera ' + dayTxt(ok) + ' ' + hhmm(ok) + ' (em ' + dur(ok - now) + ')'}</span><span><button class="btn sm pri" data-did="${it.k}">Fiz agora</button>${d ? ` <button class="btn sm" data-clr="${it.k}">Limpar</button>` : ''}</span></div>`; }).join('');
