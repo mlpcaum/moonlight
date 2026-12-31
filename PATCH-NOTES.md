@@ -2,6 +2,14 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 0.6 · 31/12/2026
+- Perfil: o campo de nick saiu. No lugar, tem o seu card de perfil no canto de cima, com a foto e o nome do Discord. Clique nele para ver e editar.
+- O programa agora só funciona entrando com o Discord. Assim todo mundo é quem diz ser no chat, nos timers e nas builds.
+- Personagens: cadastre seus bonecos com nome, classe, nível, sexo e cor do cabelo. Cada classe tem um bonequinho próprio.
+- Foto do perfil: a do Discord, um emblema da guild, um monstro do Ragnarok ou uma imagem do seu computador. E 9 capas para escolher.
+- Conquistas: Caçador de MVP, Voz da guild, Arquiteto, Fiel à Lua e Expressivo, com níveis de Bronze a Lendário. Quem entrar até janeiro ganha o selo de Pioneiro. Dá para usar uma conquista como título.
+- Clique com o botão direito no nome de alguém (no chat, na lista de online ou no overlay) e escolha Ver perfil.
+
 ## Versão 0.5.8 · 31/12/2026
 - Conectado com Discord, o seu nick passa a ser o nome do Discord em tudo: chat, overlay, timers de MVP, builds e lista de online. Ele não dá mais para editar; para trocar, saia da conta pelo botão do Discord.
 - A verificação da conta agora é feita pelo próprio programa, para o selo ✔ funcionar. Precisa clicar em Reiniciar e atualizar.

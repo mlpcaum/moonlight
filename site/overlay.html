@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 .hd button{background:none;border:1px solid var(--line);color:var(--ink);height:22px;min-width:22px;padding:0 5px;cursor:pointer;font:12px var(--px);border-radius:3px}
 .hd button:hover,.hd button.on{border-color:var(--moon);color:var(--moon)}
 .hd input[type=range]{width:60px;accent-color:var(--moon)}
-#nick{width:90px;height:22px;background:var(--bg);border:1px solid var(--line);color:var(--moon);font:12px var(--px);padding:0 5px;border-radius:3px}
+#nick{display:none;width:90px;height:22px;background:var(--bg);border:1px solid var(--line);color:var(--moon);font:12px var(--px);padding:0 5px;border-radius:3px}
 .bd{flex:1;display:flex;min-height:0}#mem{display:none;width:120px;border-left:2px solid var(--line);overflow-y:auto;padding:4px 0;background:rgba(13,10,36,.85)}.mem #mem{display:block}
 .mu{display:flex;align-items:center;gap:5px;padding:2px 8px;font-size:11px;color:var(--dim)}.mu i{width:7px;height:7px;border-radius:50%;background:#4a4566;flex:none}.mu.on{color:var(--ink)}.mu.on i{background:#8ef0b8}.mu span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mu small{font-size:9px;color:#6d6590}
 #log{flex:1;min-width:0;padding-top:16px!important;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:5px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -119,6 +119,7 @@ tx.addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboar
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); const f = [...(e.dataTransfer && e.dataTransfer.files || [])].find(x => x.type.startsWith('image/')); if (!f) return; const r = new FileReader(); r.onload = () => D.ovToWin({t: 'img', data: r.result}); r.readAsDataURL(f); });
 $('#x').onclick = () => D.ovCtl('hide');
+$('#mem').addEventListener('contextmenu', ev => { const m = ev.target.closest('[data-u]'); if (!m || !m.dataset.u) return; ev.preventDefault(); D.ovToWin({t: 'open', href: '#perfil-' + m.dataset.u}); });
 $('#nick').oninput = e => D.ovToWin({t: 'nick', nick: e.target.value.trim().slice(0, 24)});
 const op = $('#op'); op.value = localStorage.getItem('mr-ovop') || 0.95; op.oninput = () => { localStorage.setItem('mr-ovop', op.value); D.ovCtl('opacity', op.value); };
 let ghost = false;
@@ -134,7 +135,7 @@ D.onOv(d => {
   else if (d.t === 'emotes') { EMO = {ro: d.ro || [], em: d.em || []}; }
   else if (d.t === 'preview') { hasImg = !!d.src; $('#pv').hidden = !d.src; $('#pvi').src = d.src || ''; if (d.src) tx.focus(); }
   else if (d.t === 'online') { $('#onl').textContent = '● ' + d.n; const e = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-    $('#mem').innerHTML = (d.list || []).map(x => `<div class="mu${x.on ? ' on' : ''}" title="${x.on ? 'Online agora' : 'Visto ' + e(x.ago)}"><i></i><span>${e(x.by)}${x.me ? ' (você)' : ''}</span>${x.on ? '' : `<small>${e(x.ago)}</small>`}</div>`).join('') || '<div class="mu">Ninguém ainda</div>'; }
+    $('#mem').innerHTML = (d.list || []).map(x => `<div class="mu${x.on ? ' on' : ''}" data-u="${e(x.u || '')}" title="${x.on ? 'Online agora' : 'Visto ' + e(x.ago)}"><i></i><span>${e(x.by)}${x.me ? ' (você)' : ''}</span>${x.on ? '' : `<small>${e(x.ago)}</small>`}</div>`).join('') || '<div class="mu">Ninguém ainda</div>'; }
   else if (d.t === 'key') { $('#hint').textContent = 'Modo fantasma · ' + d.label + ' para voltar'; $('#gh').title = 'Modo fantasma: os cliques passam para o jogo. ' + d.label + ' volta.'; $('#x').title = 'Fechar o chat (' + d.label + ' abre de novo)'; }
   else if (d.t === 'focus') { if (ghost) setGhost(false); tx.focus(); }
 });

@@ -36,6 +36,32 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--moon);outline-offse
 .mw{display:flex;gap:10px;align-items:center;padding:4px 0;color:var(--ink);text-decoration:none}.mw .rtx{font-family:var(--px);color:var(--green)}
 .qicon{display:inline-flex;padding:14px;background:radial-gradient(circle,#2c2160 0,#17123a 70%);border:2px solid var(--line)}.qicon .ic{filter:drop-shadow(2px 3px 0 #05030f)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.pchip{display:flex;align-items:center;gap:9px;height:44px;padding:0 12px 0 5px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);color:var(--text);cursor:pointer;flex:none;max-width:230px;text-align:left;-webkit-app-region:no-drag}.pchip:hover{border-color:var(--moon)}
+.pcav{width:34px;height:34px;border-radius:9px;object-fit:cover;background:#2a2346;flex:none;image-rendering:auto}.pdisc{display:grid;place-items:center;background:#5865f2;color:#fff}
+.pcn{display:grid;min-width:0;line-height:1.15}.pcn b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcn small{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcn .vok,.prof .vok{color:#5aa8ff;font-style:normal}
+@media(max-width:900px){.pcn{display:none}.pchip{padding:0 5px}}
+.prof{width:min(760px,92vw);padding:0 0 22px}.pcov{height:130px;border-radius:14px 14px 0 0;image-rendering:pixelated}
+.phead{display:flex;align-items:flex-end;gap:16px;padding:0 22px;margin-top:-46px}.pav{width:104px;height:104px;border-radius:22px;border:4px solid var(--bg);background:#2a2346;object-fit:cover;flex:none}
+.pnm{flex:1;min-width:0;padding-bottom:4px}.pnm h2{margin:0;font-size:24px;color:var(--text)}.ptitle{display:inline-block;margin-top:4px;font-size:12px;font-weight:700}
+.pact{display:flex;gap:6px;padding-bottom:6px}.pbio{margin:14px 22px 0;color:var(--dim)}
+.psec{margin:20px 22px 10px;font-family:var(--px);color:var(--moon);font-size:14px}.pedit .psec{margin:16px 0 8px}.pedit{padding:44px 24px 24px}
+.pchars{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;padding:0 22px}.pchar{display:grid;justify-items:center;gap:2px;padding:12px 8px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#ffffff08,transparent)}
+.pchar b{font-size:13px;text-align:center;word-break:break-word}.pchar small{font-size:11px;color:var(--dim);text-align:center}
+.pcspr{height:110px;display:grid;place-items:end center;background:radial-gradient(ellipse at 50% 92%,#0006 0 22%,transparent 23%)}.pcspr img{width:78px;image-rendering:pixelated;animation:pbob 2.4s ease-in-out infinite}
+@keyframes pbob{50%{transform:translateY(-3px)}}
+.pbads{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:0 22px}.pbad{display:grid;grid-template-columns:30px 1fr;column-gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.pbad span{grid-row:span 2;font-size:22px;text-align:center}.pbad b{font-size:12px}.pbad small{font-size:11px;color:var(--dim)}.pbad.off{opacity:.45}
+.pavs{display:flex;flex-wrap:wrap;gap:6px}.pavo{width:48px;height:48px;padding:3px;border:2px solid var(--line);border-radius:10px;background:var(--bg2);cursor:pointer;display:grid;place-items:center;color:var(--dim);font-size:20px}.pavo{overflow:hidden}.pedit .cg{display:grid;grid-template-columns:1fr 2fr;gap:12px}.pedit .cg label{display:grid;gap:4px;font-size:13px;color:var(--dim)}.pedit .cg select,.pedit .cg input{height:38px}.pavo img{max-width:100%;max-height:100%;border-radius:6px;image-rendering:pixelated}.pavo.on{border-color:var(--moon);box-shadow:0 0 0 2px #ffd76a44}
+.pcovs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.pcovo{height:54px;border:2px solid var(--line);border-radius:10px;cursor:pointer;display:flex;align-items:flex-end;padding:4px 8px}.pcovo span{font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000}.pcovo.on{border-color:var(--moon)}
+.pcrow{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}.pcrow img{width:30px;image-rendering:pixelated}.pcrow input,.pcrow select{height:34px}.pcrow input[data-f="0"]{width:170px}.pcrow input[type=number]{width:62px}
+.phair{display:flex;gap:3px}.phair button{width:16px;height:16px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}.phair button.on{border-color:#fff}
+.pmenu{position:fixed;z-index:9999;min-width:160px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);box-shadow:0 10px 30px #0008;display:grid;gap:2px}.pmenu b{font-size:12px;padding:4px 8px;color:var(--moon)}.pmenu button{all:unset;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:13px}.pmenu button:hover{background:#ffffff14}
+.cav{width:18px;height:18px;border-radius:5px;object-fit:cover;vertical-align:-4px;margin-right:6px;image-rendering:auto}.who[data-pu],.cmu[data-pu],[data-pu]{cursor:context-menu}
+#pgate{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#2a2160,#0c0a1c 70%);-webkit-app-region:drag}
+.pgbox{max-width:440px;text-align:center;padding:30px;display:grid;justify-items:center;gap:12px;-webkit-app-region:no-drag}.pgbox h1{font-family:var(--px);color:var(--moon);margin:0;font-size:34px}.pgbox p{margin:0;color:var(--dim)}
+.pgbtn{display:flex;align-items:center;gap:10px;height:50px;padding:0 26px;border:0;border-radius:12px;background:#5865f2;color:#fff;font-size:16px;font-weight:800;cursor:pointer}.pgbtn:hover{background:#4752c4}
+body.gated #chatw,body.gated #radio{display:none!important}
 </style>
 </head>
 <body>
@@ -78,7 +104,7 @@ nav a:hover{color:var(--ink)}
     <input id="q" type="search" placeholder="Buscar monstro, item, carta, mapa, build ou sistema…" autocomplete="off" aria-label="Buscar">
     <div id="sres" role="listbox"></div>
    </div>
-   <button class="rbtn hupd" id="hupd" hidden>⟳ Atualizar</button><button class="rbtn hdisc" id="hdisc" title="Entrar com Discord"></button><label class="hnick" title="Seu nick no jogo: aparece no chat, nos timers e nas builds"><span>Nick</span><input id="hnick" maxlength="24" placeholder="seu nick"></label><button class="rbtn" id="copen" aria-label="Chat da guild">Chat<span id="chatn" class="cbadge" hidden></span></button><button class="rbtn" id="ropen" aria-label="Rádio">♪ Rádio</button>
+   <button class="rbtn hupd" id="hupd" hidden>⟳ Atualizar</button><button class="pchip" id="pchip" title="Meu perfil"></button><button class="rbtn" id="copen" aria-label="Chat da guild">Chat<span id="chatn" class="cbadge" hidden></span></button><button class="rbtn" id="ropen" aria-label="Rádio">♪ Rádio</button>
    <div class="rate" role="group" aria-label="Modalidade">
     <button data-r="1">1x</button><button data-r="25">25x</button><button data-r="50">50x</button>
    </div>

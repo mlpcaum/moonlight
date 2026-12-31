@@ -1,5 +1,18 @@
 [
  {
+  "v": 54,
+  "rot": "0.6",
+  "data": "31/12/2026",
+  "itens": [
+   "Perfil: o campo de nick saiu. No lugar, tem o seu card de perfil no canto de cima, com a foto e o nome do Discord. Clique nele para ver e editar.",
+   "O programa agora só funciona entrando com o Discord. Assim todo mundo é quem diz ser no chat, nos timers e nas builds.",
+   "Personagens: cadastre seus bonecos com nome, classe, nível, sexo e cor do cabelo. Cada classe tem um bonequinho próprio.",
+   "Foto do perfil: a do Discord, um emblema da guild, um monstro do Ragnarok ou uma imagem do seu computador. E 9 capas para escolher.",
+   "Conquistas: Caçador de MVP, Voz da guild, Arquiteto, Fiel à Lua e Expressivo, com níveis de Bronze a Lendário. Quem entrar até janeiro ganha o selo de Pioneiro. Dá para usar uma conquista como título.",
+   "Clique com o botão direito no nome de alguém (no chat, na lista de online ou no overlay) e escolha Ver perfil."
+  ]
+ },
+ {
   "v": 53,
   "rot": "0.5.8",
   "data": "31/12/2026",

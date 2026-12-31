@@ -94,6 +94,7 @@ async function boot() {
   try { SYN.connect(); } catch (e) {}
   try { PRES.start(); } catch (e) { console.error(e); }
   try { ID.init(); } catch (e) { console.error(e); }
+  try { PROF.start(); } catch (e) { console.error(e); }
   loadGifs();
 }
 
@@ -293,7 +294,7 @@ function killPrompt(m) {
     <div style="max-width:260px"><label for="krs">Respawn (minutos)</label><input id="krs" type="number" min="1" max="1440"><span class="small muted" id="krsn"></span></div>
     <div style="max-width:260px"><label for="ktime">Ou o horário exato (Brasília)</label><input id="ktime" type="time" value="${nowHM}"></div>
     <div class="kp"><div><span>Morreu às</span><b id="kd">--:--</b></div><div><span>Pode nascer a partir de</span><b id="ka">--:--</b><span id="kin"></span></div><div><span>Com certeza nasceu até</span><b id="kb">--:--</b></div></div>
-    <label style="display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700;max-width:260px">Quem matou (seu nick, aparece para a guild)<input id="knick" maxlength="24" placeholder="nick no jogo" value="${esc(SYN.nick() || '')}"></label>
+    ${SYN.nick() ? `<p class="small muted" style="margin:0">Vai aparecer como morto por <b>${esc(SYN.nick())}</b>.</p>` : ''}
     <div><button class="btn pri" id="kok">Salvar timer</button> <span class="small muted">O MVP nasce entre o respawn e 10 minutos depois.</span></div>
    </div>`);
   const deathMs = () => {
@@ -320,7 +321,7 @@ function killPrompt(m) {
   $('#kok').onclick = () => {
     const x = spots[+$('#kmap').value], d = deathMs();
     TIMERS = TIMERS.filter(t => !(t.id === m.id && t.map === x[0]));
-    const kn = ($('#knick')?.value || '').trim().slice(0, 24); if (kn) SYN.setNick(kn); if (x[2] < 10) store.set('mr-rs-' + m.id, rs()); const nt = {id: m.id, map: x[0], t: d, r: rs(), by: kn || SYN.nick() || '', me: 1}; TIMERS.push(nt); saveT(); SYN.send('kill', nt);
+    try { PROF.bump('mvp'); } catch (e) {} const kn = ($('#knick')?.value || '').trim().slice(0, 24); if (kn) SYN.setNick(kn); if (x[2] < 10) store.set('mr-rs-' + m.id, rs()); const nt = {id: m.id, map: x[0], t: d, r: rs(), by: kn || SYN.nick() || '', me: 1}; TIMERS.push(nt); saveT(); SYN.send('kill', nt);
     toast(`${m.n}: nasce entre ${hhmm(d + rs() * 60000)} e ${hhmm(d + rs() * 60000 + 600000)}.`);
     closeModal(); location.hash = 'mvp'; RENDERED.delete('mvp'); route();
   };
@@ -651,7 +652,7 @@ function paintTimers(fromDraw) {
   if ($('#cnt0')) { $('#cnt0').textContent = A.length; $('#cnt1').textContent = B.length; }
   for (const c of [el, el2]) { if (!c) continue;
     c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); SYN.send('del', x); });
-    c.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; x.me = 1; saveT(); paintTimers(); SYN.send('kill', x); }); }
+    c.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { try { PROF.bump('mvp'); } catch (e) {} const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; x.me = 1; saveT(); paintTimers(); SYN.send('kill', x); }); }
   const key = TIMERS.filter(t => timerState(t).k < 2).map(t => t.id).sort().join(',');
   if (!fromDraw && window._mvDraw && paintTimers._k !== key) { paintTimers._k = key; window._mvDraw(); } else paintTimers._k = key;
 }
@@ -1232,7 +1233,7 @@ const BC = (() => {
   async function share(b, quiet) {
     const body = JSON.stringify({k: 'build', u: SYN.uid, by: SYN.nick() || b.by || '', b: pack(b)});
     if (body.length > (window.moonDesk?.synImg ? 3700 : 1990)) { toast('A build ficou grande demais para enviar. Diminua os textos das notas.'); return; }
-    const ok = await SYN.post(body);
+    const ok = await SYN.post(body); if (ok && !quiet) try { PROF.bump('bld'); } catch (e) {}
     if (!ok) { if (!quiet) toast(window.moonDesk ? 'Não consegui postar agora. Confira a internet.' : 'Postar para a guild funciona no programa da Moonlight para PC.'); return; }
     const l = mine(); const x = l.find(y => y.id === b.id); if (x) { x.sh = 1; x.pt = Date.now(); saveMine(l); }
     if (!quiet) toast('Build postada para a guild.');
@@ -1260,7 +1261,7 @@ const BC = (() => {
     fixB(b); cur = b; curPh = b0 ? (PH.map(x => x[0]).reverse().find(p => Object.keys(b.ph[p] || {}).length) || 'mid') : 'early';
     $('#bmain').hidden = false; $('#brec').hidden = true; document.querySelectorAll('.bctabs button').forEach(x => x.classList.remove('on'));
     $('#bmain').innerHTML = `<div class="card bed">
-      <div class="cg"><label>Nome da build<input id="ben" maxlength="40" value="${esc(b.n)}" placeholder="Ex.: Tyr de grind"></label><label>Classe<select id="becl">${T.cls.map(c => `<option ${c.n === b.cls ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label><label>Nível de base<input id="belv" type="number" min="1" max="99" value="${b.lv}"></label><label>Seu nick<input id="beby" maxlength="24" value="${esc(b.by || SYN.nick() || '')}"></label></div>
+      <div class="cg"><label>Nome da build<input id="ben" maxlength="40" value="${esc(b.n)}" placeholder="Ex.: Tyr de grind"></label><label>Classe<select id="becl">${T.cls.map(c => `<option ${c.n === b.cls ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label><label>Nível de base<input id="belv" type="number" min="1" max="99" value="${b.lv}"></label></div>
       <h3 class="bh">Atributos <span class="small muted" id="bpts"></span></h3><div class="srow" id="best"></div>
       <h3 class="bh">Equipamentos</h3><p class="small muted" style="margin-top:-4px">Monte o equipamento de cada fase (early, mid e late) para mostrar as trocas. Digite para buscar; clique no nome do item para ver onde dropa ou onde fazer a quest.</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><div class="bctabs" id="bephs">${PH.map(([p, n]) => `<button data-ph="${p}">${n}</button>`).join('')}</div><button class="btn sm" id="bephcp">Copiar da fase anterior</button></div>
@@ -1268,7 +1269,7 @@ const BC = (() => {
       <h3 class="bh">Habilidades</h3><div id="besk"></div>
       <h3 class="bh">Resumo da build (opcional)</h3><textarea id="bent" rows="3" maxlength="500" style="width:100%" placeholder="Para que serve a build, ideia geral...">${esc(b.nt || '')}</textarea>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px"><button class="btn pri" id="besv">Salvar</button><button class="btn pri" id="besh">Salvar e postar para a guild</button><button class="btn" id="bex">Cancelar</button></div></div>`;
-    $('#ben').oninput = e => b.n = e.target.value; $('#bent').oninput = e => b.nt = e.target.value; $('#beby').oninput = e => { b.by = e.target.value.trim(); SYN.setNick(b.by); };
+    $('#ben').oninput = e => b.n = e.target.value; $('#bent').oninput = e => b.nt = e.target.value; 
     $('#belv').oninput = e => { b.lv = Math.min(99, Math.max(1, +e.target.value || 1)); paintSt(); };
     $('#becl').onchange = e => { b.cls = e.target.value; const ok = new Set(cls(b).tiers.flatMap(t => t[2].map(x => x[0]))); for (const id in b.sk) if (!ok.has(+id)) delete b.sk[id]; paintSt(); paintSk(); };
     const saveB = () => { b.n = b.n.trim() || 'Build de ' + b.cls; b.t = Date.now(); const l = mine().filter(x => x.id !== b.id); l.unshift(b); saveMine(l); return b; };
@@ -1420,7 +1421,7 @@ const SYN = (() => {
   }
   const postImg = async (b64, body) => { if (!DESK || !window.moonDesk.synImg) return false; return window.moonDesk.synImg(URL0, b64, 'mlimg:' + btoa(unescape(encodeURIComponent(body)))); };
   const postTo = async (url, body) => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(url, body); try { return (await fetch(url, {method: 'POST', body})).ok; } catch (e) { return false; } };
-  return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => { const d = store.get('mr-id', null); const dn = d && d.user && (d.user.global_name || d.user.username); return dn ? String(dn).slice(0, 24) : cfg().nick; }, nickLocked: () => { const d = store.get('mr-id', null); return !!(d && d.user); }, setNick: (n, force) => { if (!force && SYN.nickLocked()) return; const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
+  return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => { const d = store.get('mr-id', null); const dn = d && d.user && (d.user.global_name || d.user.username); return dn ? String(dn).slice(0, 24) : (window.moonDesk ? '' : cfg().nick); }, nickLocked: () => { const d = store.get('mr-id', null); return !!(d && d.user); }, setNick: (n, force) => { if (!force && SYN.nickLocked()) return; const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
 })();
 
 // ---------- identidade verificada pelo Discord ----------
@@ -1480,13 +1481,15 @@ const ID = (() => {
     store.set('mr-id', {jwt: r.id_token || null, user: r.user, pub: k.pub, claims: claims || null});
     if (label(r.user)) SYN.setNick(label(r.user).slice(0, 24), true);
     VER[SYN.uid] = null; await seen(SYN.uid, pubObj()); try { PRES.hbNow(); } catch (e) {}
+    paintBtn(); try { PROF.onLogin(); } catch (e) {}
+    if (claims) { toast('Conta do Discord verificada ✔ Bem-vindo, ' + label(r.user) + '.'); return; }
     openModal(`<div style="padding:48px 24px 24px;max-width:520px"><h2 style="color:var(--moon);margin:0 0 8px">${claims ? '✔ Conta verificada' : 'Conectado ao Discord'}</h2>
       <p>Você entrou como <b>${esc(label(r.user))}</b> (@${esc(r.user.username || '')}).</p>
       <p class="small muted">${claims ? 'O Discord assinou a sua identidade. Suas mensagens no chat saem com o selo ✔ e ninguém consegue se passar por você.' : 'O Discord não entregou a identidade assinada, então o selo ✔ ainda não fica ativo. O seu nome do Discord foi colocado no nick.'}</p>
       <details class="small muted"><summary>Detalhes técnicos</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify({id_token: !!r.id_token, scope: r.scope, verificacao: LASTWHY, nome_na_assinatura: claims ? (claims.preferred_username || claims.name || claims.global_name || claims.username || null) : null}, null, 1))}</pre></details></div>`);
     paintBtn();
   }
-  function logout() { store.set('mr-id', null); lockInputs(); delete VER[SYN.uid]; paintBtn(); toast('Você saiu da conta do Discord.'); try { PRES.hbNow(); } catch (e) {} }
+  function logout() { store.set('mr-id', null); lockInputs(); try { PROF.gate(); PROF.chip(); } catch (e) {} delete VER[SYN.uid]; paintBtn(); toast('Você saiu da conta do Discord.'); try { PRES.hbNow(); } catch (e) {} }
   const pubObj = () => { const m = me(); return m && m.jwt ? {jwt: m.jwt, pub: m.pub, user: m.user} : null; };
   async function seen(u, o) {
     if (!u || !o || !o.jwt || !o.pub) return; if (VER[u] && VER[u].jwt === o.jwt) return;
@@ -1517,7 +1520,7 @@ const ID = (() => {
     b.onclick = () => m ? logout() : login();
   }
   function init() { paintBtn(); const m = me(); if (m) seen(SYN.uid, pubObj()); }
-  return {init, login, sign, check, seen, pubObj, info: u => VER[u], onVerified: f => listeners.push(f)};
+  return {init, login, logout, sign, check, seen, pubObj, info: u => VER[u], onVerified: f => listeners.push(f)};
 })();
 
 // ---------- reações: emojis e carinhas no estilo do Ragnarok ----------
@@ -1610,7 +1613,7 @@ const CHAT = (() => {
     if (m.v && inf && inf.ok) return `<span class="vok" title="Verificado pelo Discord${inf.nameSigned ? '' : ' (ID ' + esc(inf.sub) + ')'}">${esc(inf.name || m.by || 'Sem nick')} <i>✔</i></span>`;
     return `${esc(m.by || 'Sem nick')}${m.sg && m.v === false ? ' <i class="vbad" title="Assinatura não confere">⚠</i>' : ''}`; };
   ID.onVerified(async u => { let ch = false; for (const m of L) if (m.u === u && m.sg && m.v !== true) { m.v = await ID.check(u, m.cn, m.sg); ch = true; } if (ch) { saveL(); paint(); } });
-  const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${whoHtml(m)}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
+  const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who" data-pu="${esc(m.u || '')}" data-pn="${esc(m.by || '')}">${m.u ? `<img class="cav" src="${esc(PROF.avSrc(m.u))}" alt="" onerror="this.remove()">` : ''}${whoHtml(m)}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
       : '<div class="cm sys">Ninguém falou nada neste canal nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
     const html = logHtml();
@@ -1639,7 +1642,7 @@ const CHAT = (() => {
     const tgt = L.find(m => m.mid === mid); if (!tgt || !RXN.ok(k)) return;
     if (!window.moonDesk) { toast('Reagir funciona no programa da Moonlight para PC.'); return; }
     const off = !!(tgt.rx && tgt.rx[k] && tgt.rx[k][SYN.uid]);
-    react({e: k, m: mid, u: SYN.uid, by: SYN.nick(), off: off ? 1 : 0});
+    react({e: k, m: mid, u: SYN.uid, by: SYN.nick(), off: off ? 1 : 0}); if (!off) try { PROF.bump('rx'); } catch (e) {}
     SYN.post(JSON.stringify({k: 'react', u: SYN.uid, by: SYN.nick() || '', m: mid, e: k, off: off ? 1 : 0}));
   }
   function picker(anchor, mid) {
@@ -1727,13 +1730,13 @@ const CHAT = (() => {
     const inp = $('#chattx'); const raw = clean(fromOv ? fromOv.raw : inp.value).trim(); if (!raw && !pendImg) return;
     if (fromOv) for (const r of (fromOv.refs || []).slice(0, 20)) if (Array.isArray(r) && refName(r[1], r[2])) refs.push([String(r[0]), r[1], String(r[2])]);
     if (!window.moonDesk) { toast('O chat funciona no programa da Moonlight para PC.'); return; }
-    if (!SYN.nick()) { toast('Coloque seu nick antes de mandar mensagem.'); $('#chatnick').focus(); return; }
+    if (!SYN.nick()) { toast('Entre com o Discord para mandar mensagem.'); return; }
     if (Date.now() - lastSend < 350) return; lastSend = Date.now();
     const tx = encode(raw); if (!fromOv) inp.value = ''; refs = []; $('#csug').hidden = true;
     const c = Math.random().toString(36).slice(2, 10);
     if (isRoom(curCh) && pendImg) { toast('Print ainda não pode ir para sala com senha. Mande num canal normal.'); return; }
     const im = pendImg; if (im) clearImg();
-    const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || '', ch: curCh}; L.push(loc); paint(true);
+    try { PROF.bump('msg'); } catch (e) {} const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || '', ch: curCh}; L.push(loc); paint(true);
     const pl = isRoom(curCh) ? {k: 'chat', u: SYN.uid, c, ch: curCh, enc: await enc(curCh.slice(2), {by: SYN.nick(), tx})} : {k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh};
     const sg = await ID.sign(canon(pl)); if (sg) { pl.sg = sg; loc.v = true; }
     const body = JSON.stringify(pl);
@@ -1767,12 +1770,12 @@ const CHAT = (() => {
   }
   function build() {
     const w = document.createElement('div'); w.id = 'chatw';
-    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="cmemb" title="Quem está no chat">👥 <span id="cmemn">0</span></button><button id="chatx" title="Minimizar">–</button></div>
+    w.innerHTML = `<div class="ch"><b>Chat da guild</b><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="cmemb" title="Quem está no chat">👥 <span id="cmemn">0</span></button><button id="chatx" title="Minimizar">–</button></div>
       <div class="chchs" id="chchs"></div>
       <div class="cbody"><div class="chatlog" id="chatlog"></div><div class="cmem" id="cmem"></div></div><div id="csug" hidden></div><button id="ccite" hidden></button>
       <div id="cprev" hidden></div><div class="chatin">${window.moonDesk ? '<button class="ib cbt" id="cshot" title="Tirar print da tela (esconde o programa e fotografa o jogo)">📸</button><button class="ib cbt" id="cfile" title="Mandar imagem do computador">🖼</button><input type="file" id="cfin" accept="image/*" hidden>' : ''}<input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Escreva aqui...' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
     document.body.append(w);
-    $('#chatnick').oninput = e => SYN.setNick(e.target.value.trim().slice(0, 24));
+    
     $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
     $('#chatx').onclick = () => open(false);
     $('#cmemb').onclick = () => members(!w.classList.contains('mem'));
@@ -1791,7 +1794,7 @@ const CHAT = (() => {
       if (d.t === 'img') { if (typeof d.data === 'string' && d.data.startsWith('data:image/')) setImg(d.data, true); return; }
       if (d.t === 'clearimg') { clearImg(); return; }
       if (d.t === 'nick') { SYN.setNick(String(d.nick || '').slice(0, 24)); return; }
-      if (d.t === 'open') { const h = String(d.href || ''); if (h === '#sala') { setCh('+'); return; } if (/^#(item|mob|mapa)-/.test(h)) location.hash = h; return; }
+      if (d.t === 'open') { const h = String(d.href || ''); if (h === '#sala') { setCh('+'); return; } if (h.startsWith('#perfil-')) { PROF.view(h.slice(8)); return; } if (/^#(item|mob|mapa)-/.test(h)) location.hash = h; return; }
       if (d.t === 'sug') { const list = findRefs(String(d.term || '')).map(r => ({k: r[2], v: String(r[3]), lb: refName(r[2], r[3]), ty: sugType(r), ic: sugIcon(r)})); window.moonDesk.ovPush({t: 'sug', list}); }
     }); $('#copen').onclick = () => open(!isOpen());
     $('#chatgo').onclick = () => send();
@@ -1830,6 +1833,200 @@ const CHAT = (() => {
   return {recv, react, build, open, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
 })();
 
+// ---------- perfil (Discord, bonequinhos, capas, conquistas) ----------
+const PROF = (() => {
+  const URLP = 'https://ntfy.sh/moonlight-guild-d8340048c635e535f';
+  // bonequinhos: [roupa, detalhe, capa, chapéu, arma]
+  const LOOK = {
+    'Aprendiz': ['#c8a878', '#7a5a3a', '', 'none', 'dagger'], 'Super Aprendiz': ['#e0b040', '#3a5aa8', '', 'cap', 'dagger'],
+    'Cavaleiro': ['#8a94a8', '#3b5fa8', '#2b4a9a', 'helm', 'sword'], 'Lorde': ['#6a6a80', '#d8b040', '#8a1a1a', 'helm', 'sword'],
+    'Templário': ['#e8e8f0', '#c03030', '#b02828', 'helm', 'spear'], 'Paladino': ['#f0f0f8', '#d8b040', '#c03030', 'helm', 'spear'],
+    'Sacerdote': ['#2a2a3a', '#e8d8a0', '', 'none', 'mace'], 'Sumo Sacerdote': ['#f0f0f0', '#3a5aa8', '#e8d8a0', 'mitre', 'mace'],
+    'Monge': ['#c87830', '#5a3a20', '', 'none', 'fist'], 'Mestre': ['#a02a2a', '#d8b040', '', 'none', 'fist'],
+    'Bruxo': ['#4a2a7a', '#d8b040', '#2a1a4a', 'wizard', 'staff'], 'Arquimago': ['#2a2a6a', '#c03030', '#1a1a3a', 'wizard', 'staff'],
+    'Sábio': ['#3a6a4a', '#d8c890', '#2a4a3a', 'cap', 'book'], 'Professor': ['#6a3a8a', '#d8c890', '#3a2a5a', 'cap', 'book'],
+    'Ferreiro': ['#8a5a30', '#d8a040', '', 'bandana', 'axe'], 'Mestre-Ferreiro': ['#5a3a20', '#f0a030', '', 'bandana', 'axe'],
+    'Alquimista': ['#e8e8e0', '#4a7a3a', '#3a6a2a', 'none', 'potion'], 'Criador': ['#f0f0f0', '#a02a8a', '#6a2a6a', 'none', 'potion'],
+    'Caçador': ['#4a7a3a', '#8a6a3a', '', 'feather', 'bow'], 'Atirador de Elite': ['#2a5a3a', '#d8b040', '', 'feather', 'bow'],
+    'Bardo': ['#3a5aa8', '#d8b040', '#8a2a2a', 'beret', 'guitar'], 'Menestrel': ['#6a2a6a', '#d8b040', '#2a2a6a', 'beret', 'guitar'],
+    'Odalisca': ['#d84a8a', '#f0d060', '', 'none', 'whip'], 'Cigana': ['#a02a6a', '#f0d060', '', 'none', 'whip'],
+    'Mercenário': ['#3a3a4a', '#a02a2a', '', 'none', 'katar'], 'Algoz': ['#2a2a3a', '#6a2a8a', '', 'none', 'katar'],
+    'Arruaceiro': ['#6a4a2a', '#2a2a2a', '#4a2a1a', 'bandana', 'dagger'], 'Desordeiro': ['#3a2a2a', '#c03030', '#2a1a1a', 'bandana', 'dagger'],
+    'Taekwon': ['#f0f0f0', '#2a2a2a', '', 'none', 'fist'], 'Mestre Taekwon': ['#f0f0f0', '#c03030', '', 'none', 'fist'],
+    'Espiritualista': ['#2a3a6a', '#c8a8f0', '#e8e8f0', 'hood', 'staff'], 'Ninja': ['#2a2a3a', '#a02a2a', '', 'hood', 'shuriken'], 'Justiceiro': ['#6a4a2a', '#2a2a2a', '', 'cowboy', 'gun'],
+  };
+  const HAIRS = ['#3a2418', '#1a1a22', '#c89a3a', '#e8d8a8', '#b03a2a', '#7a8ab0', '#e890b8', '#e8e8f0', '#5a9a4a'];
+  const CLASSES = Object.keys(LOOK);
+  const sprCache = {};
+  const gU = id => (GIF.ready && GIF.idx[id]) ? gifUrl(id) : '';
+  function chibi(cls, g, hair) {
+    const key = cls + g + hair; if (sprCache[key]) return sprCache[key];
+    const [body, acc, cape, hat, wp] = LOOK[cls] || LOOK['Aprendiz']; const H = HAIRS[hair | 0] || HAIRS[0]; const SK = '#f4c8a0', SK2 = '#d8a078';
+    const W = 26, Hh = 34, px = Array.from({length: Hh}, () => Array(W).fill(null));
+    const r = (x, y, w, h, c) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (j >= 0 && j < Hh && i >= 0 && i < W) px[j][i] = c; };
+    const p = (x, y, c) => r(x, y, 1, 1, c);
+    if (cape) { r(7, 14, 12, 13, cape); r(6, 16, 1, 10, cape); r(19, 16, 1, 10, cape); }
+    if (g === 'f' && hat !== 'hood') { r(6, 7, 3, 12, H); r(17, 7, 3, 12, H); }
+    r(10, 23, 2, 6, '#3a3040'); r(14, 23, 2, 6, '#3a3040'); r(9, 28, 3, 2, '#4a2a1a'); r(14, 28, 3, 2, '#4a2a1a');
+    r(9, 14, 8, 9, body); if (g === 'f') r(8, 20, 10, 4, body); r(9, 19, 8, 1, acc); p(12, 15, acc); p(13, 15, acc); p(12, 17, acc); p(13, 17, acc);
+    r(7, 15, 2, 5, body); r(17, 15, 2, 5, body); r(7, 15, 2, 1, acc); r(17, 15, 2, 1, acc); r(7, 20, 2, 2, SK); r(17, 20, 2, 2, SK);
+    r(8, 4, 10, 10, SK); r(9, 13, 8, 1, SK2);
+    r(8, 3, 10, 3, H); r(7, 5, 2, 5, H); r(17, 5, 2, 5, H); r(9, 6, 3, 1, H); r(14, 6, 2, 1, H);
+    r(10, 9, 1, 2, '#2a1a2a'); r(15, 9, 1, 2, '#2a1a2a'); p(10, 9, '#ffffff'); p(15, 9, '#ffffff'); p(9, 11, '#f0a0a0'); p(16, 11, '#f0a0a0'); p(12, 12, '#b0706a'); p(13, 12, '#b0706a');
+    const G = '#c0c8d8', GD = '#7a8296', GO = '#e8c050', BR = '#7a4a2a';
+    if (hat === 'helm') { r(8, 2, 10, 4, G); r(7, 4, 2, 5, G); r(17, 4, 2, 5, G); r(12, 1, 2, 2, acc); r(8, 5, 10, 1, GD); }
+    else if (hat === 'wizard') { r(7, 4, 12, 2, body); r(9, 2, 8, 2, body); r(11, 0, 5, 2, body); p(16, 0, body); r(9, 4, 8, 1, acc); }
+    else if (hat === 'cap') { r(8, 2, 10, 3, acc); r(17, 4, 3, 1, acc); }
+    else if (hat === 'bandana') { r(8, 3, 10, 2, acc); p(18, 5, acc); p(19, 6, acc); }
+    else if (hat === 'feather') { r(8, 2, 10, 3, '#5a7a3a'); r(17, 0, 1, 4, '#e84a3a'); r(18, 0, 1, 2, '#e84a3a'); }
+    else if (hat === 'beret') { r(8, 2, 11, 3, acc); r(17, 1, 2, 1, acc); }
+    else if (hat === 'mitre') { r(10, 0, 6, 4, '#f0f0f0'); r(12, 0, 2, 4, GO); r(9, 3, 8, 2, '#f0f0f0'); }
+    else if (hat === 'hood') { r(7, 2, 12, 4, acc); r(6, 5, 2, 9, acc); r(18, 5, 2, 9, acc); if (cls === 'Ninja') r(9, 11, 8, 3, acc); }
+    else if (hat === 'cowboy') { r(5, 4, 16, 1, BR); r(8, 1, 10, 3, BR); r(8, 3, 10, 1, '#2a1a10'); }
+    if (wp === 'sword') { r(20, 8, 1, 12, G); r(21, 8, 1, 12, GD); r(19, 19, 4, 1, GO); r(20, 20, 2, 2, BR); }
+    else if (wp === 'spear') { r(20, 2, 1, 22, BR); r(19, 2, 3, 1, G); r(20, 0, 1, 2, G); }
+    else if (wp === 'staff') { r(20, 4, 1, 20, BR); r(19, 1, 3, 3, acc); p(20, 2, '#ffffff'); }
+    else if (wp === 'mace') { r(20, 12, 1, 10, BR); r(19, 9, 3, 3, GO); }
+    else if (wp === 'book') { r(18, 17, 5, 5, acc); r(19, 18, 3, 3, '#f0e8d0'); }
+    else if (wp === 'axe') { r(20, 8, 1, 14, BR); r(21, 8, 3, 5, G); r(21, 12, 2, 1, GD); }
+    else if (wp === 'potion') { r(19, 17, 3, 4, '#d84a4a'); p(20, 16, '#e8e8e8'); p(19, 17, '#ff9a9a'); }
+    else if (wp === 'bow') { r(21, 8, 1, 14, BR); p(20, 7, BR); p(20, 22, BR); r(19, 9, 1, 12, '#e8e8e8'); }
+    else if (wp === 'guitar') { r(19, 16, 4, 5, '#c07a3a'); r(21, 9, 1, 7, BR); p(20, 18, '#3a2010'); }
+    else if (wp === 'whip') { r(19, 19, 1, 3, BR); p(20, 22, acc); p(21, 23, acc); p(22, 22, acc); p(23, 21, acc); }
+    else if (wp === 'katar') { r(18, 18, 2, 3, GD); r(19, 13, 2, 5, G); p(19, 12, G); r(5, 18, 2, 3, GD); r(5, 13, 2, 5, G); }
+    else if (wp === 'dagger') { r(19, 15, 1, 5, G); r(18, 20, 3, 1, GO); }
+    else if (wp === 'shuriken') { p(21, 17, G); r(20, 18, 3, 1, G); p(21, 19, G); p(21, 18, GD); }
+    else if (wp === 'gun') { r(18, 19, 6, 2, '#4a4a52'); r(18, 21, 2, 2, BR); }
+    else if (wp === 'fist') { r(17, 20, 3, 2, acc); r(6, 20, 3, 2, acc); }
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const x = cv.getContext('2d');
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
+      if (px[j][i]) { x.fillStyle = px[j][i]; x.fillRect(i, j, 1, 1); }
+      else if ([[0, 1], [1, 0], [0, -1], [-1, 0]].some(([a, b]) => px[j + b] && px[j + b][i + a])) { x.fillStyle = '#1a1022'; x.fillRect(i, j, 1, 1); }
+    }
+    return (sprCache[key] = cv.toDataURL());
+  }
+  const COVERS = {
+    lua: ['Noite de lua', 'radial-gradient(circle at 82% 30%,#fff6c8 0 18px,#f6d97a33 19px 60px,transparent 61px),linear-gradient(160deg,#1a1440,#3a2a7a 60%,#7a4aa8)'],
+    prontera: ['Prontera', 'linear-gradient(180deg,#5a9ad8,#a8d0f0 60%,#e8d8a8 61%,#c8b080)'],
+    geffen: ['Geffen', 'radial-gradient(circle at 30% 70%,#a07af066,transparent 50%),linear-gradient(160deg,#1a2a5a,#4a3a9a,#2a1a4a)'],
+    payon: ['Payon', 'linear-gradient(180deg,#f0b070,#c86a3a 55%,#3a5a2a 56%,#2a3a1a)'],
+    glast: ['Glast Heim', 'radial-gradient(circle at 50% 120%,#8a2a2a,transparent 60%),linear-gradient(180deg,#0a0a14,#2a1a2a)'],
+    juno: ['Juno', 'linear-gradient(180deg,#f8e8b0,#d8c8f0 50%,#a8b8e8)'],
+    nifl: ['Niflheim', 'radial-gradient(circle at 70% 40%,#5aa87a55,transparent 45%),linear-gradient(170deg,#0e1a14,#1a2a2a,#2a1a3a)'],
+    aurora: ['Aurora', 'linear-gradient(120deg,#0a1a3a,#1a6a6a 40%,#5ad8a0 55%,#3a2a8a 75%,#0a0a2a)'],
+    sangue: ['Guerra do Emperium', 'linear-gradient(150deg,#2a0a0a,#8a1a1a 50%,#e8a040)'],
+  };
+  const ICONS = ['img/emblema.gif', 'img/icone.png'];
+  const MOBAV = [1002, 1031, 1063, 1090, 1096, 1113, 1120, 1242, 1039, 1038, 1046, 1059, 1086, 1087, 1112, 1115, 1147, 1150, 1157, 1159, 1190, 1251, 1252, 1272, 1312, 1373, 1389, 1418, 1492, 1511, 1583, 1623, 1630, 1685, 1708, 1719, 1734, 1751, 1768, 1785];
+  const BADGES = [['mvp', 'Caçador de MVP', '☠', [1, 10, 50, 150, 500], 'MVPs marcados no timer'], ['msg', 'Voz da guild', '✉', [10, 100, 500, 2000, 8000], 'mensagens no chat'],
+    ['bld', 'Arquiteto', '⚒', [1, 3, 8, 15, 30], 'builds compartilhadas'], ['day', 'Fiel à Lua', '☾', [3, 15, 45, 120, 300], 'dias usando o programa'], ['rx', 'Expressivo', '♥', [10, 100, 400, 1500, 5000], 'reações no chat']];
+  const TIER = [['Bronze', '#c88a5a'], ['Prata', '#c8d0e0'], ['Ouro', '#f0c850'], ['Platina', '#8ae8e0'], ['Lendário', '#e88af0']];
+  const tierOf = (b, n) => { let t = -1; b[3].forEach((v, i) => { if (n >= v) t = i; }); return t; };
+  const me = () => store.get('mr-id', null);
+  const mine = () => { const p = store.get('mr-prof', null) || {av: {t: 'discord'}, cv: 'lua', ti: '', bio: '', ch: [], st: {}}; p.st = p.st || {}; p.ch = p.ch || []; return p; };
+  const today = () => new Date().toISOString().slice(0, 10);
+  let PR = store.get('mr-profs', {});
+  const saveAll = () => { const ks = Object.keys(PR); if (ks.length > 120) ks.sort((a, b) => (PR[a].t || 0) - (PR[b].t || 0)).slice(0, ks.length - 120).forEach(k => delete PR[k]); store.set('mr-profs', PR); };
+  const dav = d => d && d.id ? (d.av ? `https://cdn.discordapp.com/avatars/${d.id}/${d.av}.png?size=128` : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(d.id) >> 22n) % 6n)}.png`) : 'img/emblema.gif';
+  const avSrc = p => { const a = p.av || {}; if (a.t === 'img' && a.v) return a.v; if (a.t === 'icon' && a.v) return a.v; if (a.t === 'mob' && a.v) return gU(+a.v) || 'img/emblema.gif'; return dav(p.d); };
+  const discOf = () => { const m = me(); return m && m.user ? {id: m.user.id, av: m.user.avatar || '', un: m.user.username || '', gn: m.user.global_name || ''} : null; };
+  const pack = () => { const p = mine(); return {av: p.av, cv: p.cv, ti: p.ti, bio: p.bio, ch: p.ch.slice(0, 8), st: p.st, pio: p.pio || 0, d: discOf()}; };
+  function bump(k, n = 1) { if (!me()) return; const p = mine(); p.st[k] = (p.st[k] || 0) + n; store.set('mr-prof', p); dirty(); }
+  let dT = 0; const dirty = () => { clearTimeout(dT); dT = setTimeout(() => publish(), 20000); };
+  let lastPub = 0;
+  async function publish() {
+    if (!window.moonDesk || !me()) return; lastPub = Date.now();
+    const p = pack(); let body = {k: 'prof', u: SYN.uid, by: SYN.nick(), p}; const canon = () => 'prof|' + SYN.uid + '|' + JSON.stringify(body.p);
+    body.sg = await ID.sign(canon()); let s = JSON.stringify(body);
+    if (s.length > 3800 && p.av && p.av.t === 'img') { body.p = {...p, av: {t: 'discord'}}; body.sg = await ID.sign(canon()); s = JSON.stringify(body); }
+    PR[SYN.uid] = {p: body.p, by: SYN.nick(), t: Date.now(), v: true}; saveAll();
+    await SYN.postTo(URLP, s);
+  }
+  async function recv(b, t) {
+    if (!b || !b.u || !b.p) return; const u = String(b.u).slice(0, 12); if (u === SYN.uid) return;
+    const cur = PR[u]; if (cur && cur.t > t) return;
+    PR[u] = {p: b.p, by: String(b.by || '').slice(0, 24), t, sg: b.sg, cn: 'prof|' + u + '|' + JSON.stringify(b.p), v: null}; saveAll();
+    try { PR[u].v = await ID.check(u, PR[u].cn, b.sg); saveAll(); } catch (e) {}
+  }
+  ID.onVerified(async u => { const x = PR[u]; if (x && x.sg && x.v !== true) { x.v = await ID.check(u, x.cn, x.sg); saveAll(); } });
+  const get = u => u === SYN.uid ? {p: pack(), by: SYN.nick(), v: true, me: true} : PR[u] || null;
+  const nameOf = (u, fb) => { const x = get(u); const d = x && x.p && x.p.d; return (d && (d.gn || d.un)) || (x && x.by) || fb || 'Sem nome'; };
+  const titleHtml = p => { const b = BADGES.find(x => x[0] === p.ti); if (b) { const t = tierOf(b, (p.st || {})[b[0]] || 0); if (t >= 0) return `<span class="ptitle" style="color:${TIER[t][1]}">${b[2]} ${esc(b[1])} · ${TIER[t][0]}</span>`; } if (p.ti === 'pio' && p.pio) return '<span class="ptitle" style="color:#ffd76a">✦ Pioneiro da Moonlight</span>'; return ''; };
+  function chip() {
+    const el = $('#pchip'); if (!el) return; const m = me();
+    if (!m) { el.innerHTML = '<span class="pcav pdisc">' + DLOGO + '</span><span class="pcn"><b>Entrar</b><small>com Discord</small></span>'; el.onclick = () => ID.login(); return; }
+    const p = pack(); const inf = ID.info(SYN.uid);
+    el.innerHTML = `<img class="pcav" src="${esc(avSrc(p))}" alt="" onerror="this.src='img/emblema.gif'"><span class="pcn"><b>${esc(SYN.nick())}${inf && inf.ok ? ' <i class="vok">✔</i>' : ''}</b><small>${titleHtml(p) || 'Ver meu perfil'}</small></span>`;
+    el.onclick = () => view(SYN.uid);
+  }
+  const DLOGO = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.2a18 18 0 0 0-5.5 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.8 19.8 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>';
+  function charCard(c) { const [n, cls, lv, g, h] = c; return `<div class="pchar"><div class="pcspr"><img src="${chibi(cls, g, h)}" alt=""></div><b>${esc(n)}</b><small>${esc(cls)} · Nv ${+lv || 1}</small></div>`; }
+  function view(u) {
+    const x = get(u); if (!x) { toast('Essa pessoa ainda não mandou o perfil. Aparece quando ela abrir o programa conectada ao Discord.'); return; }
+    const p = x.p || {}; const d = p.d || {}; const cov = (COVERS[p.cv] || COVERS.lua)[1]; const inf = ID.info(u); const ok = x.me ? !!(inf && inf.ok) : x.v === true;
+    const st = p.st || {}; const bad = BADGES.map(b => { const n = st[b[0]] || 0, t = tierOf(b, n); const nx = b[3][t + 1]; return `<div class="pbad${t < 0 ? ' off' : ''}" title="${esc(b[1])}: ${n} ${esc(b[4])}${nx ? ' · próximo nível em ' + nx : ''}"><span style="color:${t >= 0 ? TIER[t][1] : '#555'}">${b[2]}</span><b>${esc(b[1])}</b><small>${t >= 0 ? TIER[t][0] : 'bloqueada'} · ${n}</small></div>`; }).join('') + (p.pio ? '<div class="pbad"><span style="color:#ffd76a">✦</span><b>Pioneiro</b><small>chegou na 0.5</small></div>' : '');
+    openModal(`<div class="prof"><div class="pcov" style="background:${cov}"></div><div class="phead"><img class="pav" src="${esc(avSrc(p))}" alt="" onerror="this.src='img/emblema.gif'"><div class="pnm"><h2>${esc(nameOf(u, x.by))}${ok ? ' <i class="vok" title="Conta do Discord verificada">✔</i>' : ''}</h2><div class="small muted">${d.un ? '@' + esc(d.un) : ''}</div>${titleHtml(p)}</div>${x.me ? '<div class="pact"><button class="btn sm pri" id="pedit">Editar perfil</button><button class="btn sm" id="pout" title="Sair da conta do Discord">Sair</button></div>' : ''}</div>
+      ${p.bio ? `<p class="pbio">${esc(p.bio)}</p>` : ''}
+      <h3 class="psec">Personagens</h3><div class="pchars">${(p.ch || []).map(charCard).join('') || `<p class="small muted">${x.me ? 'Você ainda não colocou seus personagens. Clique em Editar perfil.' : 'Nenhum personagem cadastrado.'}</p>`}</div>
+      <h3 class="psec">Conquistas</h3><div class="pbads">${bad}</div></div>`);
+    if (x.me) { $('#pedit').onclick = () => edit(); $('#pout').onclick = () => { closeModal(); ID.logout(); }; }
+  }
+  function edit() {
+    const p = mine(); const ch = p.ch.map(c => c.slice()); let av = {...p.av}; let cv = p.cv || 'lua'; const d = discOf();
+    const avs = () => [['discord', dav(d), 'Foto do Discord'], ...ICONS.map(s => ['icon:' + s, s, 'Emblema']), ...MOBAV.map(id => ['mob:' + id, gU(id), ''])].filter(a => a[1]);
+    const curK = () => av.t === 'discord' ? 'discord' : av.t === 'img' ? 'img' : av.t + ':' + av.v;
+    const draw = () => {
+      openModal(`<div class="prof pedit"><h2 style="color:var(--moon);margin:0 0 12px">Editar perfil</h2>
+        <h3 class="psec">Foto</h3><div class="pavs">${avs().map(([k, s, t]) => `<button class="pavo${curK() === k ? ' on' : ''}" data-av="${esc(k)}" title="${esc(t)}"><img src="${esc(s)}" alt=""></button>`).join('')}<button class="pavo up${av.t === 'img' ? ' on' : ''}" id="pup" title="Enviar uma imagem do computador">${av.t === 'img' ? `<img src="${esc(av.v)}">` : '＋'}</button><input type="file" id="pupf" accept="image/*" hidden></div>
+        <h3 class="psec">Capa</h3><div class="pcovs">${Object.entries(COVERS).map(([k, [n, bg]]) => `<button class="pcovo${k === cv ? ' on' : ''}" data-cv="${k}" style="background:${bg}"><span>${esc(n)}</span></button>`).join('')}</div>
+        <div class="cg" style="margin-top:12px"><label>Título<select id="pti"><option value="">Nenhum</option>${BADGES.map(b => { const t = tierOf(b, p.st[b[0]] || 0); return t >= 0 ? `<option value="${b[0]}" ${p.ti === b[0] ? 'selected' : ''}>${b[2]} ${esc(b[1])} · ${TIER[t][0]}</option>` : ''; }).join('')}${p.pio ? `<option value="pio" ${p.ti === 'pio' ? 'selected' : ''}>✦ Pioneiro da Moonlight</option>` : ''}</select></label>
+        <label>Frase do perfil<input id="pbio" maxlength="80" value="${esc(p.bio || '')}" placeholder="Ex.: Tyr de Glast, chama pra party"></label></div>
+        <h3 class="psec">Personagens <small class="muted">(até 8)</small></h3><div id="pchs">${ch.map((c, i) => `<div class="pcrow"><img src="${chibi(c[1], c[3], c[4])}" alt=""><input data-i="${i}" data-f="0" maxlength="23" value="${esc(c[0])}" placeholder="Nome do personagem"><select data-i="${i}" data-f="1">${CLASSES.map(n => `<option ${n === c[1] ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><input data-i="${i}" data-f="2" type="number" min="1" max="99" value="${+c[2] || 99}" title="Nível"><select data-i="${i}" data-f="3"><option value="m" ${c[3] === 'm' ? 'selected' : ''}>♂</option><option value="f" ${c[3] === 'f' ? 'selected' : ''}>♀</option></select><span class="phair">${HAIRS.map((h, k) => `<button data-i="${i}" data-h="${k}" class="${(c[4] | 0) === k ? 'on' : ''}" style="background:${h}" title="Cor do cabelo"></button>`).join('')}</span><button class="ib" data-del="${i}" title="Tirar">✕</button></div>`).join('')}</div>
+        ${ch.length < 8 ? '<button class="btn sm" id="padd">＋ Adicionar personagem</button>' : ''}
+        <p style="margin-top:16px;display:flex;gap:8px"><button class="btn pri" id="psave">Salvar perfil</button><button class="btn" id="pcan">Cancelar</button></p></div>`);
+      const keep = () => { p.ti = $('#pti').value; p.bio = $('#pbio').value.trim().slice(0, 80); };
+      document.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.av; av = k === 'discord' ? {t: 'discord'} : {t: k.split(':')[0], v: k.slice(k.indexOf(':') + 1)}; draw(); });
+      $('#pup').onclick = () => $('#pupf').click();
+      $('#pupf').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const s = Math.min(im.width, im.height); c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 64, 64); let q = .8, u = c.toDataURL('image/jpeg', q); while (u.length > 2600 && q > .3) { q -= .1; u = c.toDataURL('image/jpeg', q); } keep(); av = {t: 'img', v: u}; draw(); }; im.src = URL.createObjectURL(f); };
+      document.querySelectorAll('[data-cv]').forEach(b => b.onclick = () => { keep(); cv = b.dataset.cv; draw(); });
+      document.querySelectorAll('#pchs [data-f]').forEach(el => el.oninput = el.onchange = () => { const i = +el.dataset.i, f = +el.dataset.f; ch[i][f] = f === 2 ? Math.min(99, Math.max(1, +el.value || 1)) : f === 0 ? el.value.slice(0, 23) : el.value; if (f === 1 || f === 3) { keep(); draw(); } });
+      document.querySelectorAll('#pchs [data-h]').forEach(b => b.onclick = () => { keep(); ch[+b.dataset.i][4] = +b.dataset.h; draw(); });
+      document.querySelectorAll('#pchs [data-del]').forEach(b => b.onclick = () => { keep(); ch.splice(+b.dataset.del, 1); draw(); });
+      if ($('#padd')) $('#padd').onclick = () => { keep(); ch.push(['', 'Lorde', 99, 'm', 0]); draw(); setTimeout(() => { const ins = document.querySelectorAll('#pchs input[data-f="0"]'); ins[ins.length - 1]?.focus(); }, 30); };
+      $('#pcan').onclick = () => view(SYN.uid);
+      $('#psave').onclick = () => { keep(); p.av = av; p.cv = cv; p.ch = ch.filter(c => String(c[0]).trim()).map(c => [String(c[0]).trim().slice(0, 23), c[1], +c[2] || 1, c[3] === 'f' ? 'f' : 'm', c[4] | 0]); store.set('mr-prof', p); chip(); publish(); toast('Perfil salvo.'); view(SYN.uid); };
+    };
+    draw();
+  }
+  // menu do botão direito em nomes
+  let cm = null; const closeCm = () => { if (cm) { cm.remove(); cm = null; } };
+  document.addEventListener('contextmenu', e => {
+    const t = e.target.closest && e.target.closest('[data-pu]'); if (!t || !t.dataset.pu) return; e.preventDefault(); closeCm();
+    const u = t.dataset.pu; cm = document.createElement('div'); cm.className = 'pmenu'; cm.innerHTML = `<b>${esc(nameOf(u, t.dataset.pn))}</b><button>Ver perfil</button>`;
+    cm.style.left = Math.min(e.clientX, innerWidth - 180) + 'px'; cm.style.top = Math.min(e.clientY, innerHeight - 90) + 'px'; document.body.append(cm);
+    cm.querySelector('button').onclick = () => { closeCm(); view(u); };
+  });
+  addEventListener('click', e => { closeCm(); const t = e.target.closest && e.target.closest('.cmu[data-pu],#honl [data-pu]'); if (t && t.dataset.pu) view(t.dataset.pu); }); addEventListener('blur', closeCm);
+  // tela de entrada: o programa só funciona conectado ao Discord
+  function gate() {
+    let g = $('#pgate'); const need = !!window.moonDesk && !me();
+    if (!need) { if (g) g.remove(); document.body.classList.remove('gated'); return; }
+    document.body.classList.add('gated'); if (g) return;
+    g = document.createElement('div'); g.id = 'pgate';
+    g.innerHTML = `<div class="pgbox"><img src="img/emblema.gif" width="96" height="96" alt="" style="image-rendering:pixelated"><h1>Moonlight</h1><p>Para usar o programa, entre com a sua conta do Discord. É assim que a guild sabe quem é quem no chat, nos timers de MVP e nas builds.</p><button class="pgbtn" id="pgin">${DLOGO} Entrar com Discord</button><p class="small muted">O programa só vê o seu nome e a sua foto do Discord. Não tem acesso a mensagens nem a servidores.</p></div>`;
+    document.body.append(g); $('#pgin').onclick = () => ID.login();
+  }
+  function onLogin() { const p = mine(); if (!p.pio && Date.now() < Date.UTC(2027, 1, 1)) { p.pio = 1; if (!p.ti) p.ti = 'pio'; store.set('mr-prof', p); } gate(); chip(); setTimeout(publish, 1500); }
+  function listen() { try { const es = new EventSource(URLP + '/sse?since=12h'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'prof') recv(b, x.time * 1000); } catch (er) {} }; } catch (e) {} }
+  function start() {
+    gate(); chip(); if (window.moonDesk) listen();
+    if (me()) { const p = mine(); if (p.lastDay !== today()) { p.lastDay = today(); p.st.day = (p.st.day || 0) + 1; store.set('mr-prof', p); } if (!p.pio && Date.now() < Date.UTC(2027, 1, 1)) { p.pio = 1; if (!p.ti) p.ti = 'pio'; store.set('mr-prof', p); } }
+    if (window.moonDesk) { setTimeout(() => publish(), 4000); setInterval(() => { if (Date.now() - lastPub > 25 * 60000) publish(); }, 5 * 60000); }
+    ID.onVerified(u => { if (u === SYN.uid) chip(); });
+  }
+  return {start, recv, view, bump, chip, gate, onLogin, nameOf, avSrc: u => { const x = get(u); return x ? avSrc(x.p || {}) : 'img/emblema.gif'; }, chibi};
+})();
+
 // ---------- quem está online ----------
 const PRES = (() => {
   const URLP = 'https://ntfy.sh/moonlight-guild-d8340048c635e535p', ON = 5.5 * 60000;
@@ -1845,16 +2042,16 @@ const PRES = (() => {
     const on = online(); const n = on.length;
     const pill = $('#online'); if (pill) { pill.hidden = !window.moonDesk && !n; pill.innerHTML = `<i></i>${n} online`; pill.title = on.map(([, x]) => x.by || 'sem nick').join(', ') || 'Ninguém online agora'; }
     const cnt = $('#cmemn'); if (cnt) cnt.textContent = n;
-    const ho = $('#honl'); if (ho) ho.innerHTML = `<div class="olc">${n}<small>${n === 1 ? 'pessoa' : 'pessoas'} com o programa aberto</small></div><div class="ol" style="margin-top:12px">${on.slice(0, 12).map(([, x]) => `<span><i></i>${esc(x.by || 'sem nick')}</span>`).join('')}</div>${window.moonDesk ? '' : '<p class="small muted" style="margin-top:10px">Os online aparecem no programa da Moonlight para PC.</p>'}`;
+    const ho = $('#honl'); if (ho) ho.innerHTML = `<div class="olc">${n}<small>${n === 1 ? 'pessoa' : 'pessoas'} com o programa aberto</small></div><div class="ol" style="margin-top:12px">${on.slice(0, 12).map(([u, x]) => `<span data-pu="${esc(u)}" data-pn="${esc(x.by)}"><i></i>${esc(x.by || 'sem nick')}</span>`).join('')}</div>${window.moonDesk ? '' : '<p class="small muted" style="margin-top:10px">Os online aparecem no programa da Moonlight para PC.</p>'}`;
     const box = $('#cmem'); if (box) {
       const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
-      box.innerHTML = `<div class="cmh">Online · ${n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
+      box.innerHTML = `<div class="cmh">Online · ${n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" data-pu="${esc(u)}" data-pn="${esc(x.by)}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
     }
     if (window.moonDesk?.ovPush) { const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by)).slice(0, 40);
-      window.moonDesk.ovPush({t: 'online', n, list: all.map(([u, x]) => ({by: x.by, on: Date.now() - x.t < ON, ago: ago(x.t), me: u === me}))}); }
+      window.moonDesk.ovPush({t: 'online', n, list: all.map(([u, x]) => ({u, by: x.by, on: Date.now() - x.t < ON, ago: ago(x.t), me: u === me}))}); }
   }
   async function hb(force) {
-    if (!window.moonDesk || !SYN.uid) return; if (!force && Date.now() - lastHb < 100000) return; lastHb = Date.now();
+    if (!window.moonDesk || !SYN.uid || !SYN.nick()) return; if (!force && Date.now() - lastHb < 100000) return; lastHb = Date.now();
     await SYN.postTo(URLP, JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || '', id: ID.pubObj() || undefined}));
   }
   function connect() {
