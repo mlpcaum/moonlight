@@ -15,7 +15,7 @@ const RACES = ['Amorfo','Morto-Vivo','Bruto','Planta','Inseto','Peixe','Demônio
 const SIZES = ['Pequeno','Médio','Grande'];
 const ARROW = {'Água':'Flecha de Cristal','Fogo':'Flecha de Fogo','Terra':'Flecha de Pedra','Vento':'Flecha de Vento','Sagrado':'Flecha de Prata','Sombrio':'Flecha Sombria','Fantasma':'Flecha Imaterial','Veneno':'Flecha Venenosa','Neutro':'Flecha de Aço'};
 
-let MOBS = [], ITEMS = [], MAPS = {}, BUILDS = [], BA = null, QUESTS = null, PETS = [];
+let MOBS = [], ITEMS = [], MAPS = {}, BUILDS = [], BA = null, QUESTS = null, PETS = [], EXPT = null;
 const MB = new Map(), IT = new Map(), DROPS = new Map(), USED = new Map(), ONMAP = new Map();
 let RATE = store.get('mr-rate', 50);
 const dropMul = () => RATE === 1 ? 1.2 : RATE === 25 ? 1.05 : 1;
@@ -72,7 +72,7 @@ async function boot() {
   let got = 0;
   const tick = b => { got += b; $('#ltxt').textContent = fmt(Math.round(got / 1024)) + ' KB de cerca de 2.700 KB'; $('#lbar').style.width = Math.min(100, got / 27000) + '%'; };
   try {
-    [MOBS, ITEMS, MAPS, BUILDS, BA, QUESTS, PETS] = await Promise.all(['data/mobs.json', 'data/items.json', 'data/maps.json', 'data/builds.json', 'data/ba.json', 'data/quests.json', 'data/pets.json'].map(u => getJSON(u, tick)));
+    [MOBS, ITEMS, MAPS, BUILDS, BA, QUESTS, PETS, EXPT] = await Promise.all(['data/mobs.json', 'data/items.json', 'data/maps.json', 'data/builds.json', 'data/ba.json', 'data/quests.json', 'data/pets.json', 'data/exp.json'].map(u => getJSON(u, tick)));
   } catch (e) { $('#loading').innerHTML = '<h2>Não consegui carregar os dados.</h2><p class="muted">Recarregue a página.</p>'; return; }
   for (const m of MOBS) {
     MB.set(m.id, m);
@@ -631,12 +631,38 @@ RENDER.upar = () => {
        ${preco ? `<div class="pr"><span class="chip">${fmt(preco)}z cada · ${fmt(preco * q)}z por entrega</span><span class="chip w">Com Desconto nv 10: ${fmt(Math.floor(preco * DESC))}z · ${fmt(Math.floor(preco * DESC) * q)}z por entrega</span><span class="small muted">Vende no NPC Quests de LVL, /navi prontera 170/227</span></div>` : `<div class="mw2">${matWhere(id)}</div>`}</div>`; }).join('')}</div></div>`;
   $('#v-upar').innerHTML = `<style>.ut td{vertical-align:middle}.ut a{color:var(--ink);text-decoration:none;display:inline-flex;gap:8px;align-items:center}
   .rota{display:grid;gap:12px}.rs{display:grid;grid-template-columns:150px minmax(0,1fr);background:var(--card);border:2px solid var(--line);box-shadow:var(--sh)}
-  .rl{background:#120c30 url(img/ceu.png) center/cover;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:4px}.rl b{font-family:var(--px);font-size:24px;color:var(--moon);text-shadow:3px 3px 0 #120a30}.rl span{font-size:13px;color:#e3dbff}
+  .rl{position:relative;overflow:hidden;background:#120c30;padding:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px}.rl::before{content:"";position:absolute;inset:-12px;background:url(img/ceu.png) center/cover;filter:blur(5px) brightness(.5)}.rl>*{position:relative}.rl b{font-family:var(--px);font-size:24px;color:var(--moon);text-shadow:3px 3px 0 #120a30}.rl span{font-size:14px;color:#fff;font-weight:700;background:rgba(10,8,32,.6);padding:2px 8px}
   .ri{padding:12px 14px;display:grid;gap:12px}.rit{display:grid;gap:8px}.rit .q{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none}.pr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .mw2 .mw{padding:2px 0}.tip{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin:16px 0 34px}.tip div{background:var(--card);border:2px solid var(--line);box-shadow:var(--sh);padding:14px}.tip b{font-family:var(--px);color:var(--moon)}
+  .cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.cg label{display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700}
+  .cg input,.cg select{height:44px;border:2px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+  .co{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}.co div{background:var(--bg2);border:2px solid var(--line);padding:10px 12px}.co b{display:block;font-family:var(--px);font-size:24px;color:var(--moon)}.co span{font-size:13px;color:var(--dim)}
   @media(max-width:600px){.rs{grid-template-columns:1fr}}</style><div class="wrap">
   <h2 class="h2">Upar por quests</h2><p class="lead">O jeito mais rápido e fácil de upar no MoonRO: entregas do NPC Quests de LVL (/navi prontera 170/227). Algumas dá para comprar no próprio NPC; com o Desconto do Mercador fica 24% mais barato.</p>
   <div class="rota">${ROTA.map(step).join('')}</div>
+  <div class="card calc" id="calc" style="margin-top:22px">
+   <h3 style="font-size:22px;color:var(--moon);margin-bottom:6px">Calculadora de up</h3>
+   <p class="small muted" style="margin:0 0 14px">Diga de onde até onde vai e o que tem de bônus. Ela simula entrega por entrega pela rota acima e mostra quanto comprar, quanto dropar e o zeny total.</p>
+   <div class="cg">
+    <label>Nível atual<input id="c-de" type="number" min="1" max="98" value="10" inputmode="numeric"></label>
+    <label>% da barra<input id="c-pc" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+    <label>Até o nível<input id="c-ate" type="number" min="2" max="99" value="99" inputmode="numeric"></label>
+    <label>Classe<select id="c-cl"><option value="n">Normal</option><option value="t">Transclasse</option></select></label>
+    <label>Item de EXP<select id="c-it"><option value="0">Nenhum</option><option value="50">Manual de Combate (+50%)</option><option value="100" selected>Grimório de Combate (+100%)</option><option value="200">Enciclopédia de Combate (+200%)</option></select></label>
+    <label>Desconto do Mercador<select id="c-ds"><option value="0">Sem desconto</option>${[7, 9, 11, 13, 15, 17, 19, 21, 23, 24].map((v, k) => `<option value="${v}" ${k === 9 ? 'selected' : ''}>Nível ${k + 1} (-${v}%)</option>`).join('')}</select></label>
+    <label>Banquete (% de EXP)<input id="c-bq" type="number" min="0" max="500" value="0" inputmode="numeric"></label>
+    <label>Relíquias (% de EXP)<input id="c-rl" type="number" min="0" max="10" value="0" inputmode="numeric"></label>
+   </div>
+   <div class="filters" style="margin:12px 0 0">
+    <label class="btn sm"><input type="checkbox" id="c-2x" checked> Evento de EXP 2x</label>
+    <label class="btn sm"><input type="checkbox" id="c-rt" checked> EXP da entrega multiplica pela modalidade (${RATE}x)</label>
+    <label class="btn sm"><input type="checkbox" id="c-bio"> Sou Mestre: do 95 ao 99 pela caçada da Bio</label>
+    <label class="btn sm"><input type="checkbox" id="c-ml"> Uma entrega pode passar mais de um nível</label>
+   </div>
+   <div class="cg" id="c-tem" style="margin-top:12px"></div>
+   <div id="c-out" style="margin-top:16px"></div>
+   <p class="small muted" style="margin:12px 0 0">Tabela de EXP oficial do pré-renewal. A wiki avisa que o resultado da entrega pode depender da modalidade, por isso dá para ligar e desligar o multiplicador. Sem marcar a última opção, cada entrega sobe no máximo um nível (padrão do rAthena), o que favorece entregar uma de cada vez.</p>
+  </div>
   <div class="tip">
    <div><b>Junte e entregue tudo de uma vez</b><p style="margin:6px 0 0">Não entregue na hora. Junte os itens, espere o evento de EXP 2x, use o Grimório de Combate (EXP +100% por 30 min) e o Banquete, e entregue tudo de uma vez.</p></div>
    <div><b>Mestre no 95</b><p style="margin:6px 0 0">Com Mestre (Champion), no nível 95 pegue a caçada da Bio (Bio3, Seyren Windsor, 95 a 99) no mesmo NPC e suba até o 99 sem esforço.</p></div>
@@ -665,7 +691,50 @@ RENDER.upar = () => {
   };
   ['ulv', 'uat', 'ur', 'up', 'ud'].forEach(id => $('#' + id).addEventListener('input', draw));
   draw();
+  calcInit();
 };
+const CROTA = [
+  {id: 925, q: 25, de: 10, ate: 29, b: 4000, preco: 64},
+  {id: 1026, q: 25, de: 30, ate: 59, b: 3600, preco: 132},
+  {id: 7100, q: 50, de: 60, ate: 69, b: 262485, preco: 0},
+  {id: 7106, q: 50, de: 70, ate: 84, b: 258490, preco: 672},
+  {id: 7446, q: 50, de: 85, ate: 90, b: 750000, preco: 0},
+  {id: 7448, q: 25, de: 91, ate: 95, b: 1500000, preco: 0},
+  {id: 7799, q: 50, de: 96, ate: 98, b: 2500000, preco: 0}
+];
+function calcInit() {
+  const ids = ['c-de', 'c-pc', 'c-ate', 'c-cl', 'c-it', 'c-ds', 'c-bq', 'c-rl', 'c-2x', 'c-rt', 'c-bio', 'c-ml'];
+  const saved = store.get('mr-calc', {});
+  for (const id of ids) if (id in saved) { const e = $('#' + id); if (e.type === 'checkbox') e.checked = saved[id]; else e.value = saved[id]; }
+  $('#c-tem').innerHTML = CROTA.map(r => { const i = IT.get(r.id); return `<label>Já tenho ${esc(i ? i.n.replace(/ \[Q\]$/, '') : '')}<input id="t-${r.id}" type="number" min="0" value="${(saved.tem || {})[r.id] || 0}" inputmode="numeric"></label>`; }).join('');
+  const run = () => {
+    const v = id => { const e = $('#' + id); return e.type === 'checkbox' ? e.checked : e.value; };
+    const st = {}; for (const id of ids) st[id] = v(id); st.tem = {}; for (const r of CROTA) st.tem[r.id] = +$('#t-' + r.id).value || 0; store.set('mr-calc', st);
+    let lv = Math.max(1, Math.min(98, +v('c-de') || 1)); const ate = Math.max(lv + 1, Math.min(99, +v('c-ate') || 99));
+    const T = v('c-cl') === 't' ? EXPT.t : EXPT.n;
+    const mult = (v('c-rt') ? RATE : 1) * (v('c-2x') ? 2 : 1) * (1 + (+v('c-it')) / 100) * (1 + ((+v('c-bq') || 0) + (+v('c-rl') || 0)) / 100);
+    const desc = (+v('c-ds') || 0) / 100, multi = v('c-ml'), bio = v('c-bio');
+    let exp = Math.floor(T[lv - 1] * Math.min(99, +v('c-pc') || 0) / 100);
+    const cnt = {}, bioN = {n: 0}; let guard = 0, start = lv;
+    if (lv < 10) { $('#c-out').innerHTML = '<p class="muted">A rota começa no nível 10. Até lá, qualquer mapa inicial resolve em minutos.</p>'; return; }
+    while (lv < ate && guard++ < 200000) {
+      let gain;
+      if (bio && lv >= 95) { gain = 10000000 * mult; bioN.n++; }
+      else { const r = CROTA.find(x => lv >= x.de && lv <= x.ate); if (!r) break; gain = r.b * mult; cnt[r.id] = (cnt[r.id] || 0) + 1; }
+      exp += gain;
+      if (multi) { while (lv < ate && exp >= T[lv - 1]) { exp -= T[lv - 1]; lv++; } }
+      else if (exp >= T[lv - 1]) { exp = Math.min(exp - T[lv - 1], T[lv] - 1); lv++; }
+    }
+    let zeny = 0, totalEnt = 0;
+    const rows = CROTA.filter(r => cnt[r.id]).map(r => { const i = IT.get(r.id); const ent = cnt[r.id]; totalEnt += ent; const need = ent * r.q; const tem = st.tem[r.id] || 0; const falta = Math.max(0, need - tem);
+      const pu = r.preco ? Math.floor(r.preco * (1 - desc)) : 0; const custo = falta * pu; zeny += custo;
+      return `<tr><td class="name"><a href="#item-${r.id}" style="display:inline-flex;gap:8px;align-items:center;color:var(--ink);text-decoration:none">${itSp(i)}${esc(i.n)}</a></td><td class="num">${fmt(ent)}</td><td class="num">${fmt(need)}</td><td class="num">${fmt(tem)}</td><td class="num"><b style="color:var(--moon)">${fmt(falta)}</b></td><td class="num">${r.preco ? fmt(custo) + 'z' : '<span class="muted">dropar</span>'}</td></tr>`; }).join('');
+    $('#c-out').innerHTML = `<div class="co"><div><b>${start} → ${lv}</b><span>níveis com a rota</span></div><div><b>${fmt(totalEnt + bioN.n)}</b><span>entregas no total</span></div><div><b>${fmt(zeny)}z</b><span>para comprar o que falta${desc ? ' (com Desconto)' : ''}</span></div><div><b>×${mult.toLocaleString('pt-BR', {maximumFractionDigits: 2})}</b><span>EXP de cada entrega</span></div></div>
+     <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="num">Entregas</th><th class="num">Precisa</th><th class="num">Já tem</th><th class="num">Falta</th><th class="num">Custo</th></tr></thead><tbody>${rows}${bioN.n ? `<tr><td class="name">Caçada da Bio (Seyren Windsor, 50 por vez)</td><td class="num">${fmt(bioN.n)}</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num"><span class="muted">caçar</span></td></tr>` : ''}</tbody></table></div>`;
+  };
+  document.querySelectorAll('#calc input, #calc select').forEach(e => e.addEventListener('input', run));
+  run();
+}
 
 // Agenda
 RENDER.agenda = () => {
