@@ -1,6 +1,9 @@
 # Notas de atualização · Guia Moonlight
 
-Feito por **Sleep Token**, líder da guild Moonlight.
+Feito por **caum**, líder da guild Moonlight.
+
+## Versão 42 · 31/12/2026
+- Créditos agora como caum, líder da guild Moonlight.
 
 ## Versão 41 · 31/12/2026
 - Indicador de quantas pessoas estão com o programa aberto, no topo (clique para ver quem é).
@@ -108,7 +111,7 @@ Feito por **Sleep Token**, líder da guild Moonlight.
 - Marca d'água de fundo removida para a tela ficar limpa. Os créditos continuam no topo, no rodapé e no selo do canto.
 
 ## Versão 9 · 31/12/2026
-- Rodapé e marca d'água com os créditos: feito por Sleep Token, líder da guild Moonlight.
+- Rodapé e marca d'água com os créditos: feito por caum, líder da guild Moonlight.
 - Proteção contra cópia: texto e imagens não podem ser selecionados, copiados ou arrastados.
 - Notas de atualização dentro do programa (este aviso).
 - Programa 1.6: sem menu de desenvolvedor.

@@ -1623,13 +1623,13 @@ if (window.moonDesk?.checkUpdate) {
 
 // ---------- proteção e créditos ----------
 addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
-for (const ev of ['copy', 'cut']) addEventListener(ev, e => { if (e.target.closest && e.target.closest('input,textarea')) return; e.preventDefault(); toast('Conteúdo da Moonlight protegido. Feito por Sleep Token.'); });
+for (const ev of ['copy', 'cut']) addEventListener(ev, e => { if (e.target.closest && e.target.closest('input,textarea')) return; e.preventDefault(); toast('Conteúdo da Moonlight protegido. Feito por caum.'); });
 addEventListener('dragstart', e => { if (!e.target.closest || !e.target.closest('input,textarea')) e.preventDefault(); });
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(e.key.toLowerCase())) e.preventDefault(); if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(e.key.toLowerCase()))) e.preventDefault(); });
 async function openNovidades() {
   try {
     const L = await fetch('data/novidades.json').then(r => r.json());
-    openModal(MCSS + `<div class="mh"><img src="img/emblema.gif" width="72" height="72" alt="" style="image-rendering:pixelated"><div><h2>Notas de atualização</h2><p class="muted" style="margin:6px 0 0">Guia Moonlight · por Sleep Token</p></div></div><div class="mb">${L.map(n => `<div class="card"><b style="font-family:var(--px);color:var(--moon)">Versão ${n.v}</b> <span class="small muted">${esc(n.data)}</span><ul style="margin:8px 0 0;padding-left:20px">${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>`);
+    openModal(MCSS + `<div class="mh"><img src="img/emblema.gif" width="72" height="72" alt="" style="image-rendering:pixelated"><div><h2>Notas de atualização</h2><p class="muted" style="margin:6px 0 0">Guia Moonlight · por caum</p></div></div><div class="mb">${L.map(n => `<div class="card"><b style="font-family:var(--px);color:var(--moon)">Versão ${n.v}</b> <span class="small muted">${esc(n.data)}</span><ul style="margin:8px 0 0;padding-left:20px">${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>`);
     store.set('mr-novid', L[0].v);
   } catch (e) {}
 }

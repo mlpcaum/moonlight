@@ -2,7 +2,7 @@
 
 Guia da guild **Moonlight** para o MoonRO (Ragnarok pré-renewal 99/70).
 
-Feito por **Sleep Token**, líder da guild Moonlight. Todos os direitos reservados (veja [LICENSE](LICENSE)).
+Feito por **caum**, líder da guild Moonlight. Todos os direitos reservados (veja [LICENSE](LICENSE)).
 
 **Para instalar:** baixe o [Moonlight-Setup.exe](https://github.com/mlpcaum/moonlight/raw/atualizacao/Moonlight-Setup.exe).
 
