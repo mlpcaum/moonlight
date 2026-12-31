@@ -2,6 +2,12 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 26 · 31/12/2026
+- Chat virou uma janelinha flutuante (botão Chat no topo). Dá para conversar enquanto navega pelo guia.
+- Marcar no chat: digite " e o nome de um item, monstro ou mapa e escolha na lista. Passando o mouse na marcação aparece a info; clicando, abre.
+- Com um item, monstro ou mapa aberto, o chat mostra "Citar no chat" para mandar com um clique.
+- Menu de abas arrumado: "Bônus aleatórios" não corta mais.
+
 ## Versão 25 · 31/12/2026
 - Menu da bandeja mais compacto, com botão Sair no topo e rolagem quando não couber na tela.
 

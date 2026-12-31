@@ -89,6 +89,7 @@ async function boot() {
   buildIndex();
   route();
   setInterval(tickAll, 5000); tickAll();
+  try { CHAT.build(); } catch (e) { console.error(e); }
   try { SYN.connect(); } catch (e) {}
   loadGifs();
 }
@@ -99,7 +100,7 @@ document.querySelectorAll('.rate button').forEach(b => b.onclick = () => { RATE 
 paintRate();
 
 // ---------- rotas ----------
-const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'agenda', 'chat', 'sistemas', 'bonus'];
+const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'agenda', 'sistemas', 'bonus'];
 const RENDERED = new Set();
 let lastView = 'inicio';
 function show(v) {
@@ -111,6 +112,7 @@ function show(v) {
 function route() {
   if (!MOBS.length) return;
   const h = decodeURIComponent(location.hash.slice(1)) || 'inicio';
+  if (h === 'chat') { history.replaceState(null, '', '#' + (lastView || 'inicio')); CHAT.open(true); if (!RENDERED.size) show(lastView || 'inicio'); return; }
   let m;
   closeModal(true);
   if (VIEWS.includes(h)) { show(h); scrollTo(0, 0); return; }
@@ -132,6 +134,7 @@ function closeModal(silent) {
   if (!$('#modal').classList.contains('on')) return;
   $('#modal').classList.remove('on'); document.body.style.overflow = '';
   if (!silent && /^#(mob|item|mapa|quest|acesso|pet)-/.test(location.hash)) history.replaceState(null, '', '#' + lastView);
+  if (window._cite) window._cite();
 }
 $('#mclose').onclick = () => closeModal();
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
@@ -1106,19 +1109,33 @@ const SYN = (() => {
   return {uid, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); const el = document.getElementById('synnick'); if (el) el.value = n; }};
 })();
 
-// ---------- chat da guild ----------
+// ---------- chat da guild (janela flutuante) ----------
 const CHAT = (() => {
-  let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0;
+  let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0; let refs = []; let sug = []; let sugK = 0;
   const now0 = Date.now();
-  const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 400);
+  const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 600);
   const badge = () => { const b = $('#chatn'); if (!b) return; b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; };
   const fmt = ms => { const d = new Date(ms - BRT); return dayTxt(ms) === 'hoje' ? hhmm(ms) : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + ' ' + hhmm(ms); };
+  const refName = (k, v) => k === 'i' ? IT.get(+v)?.n : k === 'm' ? MB.get(+v)?.n : k === 'p' ? (MAPS[v] ? MAPS[v] + ' (' + v + ')' : null) : null;
+  const refLink = (k, v) => {
+    const n = refName(k, v); if (!n) return esc('{' + k + ':' + v + '}');
+    const href = k === 'i' ? '#item-' + v : k === 'm' ? '#mob-' + v : '#mapa-' + encodeURIComponent(v);
+    const ic = k === 'i' ? itSp(IT.get(+v), 18) : k === 'm' ? '<span class="rk">☠</span>' : '<span class="rk">⌖</span>';
+    return `<a class="ref" href="${href}" data-ref="${k}:${esc(v)}">${ic}${esc(n)}</a>`;
+  };
+  const render = tx => esc(tx).replace(/\{([imp]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
   function paint(stick) {
     const el = $('#chatlog'); if (!el) return;
     const atEnd = stick || el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    el.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${esc(m.tx)}</div></div>`).join('')
-      : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.</div>';
+    el.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${render(m.tx)}</div></div>`).join('')
+      : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
     if (atEnd) el.scrollTop = el.scrollHeight;
+  }
+  const isOpen = () => document.body.classList.contains('chaton');
+  function open(on) {
+    document.body.classList.toggle('chaton', on); $('#copen').classList.toggle('on', on);
+    if (on) { unread = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
+    store.set('mr-chatopen', on);
   }
   function recv(msg) {
     const tx = clean(msg.tx); if (!tx.trim()) return;
@@ -1127,35 +1144,110 @@ const CHAT = (() => {
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
     L.push({mid: msg.mid, by, tx, t, me}); L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); store.set('mr-chat', L);
-    const viewing = $('#v-chat').classList.contains('on') && !document.hidden;
-    if (!me && t > now0 - 5000 && !viewing) {
-      unread++; badge();
-      if (window.moonDesk && store.get('mr-chatnot', true)) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.slice(0, 120)}`);
+    if (!me && t > now0 - 5000 && (!isOpen() || document.hidden)) {
+      if (!isOpen()) { unread++; badge(); }
+      if (window.moonDesk && store.get('mr-chatnot', true)) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.replace(/\{([imp]):([^}]+)\}/g, (_, k, v) => refName(k, v) || v).slice(0, 120)}`);
     }
     paint();
   }
+  // sugestões ao digitar "nome
+  function query() {
+    const inp = $('#chattx'); const pos = inp.selectionStart; const before = inp.value.slice(0, pos);
+    const q = before.lastIndexOf('"'); const count = (before.match(/"/g) || []).length;
+    if (q < 0 || count % 2 === 0) return null;
+    const term = before.slice(q + 1); if (term.length < 2 || term.length > 40) return null;
+    return {q, term, pos};
+  }
+  function suggest() {
+    const box = $('#csug'); const x = query(); if (!x) { box.hidden = true; sug = []; return; }
+    const t = norm(x.term); const out = [];
+    const score = n => { const a = norm(n); return a.startsWith(t) ? 0 : a.includes(t) ? 1 : 9; };
+    for (const i of ITEMS) { const sc = score(i.n); if (sc < 9) out.push([sc, 0, 'i', +i.id, i.n]); }
+    for (const m of MOBS) { const sc = score(m.n); if (sc < 9) out.push([sc, m.b === 2 ? -1 : 1, 'm', +m.id, m.n]); }
+    for (const c in MAPS) { const sc = Math.min(score(MAPS[c]), norm(c).startsWith(t) ? 0 : 9); if (sc < 9 && ONMAP.has(c)) out.push([sc, 2, 'p', c, MAPS[c] + ' (' + c + ')']); }
+    out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[4].length - b[4].length);
+    sug = out.slice(0, 8); sugK = 0;
+    if (!sug.length) { box.hidden = true; return; }
+    box.innerHTML = sug.map((r, k) => `<div class="cs${k === 0 ? ' on' : ''}" data-k="${k}">${r[2] === 'i' ? itSp(IT.get(r[3]), 24) : r[2] === 'm' ? mobSp({...MB.get(r[3]), g: null}, 28) : '<span class="rk big">⌖</span>'}<span class="n">${esc(r[4])}</span><span class="ty">${r[2] === 'i' ? esc((IT.get(r[3]) || {}).t || 'Item') : r[2] === 'm' ? ((MB.get(r[3]) || {}).b === 2 ? 'MVP' : 'Monstro') : 'Mapa'}</span></div>`).join('');
+    box.hidden = false;
+    box.querySelectorAll('.cs').forEach(d => d.onmousedown = e => { e.preventDefault(); pick(+d.dataset.k); });
+  }
+  function pick(k) {
+    const r = sug[k]; const x = query(); if (!r || !x) return;
+    const inp = $('#chattx'); const label = refName(r[2], r[3]);
+    inp.value = inp.value.slice(0, x.q) + '"' + label + '" ' + inp.value.slice(x.pos);
+    refs.push([label, r[2], r[3]]);
+    const p = x.q + label.length + 3; inp.setSelectionRange(p, p); inp.focus(); $('#csug').hidden = true; sug = [];
+  }
+  function encode(tx) {
+    for (const [label, k, v] of refs) tx = tx.split('"' + label + '"').join('{' + k + ':' + v + '}');
+    return tx;
+  }
   async function send() {
-    const inp = $('#chattx'); const tx = clean(inp.value).trim(); if (!tx) return;
+    const inp = $('#chattx'); const raw = clean(inp.value).trim(); if (!raw) return;
     if (!window.moonDesk) { toast('O chat funciona no programa da Moonlight para PC.'); return; }
     if (!SYN.nick()) { toast('Coloque seu nick antes de mandar mensagem.'); $('#chatnick').focus(); return; }
     if (Date.now() - lastSend < 1500) return; lastSend = Date.now();
-    inp.value = '';
+    const tx = encode(raw); inp.value = ''; refs = []; $('#csug').hidden = true;
     const ok = await SYN.post(JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx}));
-    if (!ok) { inp.value = tx; toast('Não consegui mandar a mensagem. Confira a internet.'); }
+    if (!ok) { inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
   }
-  RENDER.chat = () => {
-    $('#v-chat').innerHTML = `<div class="wrap"><h2 class="h2">Chat da guild</h2><p class="lead">Conversa da Moonlight dentro do programa. As mensagens ficam guardadas por 12 horas.</p>
-    <div class="filters" style="margin-bottom:10px"><label class="btn sm">Seu nick <input id="chatnick" maxlength="24" placeholder="nick no jogo" value="${esc(SYN.nick() || '')}" style="width:140px;margin-left:6px"></label>
-     <label class="btn sm"><input type="checkbox" id="chatnot"> Notificar mensagens novas</label></div>
-    <div class="chatbox"><div class="chatlog" id="chatlog"></div>
-    <div class="chatin"><input id="chattx" maxlength="400" placeholder="${window.moonDesk ? 'Escreva e aperte Enter' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn pri" id="chatgo">Enviar</button></div></div></div>`;
+  // tooltip das marcações
+  function tipHtml(k, v) {
+    if (k === 'i') { const i = IT.get(+v); if (!i) return ''; const dr = (DROPS.get(i.id) || []).slice().sort((a, b) => b[1] - a[1]).filter(([m]) => m.b !== 2).slice(0, 3);
+      const lines = String(i.d || '').split('\n').filter(l => l.trim()).slice(0, 5);
+      return `<div class="th">${itSp(i, 24)}<b>${esc(i.n)}</b><span>#${i.id}</span></div><div class="tm">${esc(i.t || '')}${i.sl > 0 ? ' · ' + i.sl + ' slot' + (i.sl > 1 ? 's' : '') : ''}</div>${lines.map(l => `<div class="tl2">${esc(l)}</div>`).join('')}${dr.length ? '<div class="tsub">Dropa de</div>' + dr.map(([m, r]) => `<div class="tl2">${esc(m.n)} · ${rateTxt(r)}</div>`).join('') : ''}<div class="tfoot">Clique para abrir</div>`; }
+    if (k === 'm') { const m = MB.get(+v); if (!m) return ''; const w = weak(m)[0]; const mp = natural(m).slice(0, 2);
+      return `<div class="th">${mobSp({...m, g: null}, 40)}<div><b>${esc(m.n)}</b><div class="tm">Nv ${m.lv} · ${(+m.hp).toLocaleString('pt-BR')} HP · ${esc(m.r || '')}</div><div class="tm">${esc(EL[m.el] || '')} ${m.e || ''}${w ? ' · fraco a ' + esc(w[0]) + ' ' + w[1] + '%' : ''}</div></div></div>${mp.map(x => `<div class="tl2">${esc(mapName(x[0]))} (${esc(x[0])})</div>`).join('')}<div class="tfoot">Clique para abrir</div>`; }
+    if (k === 'p') { const list = (ONMAP.get(v) || []).slice().sort((a, b) => b[1] - a[1]).slice(0, 5);
+      return `<div class="th"><span class="rk big">⌖</span><b>${esc(MAPS[v] || v)}</b><span>${esc(v)}</span></div>${list.map(([m, n]) => `<div class="tl2">${esc(m.n)} × ${n}</div>`).join('')}<div class="tfoot">Clique para abrir</div>`; }
+    return '';
+  }
+  function bindTip() {
+    const tip = document.createElement('div'); tip.id = 'reftip'; document.body.append(tip);
+    document.addEventListener('mouseover', e => {
+      const a = e.target.closest && e.target.closest('a.ref'); if (!a) return;
+      const [k, v] = a.dataset.ref.split(':'); const h = tipHtml(k, v); if (!h) return;
+      tip.innerHTML = h; tip.style.display = 'block';
+      const r = a.getBoundingClientRect(); const tw = tip.offsetWidth, th = tip.offsetHeight;
+      let x = Math.min(innerWidth - tw - 10, Math.max(10, r.left)); let y = r.top - th - 8; if (y < 10) y = r.bottom + 8;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    });
+    document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('a.ref')) tip.style.display = 'none'; });
+    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('a.ref')) tip.style.display = 'none'; });
+  }
+  function build() {
+    const w = document.createElement('div'); w.id = 'chatw';
+    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Notificar mensagens novas"><input type="checkbox" id="chatnot"> 🔔</label><button id="chatx" title="Minimizar">–</button></div>
+      <div class="chatlog" id="chatlog"></div><div id="csug" hidden></div><button id="ccite" hidden></button>
+      <div class="chatin"><input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Mensagem ( " marca item, bicho ou mapa)' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
+    document.body.append(w);
     $('#chatnick').oninput = e => SYN.setNick(e.target.value.trim().slice(0, 24));
     $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
-    $('#chatgo').onclick = send; $('#chattx').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
-    paint(true);
-  };
-  addEventListener('hashchange', () => { if (location.hash === '#chat') { unread = 0; badge(); setTimeout(() => { paint(true); $('#chattx')?.focus(); }, 0); } });
-  return {recv};
+    $('#chatx').onclick = () => open(false); $('#copen').onclick = () => open(!isOpen());
+    $('#chatgo').onclick = send;
+    const inp = $('#chattx');
+    inp.addEventListener('input', suggest); inp.addEventListener('click', suggest);
+    inp.addEventListener('keydown', e => {
+      const box = $('#csug');
+      if (!box.hidden && sug.length) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sugK = (sugK + (e.key === 'ArrowDown' ? 1 : -1) + sug.length) % sug.length; box.querySelectorAll('.cs').forEach((d, k) => d.classList.toggle('on', k === sugK)); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(sugK); return; }
+        if (e.key === 'Escape') { box.hidden = true; return; }
+      }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) $('#csug').hidden = true; }, 150));
+    const cite = () => { const h = decodeURIComponent(location.hash.slice(1)); let m; const b = $('#ccite');
+      const r = (m = h.match(/^item-(\d+)$/)) ? ['i', m[1]] : (m = h.match(/^mob-(\d+)$/)) ? ['m', m[1]] : (m = h.match(/^mapa-(.+)$/)) ? ['p', m[1]] : (m = h.match(/^quest-(\d+)$/)) ? ['i', m[1]] : null;
+      const n = r && refName(r[0], r[1]); b.hidden = !n; if (!n) return;
+      b.innerHTML = '+ Citar no chat: <b>' + esc(n) + '</b>';
+      b.onclick = () => { const inp = $('#chattx'); const lab = refName(r[0], r[1]); inp.value = (inp.value && !/\s$/.test(inp.value) ? inp.value + ' ' : inp.value) + '"' + lab + '" '; refs.push([lab, r[0], r[1]]); inp.focus(); };
+    };
+    addEventListener('hashchange', cite); cite(); window._cite = cite;
+    bindTip(); paint(true); if (store.get('mr-chatopen', false)) open(true);
+  }
+  return {recv, build, open};
 })();
 
 // comandos do menu da bandeja
