@@ -18,5 +18,10 @@ contextBridge.exposeInMainWorld('moonDesk', {
   synStart: url => ipcRenderer.send('syn-start', url),
   synStop: () => ipcRenderer.send('syn-stop'),
   onSyn: cb => ipcRenderer.on('syn', (e, d) => cb(d)),
+  ovToggle: () => ipcRenderer.send('ov-toggle'),
+  ovCtl: (c, a) => ipcRenderer.send('ov-ctl', c, a),
+  ovPush: d => ipcRenderer.send('ov-push', d),
+  ovToWin: d => ipcRenderer.send('ov-to-win', d),
+  onOv: cb => ipcRenderer.on('ov-msg', (e, d) => cb(d)),
   onPopCmd: cb => ipcRenderer.on('pop-cmd', (e, c, a) => cb(c, a))
 });

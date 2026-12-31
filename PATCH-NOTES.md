@@ -2,6 +2,13 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 29 · 31/12/2026
+- Builds novas: botão "Criar build" com classe, atributos (com pontos livres), habilidades por classe (puxa os pré-requisitos sozinho), equipamentos com refino e cartas. Cada item e carta mostra onde dropa ou onde fazer a quest, e clicando abre os detalhes.
+- Poste a build para a guild, copie o código para mandar no Discord ou importe a de alguém. As builds de antes ficaram em "Recomendadas".
+- Programa 1.9: chat por cima do jogo (Ctrl+Shift+M ou o botão ⧉ no chat). Dá para mexer a transparência e usar o modo fantasma, em que os cliques passam para o jogo.
+- Campo de nick no topo do guia (fica piscando até você preencher).
+- Som de mensagem nova no chat.
+
 ## Versão 28 · 31/12/2026
 - Programa mais leve: os timers, a agenda e o início só redesenham quando algo muda de verdade (antes refaziam os sprites a cada 5 segundos), e a área de arrastar a janela ficou mais simples.
 

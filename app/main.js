@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, protocol, net, shell, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, protocol, net, shell, nativeImage, screen, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -72,6 +72,7 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  try { globalShortcut.register('CommandOrControl+Shift+M', () => ovToggle()); } catch (e) {}
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
   tray.setToolTip('Moonlight · Guia do MoonRO');
   tray.on('click', () => { hidePop(); showWin(); });
@@ -135,8 +136,39 @@ ipcMain.on('pop-cmd', (e, cmd, arg) => {
   if (cmd === 'startup') { app.setLoginItemSettings({ openAtLogin: !!arg }); return; }
   if (cmd === 'update') { checkUpdate(true); hidePop(); showWin(); return; }
   if (cmd === 'open') { hidePop(); showWin(); }
+  if (cmd === 'overlay') { hidePop(); ovToggle(); return; }
   if (win && !win.isDestroyed()) win.webContents.send('pop-cmd', cmd, arg);
 });
+
+// ---------- chat por cima do jogo (overlay) ----------
+let ov = null, ovClick = false;
+function ovSave() { if (!alive(ov)) return; const c = readCfg(); c.ov = { b: ov.getBounds(), o: ov.getOpacity() }; writeCfg(c); }
+function makeOv() {
+  const c = readCfg().ov || {}; const wa = screen.getPrimaryDisplay().workArea;
+  const b = c.b || { width: 360, height: 440, x: wa.x + wa.width - 380, y: wa.y + wa.height - 470 };
+  ov = new BrowserWindow({ ...b, minWidth: 260, minHeight: 180, frame: false, transparent: true, resizable: true, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, fullscreenable: false, maximizable: false, minimizable: false, backgroundColor: '#00000000', title: 'Chat Moonlight',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false, backgroundThrottling: false } });
+  ov.setAlwaysOnTop(true, 'screen-saver'); ov.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  if (c.o) ov.setOpacity(c.o);
+  ov.loadURL('app://moon/overlay.html');
+  ov.on('moved', ovSave); ov.on('resized', ovSave);
+  ov.on('close', e => { if (!quitting) { e.preventDefault(); ovHide(); } });
+  ov.on('closed', () => { ov = null; });
+}
+function ovState() { const on = alive(ov) && ov.isVisible(); send('ov-msg', { t: 'state', on }); }
+function ovShow(focus) { if (!alive(ov)) makeOv(); ov.showInactive(); if (focus) { ov.focus(); ov.webContents.send('ov-msg', { t: 'focus' }); } ovState(); }
+function ovHide() { if (alive(ov)) ov.hide(); ovState(); }
+function ovToggle() { if (alive(ov) && ov.isVisible()) { if (!ov.isFocused()) { ov.focus(); ov.webContents.send('ov-msg', { t: 'focus' }); } else ovHide(); } else ovShow(true); }
+ipcMain.on('ov-toggle', () => ovToggle());
+ipcMain.on('ov-ctl', (e, cmd, arg) => {
+  if (!alive(ov)) return;
+  if (cmd === 'hide') ovHide();
+  else if (cmd === 'opacity') { ov.setOpacity(Math.min(1, Math.max(0.3, +arg || 1))); ovSave(); }
+  else if (cmd === 'click') { ovClick = !!arg; ov.setIgnoreMouseEvents(ovClick, { forward: true }); }
+  else if (cmd === 'blur') { ov.blur(); }
+});
+ipcMain.on('ov-push', (e, d) => { if (alive(ov) && !ov.webContents.isDestroyed()) ov.webContents.send('ov-msg', d); });
+ipcMain.on('ov-to-win', (e, d) => { if (d && d.t === 'open') showWin(); send('ov-msg', d); });
 
 // ---------- timers da guild (ntfy.sh pelo processo principal, sem CORS) ----------
 const SYN_OK = /^https:\/\/ntfy\.sh\/moonlight-guild-[a-z0-9]+$/;
@@ -205,7 +237,8 @@ app.whenReady().then(() => {
   setInterval(() => checkUpdate(false), 3 * 3600e3);
 });
 
-app.on('before-quit', () => { quitting = true; clearInterval(synTimer); });
+app.on('before-quit', () => { quitting = true; clearInterval(synTimer); ovSave(); });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
 process.on('uncaughtException', e => { try { console.error(e); } catch (er) {} });
 app.on('window-all-closed', () => {});
 

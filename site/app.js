@@ -90,6 +90,7 @@ async function boot() {
   route();
   setInterval(tickAll, 5000); tickAll();
   try { CHAT.build(); } catch (e) { console.error(e); }
+  { const hn = $('#hnick'); if (hn) { const upd = () => hn.parentElement.classList.toggle('need', !SYN.nick()); hn.value = SYN.nick() || ''; upd(); hn.oninput = () => { SYN.setNick(hn.value.trim().slice(0, 24)); upd(); }; } }
   try { SYN.connect(); } catch (e) {}
   loadGifs();
 }
@@ -328,17 +329,17 @@ function timerState(t) {
 let ACTX = null;
 const alarmCfg = () => store.get('mr-alarm', {on: true, vol: 0.7});
 function chime(kind) {
-  const c = alarmCfg(); if (!c.on) return;
+  const c = alarmCfg(); if (!c.on && kind !== 'msg') return;
   try {
     ACTX = ACTX || new (window.AudioContext || window.webkitAudioContext)();
     if (ACTX.state === 'suspended') ACTX.resume();
-    const notes = kind === 'nasceu' ? [[1318.5, 0], [1568, .16], [2093, .32], [1568, .62], [2093, .78], [2637, .94]] : [[1318.5, 0], [987.8, .22]];
-    const out = ACTX.createGain(); out.gain.value = Math.max(0, Math.min(1, c.vol)) * .5; out.connect(ACTX.destination);
+    const notes = kind === 'msg' ? [[1174.7, 0], [1568, .09]] : kind === 'nasceu' ? [[1318.5, 0], [1568, .16], [2093, .32], [1568, .62], [2093, .78], [2637, .94]] : [[1318.5, 0], [987.8, .22]];
+    const out = ACTX.createGain(); out.gain.value = Math.max(0, Math.min(1, c.vol)) * (kind === 'msg' ? .35 : .5); out.connect(ACTX.destination);
     const t0 = ACTX.currentTime + .02;
     for (const [f, t] of notes) for (const [mul, typ, g] of [[1, 'triangle', .9], [2, 'sine', .25]]) {
       const o = ACTX.createOscillator(), e = ACTX.createGain();
       o.type = typ; o.frequency.value = f * mul; o.connect(e); e.connect(out);
-      e.gain.setValueAtTime(0, t0 + t); e.gain.linearRampToValueAtTime(g, t0 + t + .01); e.gain.exponentialRampToValueAtTime(.001, t0 + t + .9);
+      e.gain.setValueAtTime(0, t0 + t); e.gain.linearRampToValueAtTime(g, t0 + t + .01); e.gain.exponentialRampToValueAtTime(.001, t0 + t + (kind === 'msg' ? .35 : .9));
       o.start(t0 + t); o.stop(t0 + t + 1);
     }
   } catch (e) {}
@@ -598,8 +599,8 @@ function paintTimers() {
 
 // Builds
 let curClass = null;
-RENDER.builds = () => {
-  $('#v-builds').innerHTML = `<style>
+function renderRecBuilds() {
+  $('#brec').innerHTML = `<style>
   .bl{display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:start}
   .cls{display:grid;gap:4px;position:sticky;top:130px;max-height:calc(100vh - 150px);overflow:auto}
   .cls button{display:block;text-align:left;padding:9px 12px;border-radius:11px;border:1px solid transparent;background:none;font-weight:700}
@@ -619,6 +620,7 @@ RENDER.builds = () => {
 };
 function pickClass(key, bid) {
   if (!RENDERED.has('builds')) { curClass = key; return; }
+  if (window.BC) BC.tab('rec');
   const c = BUILDS.find(x => x.key === key) || BUILDS[0]; curClass = c.key;
   document.querySelectorAll('#clist button').forEach(b => b.classList.toggle('on', b.dataset.c === c.key));
   const b = c.builds.find(x => x.id === bid) || c.builds[0];
@@ -1040,6 +1042,205 @@ if (window.moonDesk?.onGuideUpdate) {
   window.moonDesk.onAppUpdate(d => { if (appShown) return; appShown = true; showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).</span><a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a><button class="btn sm" id="updx2">Depois</button>`) || ($('#updx2').onclick = () => bar.style.display = 'none'); });
 }
 
+// ---------- criador de builds ----------
+const BC = (() => {
+  let T = null, cur = null, tabNow = 'guild', recDone = false;
+  const STN = ['FOR', 'AGI', 'VIT', 'INT', 'DES', 'SOR'];
+  const SLOTS = [['Topo', 'Topo'], ['Meio', 'Meio'], ['Baixo', 'Baixo'], ['Armadura', 'Armadura'], ['Arma', 'Arma'], ['Escudo', 'Escudo'], ['Capa', 'Capa'], ['Sapato', 'Sapato'], ['Ac1', 'Acessório'], ['Ac2', 'Acessório']];
+  const SN = {Topo: 'Topo', Meio: 'Meio', Baixo: 'Baixo', Armadura: 'Armadura', Arma: 'Arma', Escudo: 'Escudo', Capa: 'Capa', Sapato: 'Sapato', Ac1: 'Acessório 1', Ac2: 'Acessório 2'};
+  const REF = new Set(['Topo', 'Armadura', 'Arma', 'Escudo', 'Capa', 'Sapato']);
+  const CARDLOC = {Topo: 'Topo', Meio: 'Topo', Baixo: 'Topo', Armadura: 'Armadura', Arma: 'Arma', Escudo: 'Escudo', Capa: 'Capa', Sapato: 'Sapato', Ac1: 'Acessório', Ac2: 'Acessório'};
+  const mine = () => store.get('mr-mybuilds', []), saveMine = l => store.set('mr-mybuilds', l);
+  const guild = () => store.get('mr-gbuilds', []), saveGuild = l => store.set('mr-gbuilds', l);
+  const cost = v => Math.floor((v - 1) / 10) + 2;
+  const total = (lv, tr) => { let p = tr ? 100 : 48; for (let l = 1; l < lv; l++) p += Math.floor(l / 5) + 3; return p; };
+  const spent = st => st.reduce((a, v) => { for (let x = 1; x < v; x++) a += cost(x); return a; }, 0);
+  const cls = b => T.cls.find(c => c.n === b.cls) || T.cls[0];
+  const skn = id => T.sk[id] || ('Habilidade ' + id);
+  const uidb = () => Math.random().toString(36).slice(2, 10);
+  async function load() { if (!T) T = await (await fetch('data/skilltree.json')).json(); }
+  const isTwo = i => i && (i.loc || []).includes('Duas mãos');
+  function iref(id, size = 24) { const i = IT.get(+id); if (!i) return '<span class="muted">?</span>'; return `<a class="ref bi" href="#item-${i.id}" data-ref="i:${i.id}">${itSp(i, size)}${esc(i.n)}</a>`; }
+  function where(id) {
+    const i = IT.get(+id); if (!i) return '';
+    const q = i.src.find(x => /quest|troca/i.test(x[0])); if (q) return 'Quest: ' + esc(q[1]) + (q[2] ? ' · ' + esc(q[2]) : '');
+    const dr = (DROPS.get(i.id) || []).filter(([m]) => natural(m).length).sort((a, b) => (a[0].b - b[0].b) || b[1] - a[1]);
+    if (dr.length) { const [m, r] = dr[0]; const mp = natural(m).sort((a, b) => b[1] - a[1])[0]; const w = weak(m)[0]; return `Dropa de <a href="#mob-${m.id}">${esc(m.n)}</a> (${rateTxt(r)})${mp ? ' em ' + esc(mapName(mp[0])) : ''}${w ? ' · fraco a ' + esc(w[0]) : ''}`; }
+    const sh = i.src.find(x => x[0] === 'Loja NPC'); if (sh) return 'Loja: ' + esc(sh[1]) + (sh[2] ? ' · ' + esc(sh[2]) : '');
+    if (i.src[0]) return esc(i.src[0][0] + ': ' + i.src[0][1]);
+    if (i.box.length) return 'Sai de caixa: ' + esc(i.box[0]);
+    return '<span class="muted">Sem fonte conhecida</span>';
+  }
+  // ----- lista -----
+  function shell() {
+    $('#v-builds').innerHTML = `<div class="wrap"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between"><div><h2 class="h2">Builds</h2><p class="lead" style="margin-bottom:0">Monte sua build com atributos, habilidades, equipamentos, refino e cartas, e poste para a guild. Clique em qualquer item ou carta para ver onde dropa.</p></div>
+      <button class="btn pri" id="bnew" style="font-size:18px;padding:12px 20px">+ Criar build</button></div>
+      <div class="bt bctabs" style="margin:18px 0 14px"><button data-t="guild">Da guild</button><button data-t="mine">Minhas</button><button data-t="rec">Recomendadas</button><button data-t="imp">Importar código</button></div>
+      <div id="bmain"></div><div id="brec" hidden></div></div>`;
+    $('#bnew').onclick = () => edit(null);
+    document.querySelectorAll('.bctabs button').forEach(b => b.onclick = () => tab(b.dataset.t));
+  }
+  function tab(t) {
+    tabNow = t; if (!$('#bmain')) return;
+    document.querySelectorAll('.bctabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $('#brec').hidden = t !== 'rec'; $('#bmain').hidden = t === 'rec';
+    if (t === 'rec') { if (!recDone) { recDone = true; renderRecBuilds(); } return; }
+    if (t === 'imp') { $('#bmain').innerHTML = `<div class="card"><p class="small muted" style="margin-top:0">Cole aqui o código de uma build que alguém te mandou (no Discord, por exemplo).</p><textarea id="bimp" rows="4" style="width:100%" placeholder="moonlight-build:..."></textarea><p><button class="btn pri" id="bimpgo">Importar</button></p></div>`;
+      $('#bimpgo').onclick = () => { try { const raw = $('#bimp').value.trim().replace(/^moonlight-build:/, ''); const b = unpack(JSON.parse(decodeURIComponent(escape(atob(raw))))); b.id = uidb(); b.sh = 0; b.u = SYN.uid; b.by = SYN.nick() || ''; const l = mine(); l.unshift(b); saveMine(l); toast('Build importada para Minhas builds.'); tab('mine'); } catch (e) { toast('Código inválido.'); } }; return; }
+    list();
+  }
+  function card(b) { const c = T.cls.find(x => x.n === b.cls); const wep = b.eq.Arma && IT.get(+b.eq.Arma.i);
+    return `<a class="bcard" href="#" data-b="${esc(b.id)}"><div class="bc1"><b>${esc(b.n || 'Sem nome')}</b><span class="chip">${esc(b.cls)}</span></div><div class="small muted">por ${esc(b.by || 'alguém')} · ${b.st.map((v, k) => STN[k] + ' ' + v).join(' · ')}</div>${wep ? `<div class="small" style="margin-top:4px">${itSp(wep, 18)} ${esc(wep.n)}${b.eq.Arma.r ? ' +' + b.eq.Arma.r : ''}</div>` : ''}</a>`; }
+  function list() {
+    const src = tabNow === 'mine' ? mine() : guild().concat(mine().filter(b => b.sh && !guild().some(g => g.id === b.id)));
+    const fc = store.get('mr-bcf', ''), fq = store.get('mr-bcq', '');
+    const L = src.filter(b => (!fc || b.cls === fc) && (!fq || norm(b.n + ' ' + b.by + ' ' + b.cls).includes(norm(fq)))).sort((a, b) => b.t - a.t);
+    $('#bmain').innerHTML = `<div class="filters"><input id="bq" type="search" placeholder="Nome da build ou autor" value="${esc(fq)}"><select id="bcf"><option value="">Todas as classes</option>${T.cls.map(c => `<option ${c.n === fc ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></div>
+      <div class="bgrid">${L.map(card).join('') || `<p class="muted">${tabNow === 'mine' ? 'Você ainda não criou nenhuma build. Clique em "Criar build".' : 'Ninguém postou build ainda. Crie a sua e poste para a guild.'}</p>`}</div>`;
+    $('#bq').oninput = e => { store.set('mr-bcq', e.target.value); const p = e.target.selectionStart; list(); const q = $('#bq'); q.focus(); q.setSelectionRange(p, p); };
+    $('#bcf').onchange = e => { store.set('mr-bcf', e.target.value); list(); };
+    document.querySelectorAll('.bcard').forEach(a => a.onclick = e => { e.preventDefault(); const b = src.find(x => x.id === a.dataset.b); if (b) view(b); });
+  }
+  // ----- ver -----
+  function view(b) {
+    const c = cls(b); const me = b.u === SYN.uid || mine().some(x => x.id === b.id);
+    const tot = total(b.lv, c.tr), sp = spent(b.st);
+    const eqRows = SLOTS.filter(([k]) => b.eq[k] && b.eq[k].i).map(([k]) => { const e = b.eq[k];
+      return `<tr><td class="muted small">${SN[k]}</td><td>${e.r ? `<b class="rfn">+${e.r}</b> ` : ''}${iref(e.i)}<div class="small muted">${where(e.i)}</div>${(e.c || []).filter(Boolean).map(cid => `<div class="bcrd">${iref(cid, 18)} <span class="small muted">${where(cid)}</span></div>`).join('')}</td></tr>`; }).join('');
+    const skT = c.tiers.map(t => { const on = t[2].filter(x => b.sk[x[0]] > 0); if (!on.length) return ''; return `<div class="small" style="margin:8px 0 4px;color:var(--lav);font-weight:700">${esc(t[0])}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${on.map(x => `<span class="chip">${esc(skn(x[0]))} ${b.sk[x[0]]}</span>`).join('')}</div>`; }).join('');
+    openModal(`<div class="bview"><div class="mhead" style="padding:22px 24px 10px"><h2 style="font-size:30px;color:var(--moon)">${esc(b.n || 'Sem nome')}</h2><div class="small muted">${esc(b.cls)}${c.tr ? ' (transclasse)' : ''} · nível ${b.lv} · por ${esc(b.by || 'alguém')}${b.t ? ' · ' + dayTxt(b.t) + ' ' + hhmm(b.t) : ''}</div></div>
+      <div style="padding:0 24px 24px">
+      ${b.nt ? `<div class="card" style="white-space:pre-wrap;margin-bottom:14px">${esc(b.nt)}</div>` : ''}
+      <h3 class="bh">Atributos</h3><div class="stats6">${b.st.map((v, k) => `<div><b>${v}</b><span>${STN[k]}</span></div>`).join('')}</div><p class="small muted">${sp} de ${tot} pontos usados</p>
+      <h3 class="bh">Equipamentos</h3>${eqRows ? `<table class="btab">${eqRows}</table>` : '<p class="muted">Sem equipamentos.</p>'}
+      <h3 class="bh">Habilidades</h3>${skT || '<p class="muted">Sem habilidades marcadas.</p>'}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
+        ${me ? '<button class="btn pri" id="bved">Editar</button>' : '<button class="btn pri" id="bvcp">Copiar para minhas builds</button>'}
+        ${me ? (b.sh ? '<button class="btn" id="bvun">Tirar da guild</button>' : '<button class="btn" id="bvsh">Postar para a guild</button>') : ''}
+        <button class="btn" id="bvcode">Copiar código</button>${me ? '<button class="btn" id="bvdel" style="color:var(--red)">Excluir</button>' : ''}</div></div></div>`);
+    const q = id => document.getElementById(id);
+    if (q('bved')) q('bved').onclick = () => { closeModal(); edit(b); };
+    if (q('bvcp')) q('bvcp').onclick = () => { const nb = JSON.parse(JSON.stringify(b)); nb.id = uidb(); nb.u = SYN.uid; nb.sh = 0; nb.n = b.n + ' (cópia)'; nb.by = SYN.nick() || ''; const l = mine(); l.unshift(nb); saveMine(l); toast('Copiada para Minhas builds.'); closeModal(); tab('mine'); };
+    if (q('bvsh')) q('bvsh').onclick = () => { share(b); closeModal(); };
+    if (q('bvun')) q('bvun').onclick = () => { unshare(b); closeModal(); };
+    if (q('bvdel')) q('bvdel').onclick = () => { if (!confirmDel(b)) return; closeModal(); };
+    q('bvcode').onclick = () => { const code = 'moonlight-build:' + btoa(unescape(encodeURIComponent(JSON.stringify(pack(b))))); navigator.clipboard.writeText(code).then(() => toast('Código copiado. Cole no Discord para quem quiser importar.'), () => toast('Não consegui copiar.')); };
+  }
+  function confirmDel(b) { const del = $('#bvdel'); if (del.dataset.ok !== '1') { del.dataset.ok = '1'; del.textContent = 'Clique de novo para excluir'; return false; }
+    saveMine(mine().filter(x => x.id !== b.id)); if (b.sh) unshare(b, true); toast('Build excluída.'); list(); return true; }
+  // ----- compactar para enviar -----
+  const pack = b => ({i: b.id, n: b.n, c: b.cls, l: b.lv, s: b.st, k: Object.entries(b.sk).filter(([, v]) => v > 0).map(([id, v]) => [+id, v]), e: Object.entries(b.eq).filter(([, e]) => e && e.i).map(([k, e]) => [k, +e.i, e.r || 0, (e.c || []).map(x => +x || 0)]), t: b.nt || ''});
+  function unpack(p) {
+    const b = {id: String(p.i || uidb()).slice(0, 12), n: String(p.n || '').slice(0, 40), cls: String(p.c || ''), lv: Math.min(99, Math.max(1, +p.l || 99)), st: (p.s || []).slice(0, 6).map(v => Math.min(99, Math.max(1, +v || 1))), sk: {}, eq: {}, nt: String(p.t || '').slice(0, 500)};
+    while (b.st.length < 6) b.st.push(1);
+    if (!T.cls.some(c => c.n === b.cls)) throw new Error('classe');
+    for (const [id, v] of p.k || []) if (T.sk[id]) b.sk[+id] = Math.min(10, Math.max(0, +v || 0));
+    for (const [k, i, r, c] of p.e || []) if (SN[k] && IT.has(+i)) b.eq[k] = {i: +i, r: Math.min(10, Math.max(0, +r || 0)), c: (c || []).slice(0, 4).map(x => IT.has(+x) ? +x : 0)};
+    return b;
+  }
+  async function share(b, quiet) {
+    const body = JSON.stringify({k: 'build', u: SYN.uid, by: SYN.nick() || b.by || '', b: pack(b)});
+    if (body.length > 1990) { toast('A build ficou grande demais para enviar. Diminua o texto das notas.'); return; }
+    const ok = await SYN.post(body);
+    if (!ok) { if (!quiet) toast(window.moonDesk ? 'Não consegui postar agora. Confira a internet.' : 'Postar para a guild funciona no programa da Moonlight para PC.'); return; }
+    const l = mine(); const x = l.find(y => y.id === b.id); if (x) { x.sh = 1; x.pt = Date.now(); saveMine(l); }
+    if (!quiet) toast('Build postada para a guild.');
+    if ($('#bmain')) list();
+  }
+  async function unshare(b, quiet) {
+    await SYN.post(JSON.stringify({k: 'bdel', u: SYN.uid, id: b.id}));
+    const l = mine(); const x = l.find(y => y.id === b.id); if (x) { x.sh = 0; saveMine(l); }
+    saveGuild(guild().filter(g => g.id !== b.id)); if (!quiet) toast('Build tirada da guild.'); if ($('#bmain')) list();
+  }
+  async function recv(msg) {
+    try { await load(); } catch (e) { return; }
+    if (msg.k === 'bdel') { const id = String(msg.id || ''); const g = guild(); const x = g.find(b => b.id === id); if (x && x.u === msg.u) { saveGuild(g.filter(b => b.id !== id)); if ($('#bmain') && tabNow === 'guild') list(); } return; }
+    let b; try { b = unpack(msg.b || {}); } catch (e) { return; }
+    b.u = msg.u; b.by = String(msg.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24); b.t = (msg.time || 0) * 1000 || Date.now();
+    if (b.u === SYN.uid) return;
+    const g = guild().filter(x => !(x.id === b.id && x.u === b.u)); g.push(b); saveGuild(g.slice(-300));
+    if ($('#bmain') && tabNow === 'guild') list();
+  }
+  function keepAlive() { for (const b of mine()) if (b.sh && Date.now() - (b.pt || 0) > 10 * 3600e3) share(b, true); }
+  // ----- editor -----
+  async function edit(b0) {
+    await load();
+    const b = b0 ? JSON.parse(JSON.stringify(b0)) : {id: uidb(), n: '', cls: T.cls[13].n, lv: 99, st: [1, 1, 1, 1, 1, 1], sk: {}, eq: {}, nt: '', by: SYN.nick() || '', u: SYN.uid};
+    cur = b;
+    $('#bmain').hidden = false; $('#brec').hidden = true; document.querySelectorAll('.bctabs button').forEach(x => x.classList.remove('on'));
+    $('#bmain').innerHTML = `<div class="card bed">
+      <div class="cg"><label>Nome da build<input id="ben" maxlength="40" value="${esc(b.n)}" placeholder="Ex.: Tyr de grind"></label><label>Classe<select id="becl">${T.cls.map(c => `<option ${c.n === b.cls ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label><label>Nível de base<input id="belv" type="number" min="1" max="99" value="${b.lv}"></label><label>Seu nick<input id="beby" maxlength="24" value="${esc(b.by || SYN.nick() || '')}"></label></div>
+      <h3 class="bh">Atributos <span class="small muted" id="bpts"></span></h3><div class="srow" id="best"></div>
+      <h3 class="bh">Equipamentos</h3><p class="small muted" style="margin-top:-4px">Digite para buscar. Clique no nome do item para ver onde dropa ou onde fazer a quest.</p><div id="beeq"></div>
+      <h3 class="bh">Habilidades</h3><div id="besk"></div>
+      <h3 class="bh">Como jogar (opcional)</h3><textarea id="bent" rows="4" maxlength="500" style="width:100%" placeholder="Onde upar, rotação de skills, dicas...">${esc(b.nt || '')}</textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px"><button class="btn pri" id="besv">Salvar</button><button class="btn pri" id="besh">Salvar e postar para a guild</button><button class="btn" id="bex">Cancelar</button></div></div>`;
+    $('#ben').oninput = e => b.n = e.target.value; $('#bent').oninput = e => b.nt = e.target.value; $('#beby').oninput = e => { b.by = e.target.value.trim(); SYN.setNick(b.by); };
+    $('#belv').oninput = e => { b.lv = Math.min(99, Math.max(1, +e.target.value || 1)); paintSt(); };
+    $('#becl').onchange = e => { b.cls = e.target.value; const ok = new Set(cls(b).tiers.flatMap(t => t[2].map(x => x[0]))); for (const id in b.sk) if (!ok.has(+id)) delete b.sk[id]; paintSt(); paintSk(); };
+    const saveB = () => { b.n = b.n.trim() || 'Build de ' + b.cls; b.t = Date.now(); const l = mine().filter(x => x.id !== b.id); l.unshift(b); saveMine(l); return b; };
+    $('#besv').onclick = () => { saveB(); if (b.sh) share(b, true); toast('Build salva.'); tab('mine'); view(b); };
+    $('#besh').onclick = async () => { saveB(); await share(b); tab('guild'); };
+    $('#bex').onclick = () => tab(tabNow);
+    paintSt(); paintEq(); paintSk(); scrollTo(0, $('#bmain').offsetTop - 140);
+  }
+  function paintSt() {
+    const b = cur, c = cls(b), tot = total(b.lv, c.tr), sp = spent(b.st), left = tot - sp;
+    $('#bpts').innerHTML = `· <b style="color:${left < 0 ? 'var(--red)' : 'var(--moon)'}">${left}</b> pontos livres de ${tot}${c.tr ? ' (transclasse)' : ''}`;
+    $('#best').innerHTML = STN.map((n, k) => `<div class="sbox"><b>${n}</b><div class="sctl"><button data-s="${k}" data-d="-10">«</button><button data-s="${k}" data-d="-1">–</button><input data-s="${k}" type="number" min="1" max="99" value="${b.st[k]}"><button data-s="${k}" data-d="1">+</button><button data-s="${k}" data-d="10">»</button></div><span class="small muted">próximo: ${b.st[k] < 99 ? cost(b.st[k]) : '-'} pts</span></div>`).join('');
+    const setV = (k, v) => { b.st[k] = Math.min(99, Math.max(1, v)); paintSt(); };
+    $('#best').querySelectorAll('button').forEach(x => x.onclick = () => { const k = +x.dataset.s, d = +x.dataset.d; if (d > 0) { let v = b.st[k]; for (let i = 0; i < d && v < 99; i++) { const free = total(b.lv, c.tr) - spent(b.st.map((y, j) => j === k ? v : y)); if (cost(v) > free) break; v++; } setV(k, v); } else setV(k, b.st[k] + d); });
+    $('#best').querySelectorAll('input').forEach(x => x.onchange = () => setV(+x.dataset.s, +x.value || 1));
+  }
+  function picker(el, items, onPick, ph) {
+    el.innerHTML = `<input placeholder="${esc(ph)}" autocomplete="off"><div class="psug" hidden></div>`;
+    const inp = el.querySelector('input'), box = el.querySelector('.psug'); let L = [], k = 0;
+    const draw = () => { const t = norm(inp.value.trim()); if (t.length < 2 && !/^\d+$/.test(t)) { box.hidden = true; return; }
+      L = items().filter(i => norm(i.n).includes(t) || String(i.id) === t).sort((a, c) => (norm(a.n).startsWith(t) ? 0 : 1) - (norm(c.n).startsWith(t) ? 0 : 1) || a.n.length - c.n.length).slice(0, 10); k = 0;
+      box.innerHTML = L.map((i, j) => `<div class="cs${j ? '' : ' on'}" data-j="${j}">${itSp(i, 24)}<span class="n">${esc(i.n)}</span><span class="ty">${i.sl ? i.sl + ' slot' + (i.sl > 1 ? 's' : '') : ''}</span></div>`).join('') || '<div class="cs muted">Nada encontrado</div>'; box.hidden = false;
+      box.querySelectorAll('[data-j]').forEach(d => d.onmousedown = e => { e.preventDefault(); onPick(L[+d.dataset.j]); }); };
+    inp.oninput = draw; inp.onfocus = draw; inp.onblur = () => setTimeout(() => box.hidden = true, 150);
+    inp.onkeydown = e => { if (box.hidden || !L.length) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); k = (k + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; box.querySelectorAll('[data-j]').forEach((d, j) => d.classList.toggle('on', j === k)); } else if (e.key === 'Enter') { e.preventDefault(); onPick(L[k]); } };
+  }
+  let EQL = null;
+  const eqFor = slot => { if (!EQL) EQL = ITEMS.filter(i => (i.t === 'Equipamento' || i.t === 'Arma') && (i.loc || []).length);
+    const loc = SLOTS.find(s => s[0] === slot)[1]; return EQL.filter(i => slot === 'Arma' ? i.loc.includes('Arma') || i.loc.includes('Duas mãos') : i.loc.includes(loc)); };
+  const cardsFor = slot => ITEMS.filter(i => i.t === 'Carta' && (i.loc || []).includes(CARDLOC[slot]));
+  function paintEq() {
+    const b = cur; const box = $('#beeq'); const two = isTwo(IT.get(+(b.eq.Arma || {}).i));
+    const top = IT.get(+(b.eq.Topo || {}).i), mid = IT.get(+(b.eq.Meio || {}).i);
+    const busy = {Escudo: two ? 'Arma de duas mãos' : '', Meio: top && top.loc.includes('Meio') ? 'Ocupado pelo item do topo' : '', Baixo: (top && top.loc.includes('Baixo')) || (mid && mid.loc.includes('Baixo')) ? 'Ocupado por outro chapéu' : ''};
+    box.innerHTML = SLOTS.map(([k]) => { const e = b.eq[k]; const i = e && IT.get(+e.i);
+      if (busy[k]) return `<div class="eqr"><span class="eqs">${SN[k]}</span><span class="muted small">${busy[k]}</span></div>`;
+      if (!i) return `<div class="eqr"><span class="eqs">${SN[k]}</span><div class="pick" data-pk="${k}"></div></div>`;
+      return `<div class="eqr"><span class="eqs">${SN[k]}</span><div class="eqi">${REF.has(k) ? `<select data-rf="${k}">${Array.from({length: 11}, (_, r) => `<option value="${r}" ${r === (e.r || 0) ? 'selected' : ''}>+${r}</option>`).join('')}</select>` : ''}${iref(i.id)}<button class="btn sm" data-rm="${k}">Trocar</button>
+        <div class="small muted" style="flex-basis:100%">${where(i.id)}</div>
+        ${Array.from({length: Math.min(4, +i.sl || 0)}, (_, s) => { const cid = (e.c || [])[s]; return `<div class="crow">${cid ? `${iref(cid, 18)} <button class="lnk" data-cr="${k}:${s}">remover</button> <span class="small muted">${where(cid)}</span>` : `<div class="pick" data-pc="${k}:${s}"></div>`}</div>`; }).join('')}</div></div>`; }).join('');
+    box.querySelectorAll('[data-pk]').forEach(el => { const k = el.dataset.pk; picker(el, () => eqFor(k), i => { b.eq[k] = {i: i.id, r: 0, c: []}; if (k === 'Arma' && isTwo(i)) delete b.eq.Escudo; paintEq(); }, 'Buscar item para ' + SN[k]); });
+    box.querySelectorAll('[data-pc]').forEach(el => { const [k, s] = el.dataset.pc.split(':'); picker(el, () => cardsFor(k), i => { const e = b.eq[k]; e.c = e.c || []; e.c[+s] = i.id; paintEq(); }, 'Carta (slot ' + (+s + 1) + ')'); });
+    box.querySelectorAll('[data-rf]').forEach(el => el.onchange = () => { b.eq[el.dataset.rf].r = +el.value; });
+    box.querySelectorAll('[data-rm]').forEach(el => el.onclick = () => { delete b.eq[el.dataset.rm]; paintEq(); });
+    box.querySelectorAll('[data-cr]').forEach(el => el.onclick = () => { const [k, s] = el.dataset.cr.split(':'); b.eq[k].c[+s] = 0; paintEq(); });
+  }
+  function paintSk() {
+    const b = cur, c = cls(b); const all = c.tiers.flatMap(t => t[2]); const by = new Map(all.map(x => [x[0], x]));
+    const raise = (id, lv) => { const x = by.get(id); if (!x) return; b.sk[id] = Math.max(b.sk[id] || 0, lv); for (const [rid, rl] of x[2]) raise(rid, rl); };
+    const fix = () => { let ch = true; while (ch) { ch = false; for (const x of all) if ((b.sk[x[0]] || 0) > 0 && x[2].some(([rid, rl]) => (b.sk[rid] || 0) < rl)) { b.sk[x[0]] = 0; ch = true; } } };
+    $('#besk').innerHTML = c.tiers.map((t, ti) => { const used = t[2].reduce((a, x) => a + (b.sk[x[0]] || 0), 0) - (ti === 0 ? 0 : 0);
+      return `<div class="sktier"><div class="skh"><b>${esc(t[0])}</b><span class="${used > t[1] ? 'bad' : ''}">${used} / ${t[1]} pontos</span></div><div class="skg">${t[2].map(x => { const lv = b.sk[x[0]] || 0; const reqs = x[2].map(([rid, rl]) => skn(rid) + ' ' + rl).join(', ');
+        return `<label class="sk${lv ? ' on' : ''}" title="${reqs ? 'Precisa: ' + esc(reqs) : ''}"><span>${esc(skn(x[0]))}</span><select data-sk="${x[0]}">${Array.from({length: x[1] + 1}, (_, l) => `<option value="${l}" ${l === lv ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`; }).join('')}</div></div>`; }).join('');
+    $('#besk').querySelectorAll('[data-sk]').forEach(el => el.onchange = () => { const id = +el.dataset.sk, lv = +el.value; if (lv > 0) raise(id, lv); b.sk[id] = lv; fix(); paintSk(); });
+  }
+  RENDER.builds = async () => {
+    shell(); $('#bmain').innerHTML = '<p class="muted">Carregando...</p>';
+    try { await load(); } catch (e) { $('#bmain').innerHTML = '<p class="muted">Não consegui carregar as habilidades.</p>'; return; }
+    tab(curClass ? 'rec' : tabNow); if (curClass) pickClass(curClass);
+  };
+  setTimeout(keepAlive, 20000); setInterval(keepAlive, 3600e3);
+  return {recv, tab, edit};
+})();
+window.BC = BC;
+
 // ---------- timers compartilhados da guild (ntfy.sh, guarda 12h) ----------
 const SYN = (() => {
   const TOPIC = 'moonlight-guild-d8340048c635e535', URL0 = 'https://ntfy.sh/' + TOPIC;
@@ -1053,6 +1254,7 @@ const SYN = (() => {
   function apply(msg) {
     if (!msg || seen.has(msg.mid)) return; seen.add(msg.mid); store.set('mr-synseen', [...seen].slice(-300));
     if (msg.k === 'chat') { CHAT.recv(msg); return; }
+    if (msg.k === 'build' || msg.k === 'bdel') { BC.recv(msg); return; }
     const d0 = msg.d; if (!d0 || typeof d0 !== 'object') return;
     const m = MB.get(+d0.id); if (!m || !m.b) return;
     const spot = natural(m).find(x => x[0] === d0.map && x[2] >= 10); if (!spot) return;
@@ -1105,14 +1307,15 @@ const SYN = (() => {
     const on = document.getElementById('synon'), nk = document.getElementById('synnick'); if (!on || on.dataset.b) return; on.dataset.b = 1;
     const c = cfg(); on.checked = c.on; nk.value = c.nick || '';
     on.onchange = () => { const c = cfg(); c.on = on.checked; store.set('mr-sync', c); connect(); };
-    nk.oninput = () => { const c = cfg(); c.nick = nk.value.trim().slice(0, 24); store.set('mr-sync', c); };
+    nk.oninput = () => SYN.setNick(nk.value.trim().slice(0, 24));
     if (status !== 'desligado') setSt(status);
   }
-  return {uid, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); const el = document.getElementById('synnick'); if (el) el.value = n; }};
+  return {uid, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); }};
 })();
 
 // ---------- chat da guild (janela flutuante) ----------
 const CHAT = (() => {
+  let OVON = false;
   let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0; let refs = []; let sug = []; let sugK = 0;
   const now0 = Date.now();
   const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 600);
@@ -1126,11 +1329,14 @@ const CHAT = (() => {
     return `<a class="ref" href="${href}" data-ref="${k}:${esc(v)}">${ic}${esc(n)}</a>`;
   };
   const render = tx => esc(tx).replace(/\{([imp]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
+  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${render(m.tx)}</div></div>`).join('')
+      : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
+    const html = logHtml();
+    if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'log', html});
     const el = $('#chatlog'); if (!el) return;
     const atEnd = stick || el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    el.innerHTML = L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div><div class="tx">${render(m.tx)}</div></div>`).join('')
-      : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
+    el.innerHTML = html;
     if (atEnd) el.scrollTop = el.scrollHeight;
   }
   const isOpen = () => document.body.classList.contains('chaton');
@@ -1146,9 +1352,10 @@ const CHAT = (() => {
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
     L.push({mid: msg.mid, by, tx, t, me}); L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); store.set('mr-chat', L);
-    if (!me && t > now0 - 5000 && (!isOpen() || document.hidden)) {
+    if (!me && t > now0 - 5000) {
       if (!isOpen()) { unread++; badge(); }
-      if (window.moonDesk && store.get('mr-chatnot', true)) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.replace(/\{([imp]):([^}]+)\}/g, (_, k, v) => refName(k, v) || v).slice(0, 120)}`);
+      if (store.get('mr-chatnot', true)) chime('msg');
+      if (window.moonDesk && store.get('mr-chatnot', true) && (!isOpen() || document.hidden) && !OVON) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.replace(/\{([imp]):([^}]+)\}/g, (_, k, v) => refName(k, v) || v).slice(0, 120)}`);
     }
     paint();
   }
@@ -1160,15 +1367,20 @@ const CHAT = (() => {
     const term = before.slice(q + 1); if (term.length < 2 || term.length > 40) return null;
     return {q, term, pos};
   }
-  function suggest() {
-    const box = $('#csug'); const x = query(); if (!x) { box.hidden = true; sug = []; return; }
-    const t = norm(x.term); const out = [];
+  function findRefs(term) {
+    const t = norm(term); const out = [];
     const score = n => { const a = norm(n); return a.startsWith(t) ? 0 : a.includes(t) ? 1 : 9; };
     for (const i of ITEMS) { const sc = score(i.n); if (sc < 9) out.push([sc, 0, 'i', +i.id, i.n]); }
     for (const m of MOBS) { const sc = score(m.n); if (sc < 9) out.push([sc, m.b === 2 ? -1 : 1, 'm', +m.id, m.n]); }
     for (const c in MAPS) { const sc = Math.min(score(MAPS[c]), norm(c).startsWith(t) ? 0 : 9); if (sc < 9 && ONMAP.has(c)) out.push([sc, 2, 'p', c, MAPS[c] + ' (' + c + ')']); }
     out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[4].length - b[4].length);
-    sug = out.slice(0, 8); sugK = 0;
+    return out.slice(0, 8);
+  }
+  const sugIcon = r => r[2] === 'i' ? itSp(IT.get(r[3]), 24) : r[2] === 'm' ? mobSp({...MB.get(r[3]), g: null}, 24) : '<span class="rk big">⌖</span>';
+  const sugType = r => r[2] === 'i' ? esc((IT.get(r[3]) || {}).t || 'Item') : r[2] === 'm' ? ((MB.get(r[3]) || {}).b === 2 ? 'MVP' : 'Monstro') : 'Mapa';
+  function suggest() {
+    const box = $('#csug'); const x = query(); if (!x) { box.hidden = true; sug = []; return; }
+    sug = findRefs(x.term); sugK = 0;
     if (!sug.length) { box.hidden = true; return; }
     box.innerHTML = sug.map((r, k) => `<div class="cs${k === 0 ? ' on' : ''}" data-k="${k}">${r[2] === 'i' ? itSp(IT.get(r[3]), 24) : r[2] === 'm' ? mobSp({...MB.get(r[3]), g: null}, 28) : '<span class="rk big">⌖</span>'}<span class="n">${esc(r[4])}</span><span class="ty">${r[2] === 'i' ? esc((IT.get(r[3]) || {}).t || 'Item') : r[2] === 'm' ? ((MB.get(r[3]) || {}).b === 2 ? 'MVP' : 'Monstro') : 'Mapa'}</span></div>`).join('');
     box.hidden = false;
@@ -1185,14 +1397,15 @@ const CHAT = (() => {
     for (const [label, k, v] of refs) tx = tx.split('"' + label + '"').join('{' + k + ':' + v + '}');
     return tx;
   }
-  async function send() {
-    const inp = $('#chattx'); const raw = clean(inp.value).trim(); if (!raw) return;
+  async function send(fromOv) {
+    const inp = $('#chattx'); const raw = clean(fromOv ? fromOv.raw : inp.value).trim(); if (!raw) return;
+    if (fromOv) for (const r of (fromOv.refs || []).slice(0, 20)) if (Array.isArray(r) && refName(r[1], r[2])) refs.push([String(r[0]), r[1], String(r[2])]);
     if (!window.moonDesk) { toast('O chat funciona no programa da Moonlight para PC.'); return; }
     if (!SYN.nick()) { toast('Coloque seu nick antes de mandar mensagem.'); $('#chatnick').focus(); return; }
     if (Date.now() - lastSend < 1500) return; lastSend = Date.now();
-    const tx = encode(raw); inp.value = ''; refs = []; $('#csug').hidden = true;
+    const tx = encode(raw); if (!fromOv) inp.value = ''; refs = []; $('#csug').hidden = true;
     const ok = await SYN.post(JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx}));
-    if (!ok) { inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
+    if (!ok) { if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
   }
   // tooltip das marcações
   function tipHtml(k, v) {
@@ -1220,14 +1433,23 @@ const CHAT = (() => {
   }
   function build() {
     const w = document.createElement('div'); w.id = 'chatw';
-    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Notificar mensagens novas"><input type="checkbox" id="chatnot"> 🔔</label><button id="chatx" title="Minimizar">–</button></div>
+    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo (Ctrl+Shift+M)">⧉</button>' : ''}<button id="chatx" title="Minimizar">–</button></div>
       <div class="chatlog" id="chatlog"></div><div id="csug" hidden></div><button id="ccite" hidden></button>
       <div class="chatin"><input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Mensagem ( " marca item, bicho ou mapa)' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
     document.body.append(w);
     $('#chatnick').oninput = e => SYN.setNick(e.target.value.trim().slice(0, 24));
     $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
-    $('#chatx').onclick = () => open(false); $('#copen').onclick = () => open(!isOpen());
-    $('#chatgo').onclick = send;
+    $('#chatx').onclick = () => open(false);
+    if ($('#chatov')) $('#chatov').onclick = () => window.moonDesk.ovToggle();
+    if (window.moonDesk?.onOv) window.moonDesk.onOv(d => {
+      if (d.t === 'state') { OVON = !!d.on; return; }
+      if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); return; }
+      if (d.t === 'send') { if (!SYN.nick()) { window.moonDesk.ovPush({t: 'log', html: logHtml() + '<div class="cm sys" style="color:#ff7a8a">Coloque seu nick no campo do topo antes de mandar.</div>'}); return; } send({raw: String(d.raw || ''), refs: d.refs}); return; }
+      if (d.t === 'nick') { SYN.setNick(String(d.nick || '').slice(0, 24)); return; }
+      if (d.t === 'open') { const h = String(d.href || ''); if (/^#(item|mob|mapa)-/.test(h)) location.hash = h; return; }
+      if (d.t === 'sug') { const list = findRefs(String(d.term || '')).map(r => ({k: r[2], v: String(r[3]), lb: refName(r[2], r[3]), ty: sugType(r), ic: sugIcon(r)})); window.moonDesk.ovPush({t: 'sug', list}); }
+    }); $('#copen').onclick = () => open(!isOpen());
+    $('#chatgo').onclick = () => send();
     const inp = $('#chattx');
     inp.addEventListener('input', suggest); inp.addEventListener('click', suggest);
     inp.addEventListener('keydown', e => {
