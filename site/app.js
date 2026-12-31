@@ -955,18 +955,18 @@ RENDER.quests = () => {
   @media(hover:none){.qc .ov{display:none}}
   </style><div class="wrap"><h2 class="h2">Quests</h2><p class="lead">Passe o mouse para ver o efeito e o que precisa. Clique para abrir a quest com cada material, onde dropa, o mapa e a fraqueza do bicho.</p>
   <div class="qtabs" id="qtabs">${QUESTS.cats.map(c => `<button class="btn sm" data-c="${c.k}">${esc(c.t)} <span style="opacity:.7">${c.q.length}</span></button>`).join('')}</div>
-  <div class="filters"><input id="qq" type="search" placeholder="Buscar item ou material em todas as quests" value="${esc(f.q)}" aria-label="Buscar quest"></div>
+  <div class="filters"><input id="qq" type="search" placeholder="Buscar item, material ou ID (ex.: 5013) em todas as quests" value="${esc(f.q)}" aria-label="Buscar quest"></div>
   <p class="small muted" style="margin:0 0 10px">Dica: Ctrl + rodinha do mouse aumenta ou diminui os cards. Ctrl + 0 volta ao normal.</p><div class="qg" id="qlist"></div></div>`;
   let cur = QUESTS.cats.some(c => c.k === f.c) ? f.c : QUESTS.cats[0].k;
   const draw = () => {
     const q = norm($('#qq').value); store.set('mr-fq', {c: cur, q: $('#qq').value});
     document.querySelectorAll('#qtabs button').forEach(b => b.classList.toggle('pri', b.dataset.c === cur && !q));
     let L = q ? QUESTS.cats.flatMap(c => c.q) : QUESTS.cats.find(c => c.k === cur).q;
-    if (q) L = L.filter(x => { const i = IT.get(x.id); return i && (norm(i.n).includes(q) || x.m.some(([id]) => norm(IT.get(id)?.n).includes(q))); });
+    if (q) { const qid = /^#?\d+$/.test(q) ? +q.replace('#', '') : 0; L = L.filter(x => { const i = IT.get(x.id); return i && (qid ? +x.id === qid || x.m.some(([id]) => +id === qid) : norm(i.n).includes(q) || x.m.some(([id]) => norm(IT.get(id)?.n).includes(q))); }); }
     const seen = new Set(); L = L.filter(x => !seen.has(x.id) && seen.add(x.id));
     $('#qlist').innerHTML = L.map(x => { const i = IT.get(x.id); if (!i) return '';
       const lines = i.d.split('\n').filter(l => l.trim() && !/^(Tipo|Classe|Peso|Defesa|Equipa em|Nível|Classes|Combina|Força de Ataque|Ataque|Slots?|Este item)\b/i.test(l)); const eff = lines.filter(l => /\d|%/.test(l)); const fx = (eff.length ? eff : lines).slice(0, 4).join('\n');
-      return `<a class="qc" href="#quest-${i.id}"><div class="ph">${artImg(i, 140)}</div><div class="nm">${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</div>
+      return `<a class="qc" href="#quest-${i.id}"><div class="ph">${artImg(i, 140)}</div><div class="nm">${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''} <span class="qid">#${i.id}</span></div>
        <div class="ov"><div class="hd"><span>${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</span><span>#${i.id}</span></div><div class="bd2">${itSp(i, 32)}<div class="fx">${esc(fx)}</div></div><div class="lb">Precisa</div><div class="mm">${x.m.map(([id, c]) => { const y = IT.get(id); return y ? `<span>${itSp(y)}${fmt(c)}× ${esc(y.n)}</span>` : ''; }).join('')}${x.z ? `<span>${fmt(x.z)}z</span>` : ''}</div><div class="np">${esc(x.npc)} ${esc(x.nv)}</div></div></a>`; }).join('') || '<p class="muted">Nada encontrado.</p>';
   };
   document.querySelectorAll('#qtabs button').forEach(b => b.onclick = () => { cur = b.dataset.c; $('#qq').value = ''; draw(); });

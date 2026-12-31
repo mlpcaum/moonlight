@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 44 · 31/12/2026
+- Quests: busca pelo ID do item (ex.: 5137 ou #5137), procurando em todas as categorias. O ID também aparece em cada card.
+
 ## Versão 43 · 31/12/2026
 - Chat por cima do jogo com a lista de quem está online. Clique no ● com o número para mostrar ou esconder.
 
