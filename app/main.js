@@ -9,6 +9,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 const REPO = 'mlpcaum/moonlight';
+const RAW = `https://raw.githubusercontent.com/${REPO}/atualizacao`;
 const BUNDLED = path.join(__dirname, 'site');
 const readVer = dir => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'versao.json'), 'utf8')).v || 0; } catch (e) { return 0; } };
 const CFG0 = () => path.join(app.getPath('userData'), 'config.json');
@@ -114,14 +115,14 @@ function unpack(buf, dest) {
 }
 async function checkUpdate(manual) {
   try {
-    const r = await net.fetch(`https://github.com/${REPO}/releases/latest/download/versao.json`, { cache: 'no-store' });
+    const r = await net.fetch(`${RAW}/versao.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const info = await r.json();
     const cur = pending ? pending.v : readVer(SITE);
-    if (info.app && cmpVer(info.app, app.getVersion()) > 0) send('app-update', { app: info.app, url: `https://github.com/${REPO}/releases/latest` });
+    if (info.app && cmpVer(info.app, app.getVersion()) > 0) send('app-update', { app: info.app, url: `https://github.com/${REPO}/raw/atualizacao/Moonlight-Setup.exe` });
     if (!(info.v > cur)) { if (manual) send('guide-update', { state: 'ok', v: cur }); return; }
     send('guide-update', { state: 'baixando', v: info.v });
-    const z = await net.fetch(`https://github.com/${REPO}/releases/latest/download/guia.pack`, { cache: 'no-store' });
+    const z = await net.fetch(`${RAW}/guia.pack?v=${info.v}`, { cache: 'no-store' });
     if (!z.ok) throw new Error('HTTP ' + z.status);
     const buf = Buffer.from(await z.arrayBuffer());
     const dest = path.join(app.getPath('userData'), 'guia-' + info.v);
