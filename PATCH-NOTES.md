@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 30 · 31/12/2026
+- MVPs e timers: abas MVPs, Mini-chefes, Mini-chefes importantes e Todos. Os mini-chefes também têm timer e botão "Morreu agora"; os importantes (cartas e itens usados nas builds, como Angeling, Ghostring, Eclipse, Mastering e Mysteltainn) ganham ★ e aparecem primeiro.
+
 ## Versão 29 · 31/12/2026
 - Builds novas: botão "Criar build" com classe, atributos (com pontos livres), habilidades por classe (puxa os pré-requisitos sozinho), equipamentos com refino e cartas. Cada item e carta mostra onde dropa ou onde fazer a quest, e clicando abre os detalhes.
 - Poste a build para a guild, copie o código para mandar no Discord ou importe a de alguém. As builds de antes ficaram em "Recomendadas".
