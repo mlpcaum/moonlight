@@ -87,7 +87,7 @@ async function boot() {
   $('#loading').remove();
   buildIndex();
   route();
-  setInterval(tickAll, 15000); tickAll();
+  setInterval(tickAll, 5000); tickAll();
   loadGifs();
 }
 
@@ -189,7 +189,7 @@ function openItem(i) {
   }).join('');
   const src = i.src.map(s => `<div class="r" style="display:block"><b>${esc(s[0])}</b>${s[1] ? ' · ' + esc(s[1]) : ''} ${s[2] ? `<span class="muted small">${esc(s[2])}</span>` : ''}${s[3] ? `<div class="small muted">${esc(s[3])}</div>` : ''}${s[4] ? `<div class="small">${fmt(s[4])} zeny</div>` : ''}${s[5].length ? `<div class="mat">${s[5].map(([id, c]) => { const x = IT.get(id); return x ? `<a href="#item-${id}">${itSp(x)}${c}× ${esc(x.n)}</a>` : ''; }).join('')}</div>` : ''}</div>`).join('');
   const used = [...(USED.get(i.id) || [])].map(id => IT.get(id)).filter(Boolean).slice(0, 30);
-  const facts = [i.t, i.st, i.loc.join(', '), i.sl ? i.sl + ' slot' + (i.sl > 1 ? 's' : '') : '', i.a ? 'ATQ ' + i.a : '', i.m ? 'ATQM ' + i.m : '', i.df ? 'DEF ' + i.df : '', i.wl ? 'Arma nv ' + i.wl : '', i.lv ? 'Nível ' + i.lv : '', i.w ? 'Peso ' + i.w : ''].filter(Boolean);
+  const facts = ['#' + i.id, i.t, i.st, i.loc.join(', '), i.sl ? i.sl + ' slot' + (i.sl > 1 ? 's' : '') : '', i.a ? 'ATQ ' + i.a : '', i.m ? 'ATQM ' + i.m : '', i.df ? 'DEF ' + i.df : '', i.wl ? 'Arma nv ' + i.wl : '', i.lv ? 'Nível ' + i.lv : '', i.w ? 'Peso ' + i.w : ''].filter(Boolean);
   openModal(MCSS + `<div class="mh">${itSp(i, 72)}<div><h2>${esc(i.n)}</h2><div class="chips">${facts.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div></div></div>
   <div class="mb">
    ${QUESTS.cats.some(c => c.q.some(q => q.id === i.id)) ? `<div><a class="btn pri" href="#quest-${i.id}">Ver a quest deste item</a></div>` : ''}
@@ -226,6 +226,7 @@ function search(q) {
   const n = norm(q).trim();
   if (n.length < 2) { $('#sres').classList.remove('on'); return; }
   const words = n.split(/\s+/);
+  if (/^\d+$/.test(n)) { const id = +n; hits = []; if (IT.has(id)) hits.push(IDX.find(e => e.h.endsWith('-' + id) && e.t !== 'Monstro' && e.t !== 'MVP')); if (MB.has(id)) hits.push(IDX.find(e => e.h === '#mob-' + id)); hits = hits.filter(Boolean); sel = -1; $('#sres').innerHTML = hits.length ? hits.map((e, k) => `<a href="${e.h}" data-k="${k}">${e.sp()}<span>${esc(e.l)}</span><em>${esc(e.t)}<br>#${id}</em></a>`).join('') : '<a>Nenhum item ou monstro com esse ID.</a>'; $('#sres').classList.add('on'); return; }
   hits = IDX.filter(e => words.every(w => e.k.includes(w))).map(e => ({e, sc: (e.k.startsWith(n) ? 10 : 0) + (norm(e.l) === n ? 20 : 0) + e.w - e.l.length / 60})).sort((a, b) => b.sc - a.sc).slice(0, 40).map(x => x.e);
   sel = -1;
   $('#sres').innerHTML = hits.length ? hits.map((e, k) => `<a href="${e.h}" data-k="${k}">${e.sp()}<span>${esc(e.l)}</span><em>${esc(e.t)}<br>${esc(e.s)}</em></a>`).join('') : '<a>Nada encontrado.</a>';
@@ -317,16 +318,38 @@ function timerState(t) {
   return now < a ? {k: 0, txt: 'nasce em ' + dur(a - now), a, b} : now < b ? {k: 1, txt: 'janela aberta, até ' + dur(b - now), a, b} : {k: 2, txt: 'já nasceu (há ' + dur(now - b) + ')', a, b};
 }
 
+// ---------- alarme sonoro ----------
+let ACTX = null;
+const alarmCfg = () => store.get('mr-alarm', {on: true, vol: 0.7});
+function chime(kind) {
+  const c = alarmCfg(); if (!c.on) return;
+  try {
+    ACTX = ACTX || new (window.AudioContext || window.webkitAudioContext)();
+    if (ACTX.state === 'suspended') ACTX.resume();
+    const notes = kind === 'nasceu' ? [[1318.5, 0], [1568, .16], [2093, .32], [1568, .62], [2093, .78], [2637, .94]] : [[1318.5, 0], [987.8, .22]];
+    const out = ACTX.createGain(); out.gain.value = Math.max(0, Math.min(1, c.vol)) * .5; out.connect(ACTX.destination);
+    const t0 = ACTX.currentTime + .02;
+    for (const [f, t] of notes) for (const [mul, typ, g] of [[1, 'triangle', .9], [2, 'sine', .25]]) {
+      const o = ACTX.createOscillator(), e = ACTX.createGain();
+      o.type = typ; o.frequency.value = f * mul; o.connect(e); e.connect(out);
+      e.gain.setValueAtTime(0, t0 + t); e.gain.linearRampToValueAtTime(g, t0 + t + .01); e.gain.exponentialRampToValueAtTime(.001, t0 + t + .9);
+      o.start(t0 + t); o.stop(t0 + t + 1);
+    }
+  } catch (e) {}
+}
+addEventListener('pointerdown', () => { try { ACTX = ACTX || new (window.AudioContext || window.webkitAudioContext)(); ACTX.resume(); } catch (e) {} }, {once: true});
+
 // ---------- avisos ----------
 let DESK = null;
 const SENT = new Set(store.get('mr-sent', []));
 function toast(text) { const d = document.createElement('div'); d.textContent = text; $('#toast').append(d); setTimeout(() => d.remove(), 9000); }
 function notifyOnce(key, text) {
-  if (SENT.has(key)) return; SENT.add(key); store.set('mr-sent', [...SENT].slice(-300));
+  if (SENT.has(key)) return false; SENT.add(key); store.set('mr-sent', [...SENT].slice(-300));
   toast(text);
   const prefs = store.get('mr-notif', {woe: true, bg: true, mvp: true, inst: true});
   if (DESK?.notification && prefs[key.split(':')[0]] !== false) DESK.notification.show({body: text.slice(0, 300)}).catch(() => {});
   if (window.moonDesk && prefs[key.split(':')[0]] !== false) window.moonDesk.notify(text.slice(0, 300));
+  return prefs[key.split(':')[0]] !== false;
 }
 function tickAll() {
   const now = Date.now();
@@ -337,7 +360,9 @@ function tickAll() {
   }
   for (const t of TIMERS) {
     const s = timerState(t); const m = MB.get(t.id);
-    if (m && s.k === 1) notifyOnce(`mvp:${t.id}:${t.map}:${t.t}`, `${m.n} pode nascer agora em ${mapName(t.map)} (${t.map}).`);
+    if (!m) continue;
+    if (s.k === 0 && s.a - now <= 5 * 60000 && notifyOnce(`mvp:${t.id}:${t.map}:${t.t}:5`, `${m.n} nasce em 5 minutos em ${mapName(t.map)} (${t.map}).`)) chime('aviso');
+    if (s.k === 1 && notifyOnce(`mvp:${t.id}:${t.map}:${t.t}`, `${m.n} pode ter nascido agora em ${mapName(t.map)} (${t.map}).`)) chime('nasceu');
   }
   for (const it of window.INST) {
     const d = INSTD[it.k]; if (!d) continue;
@@ -437,20 +462,20 @@ RENDER.monstros = () => {
   </style><div class="wrap">
   <h2 class="h2">Monstros</h2><p class="lead">Clique para ver drops com chance na sua modalidade, mapas, respawn e a tabela de dano por elemento.</p>
   <div class="filters">
-   <input id="mq" type="search" placeholder="Nome do monstro" value="${esc(f.q)}" aria-label="Nome">
+   <input id="mq" type="search" placeholder="Nome ou ID do monstro" value="${esc(f.q)}" aria-label="Nome">
    <select id="mtp" aria-label="Tipo"><option value="">Todos</option><option value="2">MVP</option><option value="1">Chefe</option><option value="0">Normal</option></select>
    <select id="mr" aria-label="Raça"><option value="">Toda raça</option>${RACES.map(x => `<option>${x}</option>`).join('')}</select>
    <select id="me" aria-label="Elemento"><option value="">Todo elemento</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
    <select id="ms" aria-label="Tamanho"><option value="">Todo tamanho</option>${SIZES.map(x => `<option>${x}</option>`).join('')}</select>
-   <select id="mo" aria-label="Ordem"><option value="lv">Nível</option><option value="hp">HP</option><option value="exp">EXP</option><option value="eff">EXP por HP</option><option value="n">Nome</option></select>
+   <select id="mo" aria-label="Ordem"><option value="lv">Nível</option><option value="hp">HP</option><option value="exp">EXP</option><option value="eff">EXP por HP</option><option value="n">Nome</option><option value="id">ID</option></select>
   </div><p class="small muted" id="mcount"></p><div class="mg" id="mlist"></div><p style="text-align:center"><button class="btn" id="mmore">Mostrar mais</button></p></div>`;
   for (const [id, k] of [['mtp', 'tp'], ['mr', 'r'], ['me', 'e'], ['ms', 's'], ['mo', 'o']]) $('#' + id).value = f[k];
   let lim = 60;
   const draw = () => {
     const F = {q: $('#mq').value, tp: $('#mtp').value, r: $('#mr').value, e: $('#me').value, s: $('#ms').value, o: $('#mo').value}; store.set('mr-fm', F);
     const q = norm(F.q);
-    let L = MOBS.filter(m => (!q || norm(m.n).includes(q)) && (F.tp === '' || m.b === +F.tp) && (!F.r || m.r === F.r) && (!F.e || m.e === F.e) && (!F.s || m.s === F.s));
-    const O = {lv: (a, b) => a.lv - b.lv, hp: (a, b) => b.hp - a.hp, exp: (a, b) => b.be - a.be, eff: (a, b) => b.be / b.hp - a.be / a.hp, n: (a, b) => a.n.localeCompare(b.n)};
+    let L = MOBS.filter(m => (!q || norm(m.n).includes(q) || String(m.id) === q.trim()) && (F.tp === '' || m.b === +F.tp) && (!F.r || m.r === F.r) && (!F.e || m.e === F.e) && (!F.s || m.s === F.s));
+    const O = {lv: (a, b) => a.lv - b.lv, hp: (a, b) => b.hp - a.hp, exp: (a, b) => b.be - a.be, eff: (a, b) => b.be / b.hp - a.be / a.hp, n: (a, b) => a.n.localeCompare(b.n), id: (a, b) => a.id - b.id};
     L.sort(O[F.o]);
     $('#mcount').textContent = fmt(L.length) + ' monstros';
     $('#mlist').innerHTML = L.slice(0, lim).map(m => `<a class="mc" href="#mob-${m.id}">${mobSp(m, 64)}<span><b>${esc(m.n)}</b><span class="small">Nv ${m.lv} · ${fmt(m.hp)} HP · ${esc(m.r)}</span><br><span style="display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:4px">${bossChip(m)}${elChip(m.e, m.el)}${m.ag === 1 ? '<span class="chip ag">Agressivo</span>' : ''}</span></span></a>`).join('');
@@ -472,12 +497,12 @@ RENDER.itens = () => {
   </style><div class="wrap">
   <h2 class="h2">Itens e cartas</h2><p class="lead">Busque pelo nome ou pelo efeito. Cada item mostra quem dropa, o mapa, a fraqueza do monstro e as trocas de NPC.</p>
   <div class="filters">
-   <input id="iq" type="search" placeholder="Nome do item" value="${esc(f.q)}" aria-label="Nome">
+   <input id="iq" type="search" placeholder="Nome ou ID do item" value="${esc(f.q)}" aria-label="Nome">
    <input id="idq" type="search" placeholder="Efeito, ex.: Humanoide +20%" value="${esc(f.d)}" aria-label="Efeito">
    <select id="it" aria-label="Tipo"><option value="">Todo tipo</option>${types.map(x => `<option>${esc(x)}</option>`).join('')}</select>
    <select id="il" aria-label="Posição"><option value="">Toda posição</option>${locs.map(x => `<option>${x}</option>`).join('')}</select>
    <select id="is" aria-label="Slots"><option value="">Qualquer slot</option><option value="1">1+ slot</option><option value="2">2+ slots</option><option value="3">3+ slots</option><option value="4">4 slots</option></select>
-   <select id="io" aria-label="Ordem"><option value="n">Nome</option><option value="drop">Mais fácil de dropar</option><option value="a">ATQ</option><option value="df">DEF</option><option value="lv">Nível</option></select>
+   <select id="io" aria-label="Ordem"><option value="n">Nome</option><option value="id">ID</option><option value="drop">Mais fácil de dropar</option><option value="a">ATQ</option><option value="df">DEF</option><option value="lv">Nível</option></select>
   </div><p class="small muted" id="icount"></p><div class="il" id="ilist"></div><p style="text-align:center"><button class="btn" id="imore">Mostrar mais</button></p></div>`;
   for (const [id, k] of [['it', 't'], ['il', 'l'], ['is', 's'], ['io', 'o']]) $('#' + id).value = f[k];
   let lim = 80;
@@ -485,12 +510,12 @@ RENDER.itens = () => {
   const draw = () => {
     const F = {q: $('#iq').value, d: $('#idq').value, t: $('#it').value, l: $('#il').value, s: $('#is').value, o: $('#io').value}; store.set('mr-fi', F);
     const q = norm(F.q), dq = norm(F.d);
-    let L = ITEMS.filter(i => (!q || norm(i.n).includes(q)) && (!dq || norm(i.d).includes(dq)) && (!F.t || i.t === F.t) && (!F.l || i.loc.includes(F.l)) && (!F.s || i.sl >= +F.s));
-    const O = {n: (a, b) => a.n.localeCompare(b.n), a: (a, b) => b.a - a.a, df: (a, b) => b.df - a.df, lv: (a, b) => b.lv - a.lv, drop: (a, b) => (best(b)?.[1] || 0) - (best(a)?.[1] || 0)};
+    let L = ITEMS.filter(i => (!q || norm(i.n).includes(q) || String(i.id) === q.trim()) && (!dq || norm(i.d).includes(dq)) && (!F.t || i.t === F.t) && (!F.l || i.loc.includes(F.l)) && (!F.s || i.sl >= +F.s));
+    const O = {n: (a, b) => a.n.localeCompare(b.n), id: (a, b) => a.id - b.id, a: (a, b) => b.a - a.a, df: (a, b) => b.df - a.df, lv: (a, b) => b.lv - a.lv, drop: (a, b) => (best(b)?.[1] || 0) - (best(a)?.[1] || 0)};
     L.sort(O[F.o]);
     $('#icount').textContent = fmt(L.length) + ' itens';
     $('#ilist').innerHTML = L.slice(0, lim).map(i => { const b = best(i); const fx = (i.d.split('\n').find(x => /[+%]|ignora|chance|aumenta|reduz/i.test(x)) || '').slice(0, 110);
-      return `<a class="ir" href="#item-${i.id}">${itSp(i, 32)}<span><b>${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</b><br><span class="small">${esc([i.t, i.loc[0], fx].filter(Boolean).join(' · '))}</span></span><span class="rt">${b ? esc(b[0].n) + '<br>' + rateTxt(b[1]) : i.src.length ? esc(i.src[0][0]) : ''}</span></a>`; }).join('');
+      return `<a class="ir" href="#item-${i.id}">${itSp(i, 32)}<span><b>${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</b> <span class="small muted">#${i.id}</span><br><span class="small">${esc([i.t, i.loc[0], fx].filter(Boolean).join(' · '))}</span></span><span class="rt">${b ? esc(b[0].n) + '<br>' + rateTxt(b[1]) : i.src.length ? esc(i.src[0][0]) : ''}</span></a>`; }).join('');
     $('#imore').style.display = L.length > lim ? '' : 'none';
   };
   ['iq', 'idq', 'it', 'il', 'is', 'io'].forEach(id => $('#' + id).addEventListener('input', () => { lim = 80; draw(); }));
@@ -510,6 +535,9 @@ RENDER.mvp = () => {
   @media(max-width:600px){.tr{grid-template-columns:auto 1fr}.tr .act{grid-column:1/-1}}
   </style><div class="wrap">
   <h2 class="h2">MVPs e timers</h2><p class="lead">Marque a morte e o guia conta o respawn (base + janela de 10 min) e avisa quando abrir. Os timers ficam salvos neste navegador; no app de desktop chegam como notificação.</p>
+  <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px"><b style="font-family:var(--px);color:var(--moon)">Alarme</b><span class="muted small">Toca 5 minutos antes e quando o MVP pode ter nascido.</span>
+   <label class="btn sm"><input type="checkbox" id="alon"> Som ligado</label><label class="btn sm">Volume <input type="range" id="alvol" min="0" max="1" step="0.05" style="width:100px;accent-color:var(--moon)"></label>
+   <button class="btn sm" id="alt1">Testar 5 min</button><button class="btn sm" id="alt2">Testar nasceu</button></div>
   <div id="timers" class="tl"></div>
   <div class="filters"><input id="vq" type="search" placeholder="Nome ou mapa" aria-label="Buscar MVP"><select id="ve" aria-label="Fraqueza"><option value="">Qualquer fraqueza</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
   <select id="vt" aria-label="Tipo"><option value="2">MVPs</option><option value="1">Chefes (mini)</option></select><select id="vo" aria-label="Ordem"><option value="hp">Mais fácil primeiro</option><option value="rs">Respawn mais curto</option><option value="lv">Nível</option></select></div>
@@ -526,6 +554,11 @@ RENDER.mvp = () => {
     document.querySelectorAll('#vlist [data-k]').forEach(b => b.onclick = () => killPrompt(MB.get(+b.dataset.k)));
   };
   ['vq', 've', 'vt', 'vo'].forEach(id => $('#' + id).addEventListener('input', draw));
+  const ac = alarmCfg(); $('#alon').checked = ac.on; $('#alvol').value = ac.vol;
+  const saveA = () => store.set('mr-alarm', {on: $('#alon').checked, vol: +$('#alvol').value});
+  $('#alon').onchange = saveA; $('#alvol').oninput = saveA;
+  $('#alt1').onclick = () => { const c = alarmCfg(); store.set('mr-alarm', {...c, on: true}); chime('aviso'); store.set('mr-alarm', c); };
+  $('#alt2').onclick = () => { const c = alarmCfg(); store.set('mr-alarm', {...c, on: true}); chime('nasceu'); store.set('mr-alarm', c); };
   draw(); paintTimers();
 };
 function paintTimers() {
@@ -584,8 +617,32 @@ function pickClass(key, bid) {
 // Onde upar
 RENDER.upar = () => {
   const f = store.get('mr-fu', {lv: 50, at: 'Neutro', r: '', p: false, d: true});
-  $('#v-upar').innerHTML = `<style>.ut td{vertical-align:middle}.ut a{color:var(--ink);text-decoration:none;display:inline-flex;gap:8px;align-items:center}</style><div class="wrap">
-  <h2 class="h2">Onde upar</h2><p class="lead">Coloque seu nível e o elemento do seu ataque. A lista ordena os monstros que dão mais EXP por HP para você, já contando o dano extra do elemento. EXP na modalidade ${RATE}x.</p>
+  const ROTA = [
+    {lv: '10 a 60', modo: 'Comprar com zeny', itens: [[925, 25, '10–30', 64], [1026, 25, '18–59', 132]], ent: [4000, 2000, 3600, 3905]},
+    {lv: '60 a 70', modo: 'Dropar folha', itens: [[7100, 50, '60–85', 0]], ent: [262485, 141835]},
+    {lv: '70 a 85', modo: 'Comprar com zeny', itens: [[7106, 50, '70–84', 672]], ent: [258490, 155155]},
+    {lv: '85 a 96', modo: 'Dropar bijuterias', itens: [[7446, 50, '85–90', 0], [7448, 25, '91–95', 0]], ent: [750000, 250000, 1500000, 500000]},
+    {lv: '96 a 99', modo: 'Dropar cristal', itens: [[7799, 50, '96–99', 0]], ent: [2500000, 4000000]}
+  ];
+  const DESC = 0.76;
+  const step = (r, k) => `<div class="rs"><div class="rl"><b>${r.lv}</b><span>${esc(r.modo)}</span></div><div class="ri">${r.itens.map(([id, q, faixa, preco], j) => { const i = IT.get(id); if (!i) return '';
+      const eb = r.ent[j * 2], ej = r.ent[j * 2 + 1];
+      return `<div class="rit"><a class="q" href="#item-${id}">${itSp(i, 40)}<span><b>${q}× ${esc(i.n)}</b><br><span class="small muted">Nível ${faixa} · por entrega ${fmt(eb)} base / ${fmt(ej)} classe</span></span></a>
+       ${preco ? `<div class="pr"><span class="chip">${fmt(preco)}z cada · ${fmt(preco * q)}z por entrega</span><span class="chip w">Com Desconto nv 10: ${fmt(Math.floor(preco * DESC))}z · ${fmt(Math.floor(preco * DESC) * q)}z por entrega</span><span class="small muted">Vende no NPC Quests de LVL, /navi prontera 170/227</span></div>` : `<div class="mw2">${matWhere(id)}</div>`}</div>`; }).join('')}</div></div>`;
+  $('#v-upar').innerHTML = `<style>.ut td{vertical-align:middle}.ut a{color:var(--ink);text-decoration:none;display:inline-flex;gap:8px;align-items:center}
+  .rota{display:grid;gap:12px}.rs{display:grid;grid-template-columns:150px minmax(0,1fr);background:var(--card);border:2px solid var(--line);box-shadow:var(--sh)}
+  .rl{background:#120c30 url(img/ceu.png) center/cover;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:4px}.rl b{font-family:var(--px);font-size:24px;color:var(--moon);text-shadow:3px 3px 0 #120a30}.rl span{font-size:13px;color:#e3dbff}
+  .ri{padding:12px 14px;display:grid;gap:12px}.rit{display:grid;gap:8px}.rit .q{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none}.pr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .mw2 .mw{padding:2px 0}.tip{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin:16px 0 34px}.tip div{background:var(--card);border:2px solid var(--line);box-shadow:var(--sh);padding:14px}.tip b{font-family:var(--px);color:var(--moon)}
+  @media(max-width:600px){.rs{grid-template-columns:1fr}}</style><div class="wrap">
+  <h2 class="h2">Upar por quests</h2><p class="lead">O jeito mais rápido e fácil de upar no MoonRO: entregas do NPC Quests de LVL (/navi prontera 170/227). Algumas dá para comprar no próprio NPC; com o Desconto do Mercador fica 24% mais barato.</p>
+  <div class="rota">${ROTA.map(step).join('')}</div>
+  <div class="tip">
+   <div><b>Junte e entregue tudo de uma vez</b><p style="margin:6px 0 0">Não entregue na hora. Junte os itens, espere o evento de EXP 2x, use o Grimório de Combate (EXP +100% por 30 min) e o Banquete, e entregue tudo de uma vez.</p></div>
+   <div><b>Mestre no 95</b><p style="margin:6px 0 0">Com Mestre (Champion), no nível 95 pegue a caçada da Bio (Bio3, Seyren Windsor, 95 a 99) no mesmo NPC e suba até o 99 sem esforço.</p></div>
+   <div><b>Valores de EXP</b><p style="margin:6px 0 0">EXP de uma entrega, tirada da tabela da wiki do MoonRO. A tabela completa das caçadas e entregas está no fim da página.</p></div>
+  </div>
+  <h2 class="h2" style="font-size:30px">Bestiário: caçar por nível</h2><p class="lead">Se preferir upar matando, coloque seu nível e o elemento do seu ataque. A lista ordena os monstros que dão mais EXP por HP para você. EXP na modalidade ${RATE}x.</p>
   <div class="filters"><input id="ulv" type="number" min="1" max="99" value="${f.lv}" inputmode="numeric" aria-label="Seu nível" style="flex:0 0 110px">
    <select id="uat" aria-label="Elemento do seu ataque">${EL.slice(0, 8).map(x => `<option value="${x}">Ataco com ${x}</option>`).join('')}</select>
    <select id="ur" aria-label="Raça"><option value="">Qualquer raça</option>${RACES.map(x => `<option>${x}</option>`).join('')}</select>
@@ -703,6 +760,7 @@ async function loadArt() {
   } catch (e) {}
 }
 function artImg(i, sz = 150) {
+  return `<span class="qicon">${itSp(i, sz >= 140 ? 72 : 64)}</span>`;
   if (ART.ready && ART.idx[i.id]) {
     if (!ART.url[i.id]) { const [o, l] = ART.idx[i.id]; ART.url[i.id] = URL.createObjectURL(new Blob([ART.buf.slice(o, o + l)], {type: 'image/webp'})); }
     return `<img class="art" src="${ART.url[i.id]}" alt="" style="max-height:${sz}px">`;
@@ -726,7 +784,7 @@ const QCSS = `<style>
 .mat2 .q{display:flex;gap:10px;align-items:center}.mat2 .q b{font-family:var(--px);color:var(--moon);font-size:20px}
 .mw{display:flex;gap:10px;align-items:center;padding:4px 0;color:var(--ink);text-decoration:none}.mw .rtx{font-family:var(--px);color:var(--green)}
 .navi{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
-.art{display:block;max-width:100%;height:auto;filter:drop-shadow(0 0 14px #ffe8a044) drop-shadow(3px 4px 0 #05030f)}
+.qicon{display:inline-flex;padding:14px;background:radial-gradient(circle,#2c2160 0,#17123a 70%);border:2px solid var(--line)}.qicon .ic{filter:drop-shadow(2px 3px 0 #05030f)}
 @media(max-width:600px){.mat2{grid-template-columns:1fr}}
 </style>`;
 function copyBtn(t) { return t ? `<button class="btn sm" data-copy="${esc(t)}">Copiar ${esc(t)}</button>` : ''; }
@@ -735,7 +793,7 @@ function matsHtml(m) {
   return `<div class="mats">${m.map(([id, c]) => { const x = IT.get(id); if (!x) return ''; return `<div class="mat2"><a class="q" href="#item-${id}" style="color:var(--ink);text-decoration:none">${itSp(x, 32)}<span><b>${fmt(c)}×</b><br>${esc(x.n)}</span></a><div>${matWhere(id)}</div></div>`; }).join('')}</div>`;
 }
 function openQuest(id) {
-  fillQBY(); const i = IT.get(id); const qs = QBY.get(id) || []; loadArt();
+  fillQBY(); const i = IT.get(id); const qs = QBY.get(id) || [];
   const facts = [i.loc.join(', '), i.sl ? i.sl + ' slot' + (i.sl > 1 ? 's' : '') : '', i.a ? 'ATQ ' + i.a : '', i.m ? 'ATQM ' + i.m : '', i.df ? 'DEF ' + i.df : '', i.lv ? 'Nível ' + i.lv : ''].filter(Boolean);
   openModal(MCSS + QCSS + `<div class="mh" style="align-items:center"><div style="min-width:110px;display:flex;justify-content:center">${artImg(i, 150)}</div><div><h2>${esc(i.n)}</h2><div class="chips">${facts.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div></div></div>
   <div class="mb">${i.d ? `<pre class="desc">${esc(i.d)}</pre>` : ''}
@@ -749,12 +807,16 @@ RENDER.quests = () => {
   const f = store.get('mr-fq', {c: QUESTS.cats[0].k, q: ''});
   $('#v-quests').innerHTML = `<style>
   .qg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
-  .qc{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px 12px;background:var(--card) url(img/estrelas.png);border:2px solid var(--line);box-shadow:var(--sh);color:var(--ink);text-decoration:none;min-height:230px;overflow:hidden}
+  .qc{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px 12px;background:var(--card) url(img/estrelas.png);border:2px solid var(--line);box-shadow:var(--sh);color:var(--ink);text-decoration:none;min-height:270px;overflow:hidden}
   .qc .ph{flex:1;display:flex;align-items:center;justify-content:center;min-height:150px}
   .qc .nm{font-family:var(--px);text-align:center;font-size:14px;line-height:1.3}
-  .qc .ov{position:absolute;inset:0;background:rgba(10,8,32,.96);padding:12px;display:flex;flex-direction:column;gap:6px;opacity:0;transition:opacity .15s;overflow:auto;font-size:13px;text-align:left}
-  .qc:hover .ov,.qc:focus-visible .ov{opacity:1}.qc:hover{border-color:var(--moon)}
-  .ov b{font-family:var(--px);color:var(--moon);font-size:13px}.ov .fx{color:#e3dbff;white-space:pre-line}.ov .mm{display:flex;flex-wrap:wrap;gap:4px}.ov .mm span{display:inline-flex;align-items:center;gap:3px;background:var(--bg2);padding:1px 5px;font-family:var(--px);font-size:12px}
+  .qc .ov{position:absolute;inset:6px;background:#f4f1ff;color:#1c1640;border:2px solid #6a4bd8;box-shadow:4px 4px 0 #05030f;display:flex;flex-direction:column;opacity:0;transform:translateY(6px);transition:opacity .15s,transform .15s;overflow:auto;font-size:12.5px;text-align:left;z-index:2}
+  .qc:hover .ov,.qc:focus-visible .ov{opacity:1;transform:none}.qc:hover{border-color:var(--moon)}
+  .ov .hd{background:#6a4bd8;color:#fff;font-family:var(--px);font-size:13px;padding:5px 8px;display:flex;justify-content:space-between;gap:6px}
+  .ov .bd2{display:grid;grid-template-columns:auto 1fr;gap:8px;padding:8px}.ov .bd2 .ic{background-color:#fff;border:1px solid #c9bff2}
+  .ov .fx{white-space:pre-line;line-height:1.35}.ov .lb{font-family:var(--px);color:#6a4bd8;font-size:12px;padding:0 8px}
+  .ov .mm{display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px 8px}.ov .mm span{display:inline-flex;align-items:center;gap:3px;background:#e4dcff;padding:1px 6px;font-family:var(--px);font-size:11px;color:#1c1640}
+  .ov .np{padding:0 8px 8px;color:#5a5480;font-size:11.5px}
   .qtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
   @media(hover:none){.qc .ov{display:none}}
   </style><div class="wrap"><h2 class="h2">Quests</h2><p class="lead">Passe o mouse para ver o efeito e o que precisa. Clique para abrir a quest com cada material, onde dropa, o mapa e a fraqueza do bicho.</p>
@@ -769,13 +831,13 @@ RENDER.quests = () => {
     if (q) L = L.filter(x => { const i = IT.get(x.id); return i && (norm(i.n).includes(q) || x.m.some(([id]) => norm(IT.get(id)?.n).includes(q))); });
     const seen = new Set(); L = L.filter(x => !seen.has(x.id) && seen.add(x.id));
     $('#qlist').innerHTML = L.map(x => { const i = IT.get(x.id); if (!i) return '';
-      const fx = i.d.split('\n').filter(l => l.trim() && !/^(Tipo|Classe|Peso|Defesa|Equipa em|Nível|Classes|Combina|Força de Ataque|Ataque|Slots?)\b/i.test(l)).slice(0, 6).join('\n');
+      const lines = i.d.split('\n').filter(l => l.trim() && !/^(Tipo|Classe|Peso|Defesa|Equipa em|Nível|Classes|Combina|Força de Ataque|Ataque|Slots?|Este item)\b/i.test(l)); const eff = lines.filter(l => /\d|%/.test(l)); const fx = (eff.length ? eff : lines).slice(0, 4).join('\n');
       return `<a class="qc" href="#quest-${i.id}"><div class="ph">${artImg(i, 140)}</div><div class="nm">${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</div>
-       <div class="ov"><b>${esc(i.n)}</b><div class="fx">${esc(fx)}</div><b style="margin-top:4px">Precisa</b><div class="mm">${x.m.map(([id, c]) => { const y = IT.get(id); return y ? `<span>${itSp(y)}${fmt(c)}× ${esc(y.n)}</span>` : ''; }).join('')}${x.z ? `<span>${fmt(x.z)}z</span>` : ''}</div><span class="muted">${esc(x.npc)} ${esc(x.nv)}</span></div></a>`; }).join('') || '<p class="muted">Nada encontrado.</p>';
+       <div class="ov"><div class="hd"><span>${esc(i.n)}${i.sl ? ` [${i.sl}]` : ''}</span><span>#${i.id}</span></div><div class="bd2">${itSp(i, 32)}<div class="fx">${esc(fx)}</div></div><div class="lb">Precisa</div><div class="mm">${x.m.map(([id, c]) => { const y = IT.get(id); return y ? `<span>${itSp(y)}${fmt(c)}× ${esc(y.n)}</span>` : ''; }).join('')}${x.z ? `<span>${fmt(x.z)}z</span>` : ''}</div><div class="np">${esc(x.npc)} ${esc(x.nv)}</div></div></a>`; }).join('') || '<p class="muted">Nada encontrado.</p>';
   };
   document.querySelectorAll('#qtabs button').forEach(b => b.onclick = () => { cur = b.dataset.c; $('#qq').value = ''; draw(); });
   $('#qq').addEventListener('input', draw);
-  draw(); loadArt();
+  draw();
 };
 
 function openAccess(k) {
