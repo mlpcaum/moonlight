@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 12 · 31/12/2026
+- Itens e Quests: Ctrl + rodinha do mouse aumenta ou diminui a lista (40% a 150%). Ctrl + 0 volta ao normal. O zoom fica salvo.
+
 ## Versão 11 · 31/12/2026
 - Moldura pixel da Moonlight em volta da tela, com estrelinhas nos cantos.
 - Aviso de atualização arrumado (botões na mesma linha).

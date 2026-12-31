@@ -503,7 +503,7 @@ RENDER.itens = () => {
    <select id="il" aria-label="Posição"><option value="">Toda posição</option>${locs.map(x => `<option>${x}</option>`).join('')}</select>
    <select id="is" aria-label="Slots"><option value="">Qualquer slot</option><option value="1">1+ slot</option><option value="2">2+ slots</option><option value="3">3+ slots</option><option value="4">4 slots</option></select>
    <select id="io" aria-label="Ordem"><option value="n">Nome</option><option value="id">ID</option><option value="drop">Mais fácil de dropar</option><option value="a">ATQ</option><option value="df">DEF</option><option value="lv">Nível</option></select>
-  </div><p class="small muted" id="icount"></p><div class="il" id="ilist"></div><p style="text-align:center"><button class="btn" id="imore">Mostrar mais</button></p></div>`;
+  </div><p class="small muted" id="icount"></p><p class="small muted" style="margin:-4px 0 8px">Dica: Ctrl + rodinha do mouse aumenta ou diminui a lista. Ctrl + 0 volta ao normal.</p><div class="il" id="ilist"></div><p style="text-align:center"><button class="btn" id="imore">Mostrar mais</button></p></div>`;
   for (const [id, k] of [['it', 't'], ['il', 'l'], ['is', 's'], ['io', 'o']]) $('#' + id).value = f[k];
   let lim = 80;
   const best = i => (DROPS.get(i.id) || [])[0];
@@ -904,7 +904,7 @@ RENDER.quests = () => {
   </style><div class="wrap"><h2 class="h2">Quests</h2><p class="lead">Passe o mouse para ver o efeito e o que precisa. Clique para abrir a quest com cada material, onde dropa, o mapa e a fraqueza do bicho.</p>
   <div class="qtabs" id="qtabs">${QUESTS.cats.map(c => `<button class="btn sm" data-c="${c.k}">${esc(c.t)} <span style="opacity:.7">${c.q.length}</span></button>`).join('')}</div>
   <div class="filters"><input id="qq" type="search" placeholder="Buscar item ou material em todas as quests" value="${esc(f.q)}" aria-label="Buscar quest"></div>
-  <div class="qg" id="qlist"></div></div>`;
+  <p class="small muted" style="margin:0 0 10px">Dica: Ctrl + rodinha do mouse aumenta ou diminui os cards. Ctrl + 0 volta ao normal.</p><div class="qg" id="qlist"></div></div>`;
   let cur = QUESTS.cats.some(c => c.k === f.c) ? f.c : QUESTS.cats[0].k;
   const draw = () => {
     const q = norm($('#qq').value); store.set('mr-fq', {c: cur, q: $('#qq').value});
@@ -1025,6 +1025,17 @@ async function openNovidades() {
 }
 $('#novid').onclick = e => { e.preventDefault(); openNovidades(); };
 fetch('versao.json').then(r => r.json()).then(v => { const seen = store.get('mr-novid', 0); if (seen && v.v > seen) setTimeout(openNovidades, 2500); else if (!seen) store.set('mr-novid', v.v); }).catch(() => {});
+
+// Zoom com Ctrl + rodinha em Itens e Quests
+{
+  const Z = {ilist: ['--zi', 'mr-zi'], qlist: ['--zq', 'mr-zq']};
+  for (const k in Z) document.documentElement.style.setProperty(Z[k][0], store.get(Z[k][1], 1));
+  let zt; const zbadge = document.createElement('div'); zbadge.id = 'zbadge'; document.body.append(zbadge);
+  const setZ = (k, z) => { z = Math.round(Math.min(1.5, Math.max(0.4, z)) * 10) / 10; document.documentElement.style.setProperty(Z[k][0], z); store.set(Z[k][1], z); zbadge.textContent = 'Zoom ' + Math.round(z * 100) + '%'; zbadge.style.opacity = 1; clearTimeout(zt); zt = setTimeout(() => zbadge.style.opacity = 0, 1200); };
+  const cur = () => ['ilist', 'qlist'].find(id => { const el = document.getElementById(id); return el && el.offsetParent; });
+  window.addEventListener('wheel', e => { if (!e.ctrlKey) return; const k = cur(); if (!k) return; e.preventDefault(); setZ(k, store.get(Z[k][1], 1) + (e.deltaY < 0 ? 0.1 : -0.1)); }, {passive: false});
+  window.addEventListener('keydown', e => { if (!e.ctrlKey) return; const k = cur(); if (!k) return; if (e.key === '0') { e.preventDefault(); setZ(k, 1); } else if (e.key === '-' ) { e.preventDefault(); setZ(k, store.get(Z[k][1], 1) - 0.1); } else if (e.key === '=' || e.key === '+') { e.preventDefault(); setZ(k, store.get(Z[k][1], 1) + 0.1); } });
+}
 
 boot();
 }
