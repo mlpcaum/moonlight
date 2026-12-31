@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 10 · 31/12/2026
+- Marca d'água de fundo removida para a tela ficar limpa. Os créditos continuam no topo, no rodapé e no selo do canto.
+
 ## Versão 9 · 31/12/2026
 - Rodapé e marca d'água com os créditos: feito por Sleep Token, líder da guild Moonlight.
 - Proteção contra cópia: texto e imagens não podem ser selecionados, copiados ou arrastados.

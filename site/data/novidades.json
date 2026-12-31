@@ -1,7 +1,55 @@
 [
- {"v":9,"data":"31/12/2026","itens":["Rodapé e marca d'água com os créditos: feito por Sleep Token, líder da guild Moonlight.","Proteção contra cópia: texto e imagens não podem ser selecionados, copiados ou arrastados.","Notas de atualização dentro do programa (este aviso).","Programa 1.6: sem menu de desenvolvedor."]},
- {"v":8,"data":"31/12/2026","itens":["Calculadora de up respeita a faixa de nível de cada quest.","Tabela nova: cada quest do começo ao fim dela.","Banquete como opção (+80% de EXP)."]},
- {"v":7,"data":"31/12/2026","itens":["Calculadora de up na aba Upar: entregas, itens, quanto comprar e zeny com Desconto.","Campos de itens que você já tem."]},
- {"v":6,"data":"31/12/2026","itens":["Aba Upar com a rota recomendada por quests de entrega.","Alarme de MVP com som 5 minutos antes e quando nasce.","Busca e ordenação por ID em itens e monstros.","Ícones dos itens nas quests, com janela de detalhe."]},
- {"v":5,"data":"31/12/2026","itens":["Atualização automática: o programa baixa as novidades sozinho ao abrir.","Abas Quests, Quests de acesso e Pets.","Sprites animados dos monstros."]}
+ {
+  "v": 10,
+  "data": "31/12/2026",
+  "itens": [
+   "Marca d'água de fundo removida para a tela ficar limpa. Os créditos continuam no topo, no rodapé e no selo do canto."
+  ]
+ },
+ {
+  "v": 9,
+  "data": "31/12/2026",
+  "itens": [
+   "Rodapé e marca d'água com os créditos: feito por Sleep Token, líder da guild Moonlight.",
+   "Proteção contra cópia: texto e imagens não podem ser selecionados, copiados ou arrastados.",
+   "Notas de atualização dentro do programa (este aviso).",
+   "Programa 1.6: sem menu de desenvolvedor."
+  ]
+ },
+ {
+  "v": 8,
+  "data": "31/12/2026",
+  "itens": [
+   "Calculadora de up respeita a faixa de nível de cada quest.",
+   "Tabela nova: cada quest do começo ao fim dela.",
+   "Banquete como opção (+80% de EXP)."
+  ]
+ },
+ {
+  "v": 7,
+  "data": "31/12/2026",
+  "itens": [
+   "Calculadora de up na aba Upar: entregas, itens, quanto comprar e zeny com Desconto.",
+   "Campos de itens que você já tem."
+  ]
+ },
+ {
+  "v": 6,
+  "data": "31/12/2026",
+  "itens": [
+   "Aba Upar com a rota recomendada por quests de entrega.",
+   "Alarme de MVP com som 5 minutos antes e quando nasce.",
+   "Busca e ordenação por ID em itens e monstros.",
+   "Ícones dos itens nas quests, com janela de detalhe."
+  ]
+ },
+ {
+  "v": 5,
+  "data": "31/12/2026",
+  "itens": [
+   "Atualização automática: o programa baixa as novidades sozinho ao abrir.",
+   "Abas Quests, Quests de acesso e Pets.",
+   "Sprites animados dos monstros."
+  ]
+ }
 ]
