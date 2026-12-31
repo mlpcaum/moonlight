@@ -232,6 +232,33 @@ ipcMain.on('syn-stop', () => { clearInterval(synTimer); synTimer = null; synUrl 
 // ---------- login do Discord (verificação de identidade) ----------
 const DISCORD_ID = '1585007631217725652', DISCORD_REDIR = 'http://127.0.0.1/moonlight-login';
 ipcMain.handle('discord-keys', async () => { try { const r = await net.fetch('https://discord.com/api/oauth2/keys'); return r.ok ? await r.json() : null; } catch (e) { return null; } });
+let DKEYS = null, DKEYST = 0;
+ipcMain.handle('discord-verify', async (e, jwt) => {
+  const why = {};
+  try {
+    const nodeCrypto = require('crypto');
+    const [h, p, sg] = String(jwt || '').split('.'); if (!sg) return {ok: false, why: {parou: 'token incompleto'}};
+    const dec = x => Buffer.from(x.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+    const hd = JSON.parse(dec(h).toString()), c = JSON.parse(dec(p).toString());
+    why.alg = hd.alg; why.kid = hd.kid; why.campos = Object.keys(c);
+    if (!DKEYS || Date.now() - DKEYST > 3600e3) { try { const r = await net.fetch('https://discord.com/api/oauth2/keys'); if (r.ok) { DKEYS = await r.json(); DKEYST = Date.now(); } else why.http = r.status; } catch (er) { why.rede = String(er && er.message || er); } }
+    const ks = DKEYS ? (Array.isArray(DKEYS) ? DKEYS : (DKEYS.keys || [])) : []; why.chaves = ks.map(k => (k.kty || '?') + '/' + (k.alg || '?') + '/' + (k.kid || '?'));
+    const cand = ks.filter(k => k.kid === hd.kid); const list = cand.length ? cand : ks;
+    if (!list.length) return {ok: false, why: {...why, parou: 'não baixou as chaves do Discord'}};
+    const data = Buffer.from(h + '.' + p), sig = dec(sg);
+    for (const k of list) {
+      try {
+        const key = nodeCrypto.createPublicKey({key: k, format: 'jwk'});
+        let ok;
+        if (k.kty === 'EC') ok = nodeCrypto.verify('sha' + ((hd.alg || 'ES256').slice(2) || '256'), data, {key, dsaEncoding: 'ieee-p1363'}, sig);
+        else if (k.kty === 'OKP') ok = nodeCrypto.verify(null, data, key, sig);
+        else ok = nodeCrypto.verify('sha' + ((hd.alg || 'RS256').slice(2) || '256'), data, key, sig);
+        if (ok) return {ok: true, claims: c, why: {...why, parou: 'ok'}};
+      } catch (er) { why.erro = String(er && er.message || er); }
+    }
+    return {ok: false, why: {...why, parou: 'assinatura não confere'}};
+  } catch (er) { return {ok: false, why: {...why, parou: 'erro: ' + (er && er.message || er)}}; }
+});
 ipcMain.handle('discord-login', async (e, nonce) => {
   const nodeCrypto = require('crypto');
   const b64u = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

@@ -128,7 +128,7 @@ document.addEventListener('click', e => { const a = e.target.closest('a'); if (!
 addEventListener('contextmenu', e => e.preventDefault());
 D.onOv(d => {
   if (d.t === 'log') setLog(d.html);
-  else if (d.t === 'nick') { if (document.activeElement !== $('#nick')) $('#nick').value = d.nick || ''; }
+  else if (d.t === 'nick') { const ni = $('#nick'); if (d.lock !== undefined) { ni.readOnly = !!d.lock; ni.title = d.lock ? 'Nick do Discord' : 'Seu nick'; ni.style.opacity = d.lock ? '.85' : ''; } if (document.activeElement !== ni || d.lock) ni.value = d.nick || ''; }
   else if (d.t === 'sug') showSug(d.list);
   else if (d.t === 'chans') { $('#chs').innerHTML = d.html; const on = $('#chs .on'); if (on) tx.placeholder = 'Mensagem em ' + on.textContent.replace(/\d+$/, '').trim(); }
   else if (d.t === 'emotes') { EMO = {ro: d.ro || [], em: d.em || []}; }

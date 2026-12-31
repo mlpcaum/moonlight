@@ -1,5 +1,22 @@
 [
  {
+  "v": 53,
+  "rot": "0.5.8",
+  "data": "31/12/2026",
+  "itens": [
+   "Conectado com Discord, o seu nick passa a ser o nome do Discord em tudo: chat, overlay, timers de MVP, builds e lista de online. Ele não dá mais para editar; para trocar, saia da conta pelo botão do Discord.",
+   "A verificação da conta agora é feita pelo próprio programa, para o selo ✔ funcionar. Precisa clicar em Reiniciar e atualizar."
+  ]
+ },
+ {
+  "v": 53,
+  "rot": "0.5.8",
+  "data": "31/12/2026",
+  "itens": [
+   "Entrar com Discord: a verificação aceita mais tipos de chave do Discord e mostra em que etapa parou, nos detalhes técnicos."
+  ]
+ },
+ {
   "v": 52,
   "data": "31/12/2026",
   "itens": [

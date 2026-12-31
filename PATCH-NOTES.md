@@ -2,6 +2,13 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 0.5.8 · 31/12/2026
+- Conectado com Discord, o seu nick passa a ser o nome do Discord em tudo: chat, overlay, timers de MVP, builds e lista de online. Ele não dá mais para editar; para trocar, saia da conta pelo botão do Discord.
+- A verificação da conta agora é feita pelo próprio programa, para o selo ✔ funcionar. Precisa clicar em Reiniciar e atualizar.
+
+## Versão 0.5.8 · 31/12/2026
+- Entrar com Discord: a verificação aceita mais tipos de chave do Discord e mostra em que etapa parou, nos detalhes técnicos.
+
 ## Versão 0.5.7 · 31/12/2026
 - Versões com número de verdade: as grandes sobem o segundo número (0.4, 0.5) e as pequenas o terceiro (0.5.1, 0.5.2). Esta é a 0.5.7.
 

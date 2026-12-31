@@ -1272,8 +1272,9 @@ const BC = (() => {
     $('#belv').oninput = e => { b.lv = Math.min(99, Math.max(1, +e.target.value || 1)); paintSt(); };
     $('#becl').onchange = e => { b.cls = e.target.value; const ok = new Set(cls(b).tiers.flatMap(t => t[2].map(x => x[0]))); for (const id in b.sk) if (!ok.has(+id)) delete b.sk[id]; paintSt(); paintSk(); };
     const saveB = () => { b.n = b.n.trim() || 'Build de ' + b.cls; b.t = Date.now(); const l = mine().filter(x => x.id !== b.id); l.unshift(b); saveMine(l); return b; };
-    $('#besv').onclick = () => { saveB(); if (b.sh) share(b, true); toast('Build salva.'); tab('mine'); view(b); };
-    $('#besh').onclick = async () => { saveB(); await share(b); tab('guild'); };
+    const byLock = () => { if (SYN.nickLocked()) b.by = SYN.nick(); };
+    $('#besv').onclick = () => { byLock(); saveB(); if (b.sh) share(b, true); toast('Build salva.'); tab('mine'); view(b); };
+    $('#besh').onclick = async () => { byLock(); saveB(); await share(b); tab('guild'); };
     $('#bex').onclick = () => tab(tabNow);
     b.pn = b.pn || {early: '', mid: '', late: ''};
     const phUI = () => { document.querySelectorAll('#bephs [data-ph]').forEach(x => x.classList.toggle('on', x.dataset.ph === curPh)); $('#bepnl').textContent = 'Como jogar no ' + PH.find(p => p[0] === curPh)[1]; $('#bepn').value = b.pn[curPh] || ''; };
@@ -1419,7 +1420,7 @@ const SYN = (() => {
   }
   const postImg = async (b64, body) => { if (!DESK || !window.moonDesk.synImg) return false; return window.moonDesk.synImg(URL0, b64, 'mlimg:' + btoa(unescape(encodeURIComponent(body)))); };
   const postTo = async (url, body) => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(url, body); try { return (await fetch(url, {method: 'POST', body})).ok; } catch (e) { return false; } };
-  return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
+  return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => { const d = store.get('mr-id', null); const dn = d && d.user && (d.user.global_name || d.user.username); return dn ? String(dn).slice(0, 24) : cfg().nick; }, nickLocked: () => { const d = store.get('mr-id', null); return !!(d && d.user); }, setNick: (n, force) => { if (!force && SYN.nickLocked()) return; const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
 })();
 
 // ---------- identidade verificada pelo Discord ----------
@@ -1439,17 +1440,37 @@ const ID = (() => {
   const nonceOf = async pub => b64u(await crypto.subtle.digest('SHA-256', te.encode('moonlight:' + pub)));
   const me = () => store.get('mr-id', null);
   const label = u => (u && (u.global_name || u.username)) || '';
+  let LASTWHY = null;
   async function verifyJwt(jwt, pub) {
+    const why = {}; LASTWHY = why;
     try {
       const [h, p, sg] = String(jwt).split('.'); const hd = JSON.parse(new TextDecoder().decode(ub64u(h))); const c = JSON.parse(new TextDecoder().decode(ub64u(p)));
-      if (!JWKS && window.moonDesk?.discordKeys) JWKS = await window.moonDesk.discordKeys(); if (!JWKS) return null;
-      const jwk = (JWKS.keys || []).find(k => k.kid === hd.kid) || (JWKS.keys || [])[0]; if (!jwk) return null;
-      const key = await crypto.subtle.importKey('jwk', {kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true}, {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
-      const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, ub64u(sg), te.encode(h + '.' + p)); if (!ok) return null;
-      const aud = Array.isArray(c.aud) ? c.aud : [c.aud]; if (!aud.includes(CLIENT)) return null;
-      if (c.nonce !== await nonceOf(pub)) return null;
-      return c;
-    } catch (e) { return null; }
+      why.alg = hd.alg; why.kid = hd.kid; why.campos = Object.keys(c); why.aud = c.aud; why.nonce_veio = !!c.nonce;
+      if (window.moonDesk?.discordVerify) {
+        const r = await window.moonDesk.discordVerify(jwt); Object.assign(why, (r && r.why) || {});
+        if (!r || !r.ok) { if (!why.parou) why.parou = 'assinatura não confere'; return null; }
+      } else {
+        if (!JWKS && window.moonDesk?.discordKeys) JWKS = await window.moonDesk.discordKeys();
+        if (!JWKS) { why.parou = 'não baixou as chaves do Discord'; return null; }
+        const ks = Array.isArray(JWKS) ? JWKS : (JWKS.keys || []); why.chaves = ks.map(k => (k.kty || '?') + '/' + (k.alg || '?') + '/' + (k.kid || '?'));
+        const jwk = ks.find(k => k.kid === hd.kid) || ks.find(k => !k.alg || k.alg === hd.alg) || ks[0]; if (!jwk) { why.parou = 'nenhuma chave'; return null; }
+        let ok;
+        if (jwk.kty === 'EC' || /^ES/.test(hd.alg)) {
+          const key = await crypto.subtle.importKey('jwk', {kty: 'EC', crv: jwk.crv || 'P-256', x: jwk.x, y: jwk.y, ext: true}, {name: 'ECDSA', namedCurve: jwk.crv || 'P-256'}, false, ['verify']);
+          ok = await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, key, ub64u(sg), te.encode(h + '.' + p));
+        } else if (jwk.kty === 'OKP' || hd.alg === 'EdDSA') {
+          const key = await crypto.subtle.importKey('jwk', {kty: 'OKP', crv: 'Ed25519', x: jwk.x, ext: true}, {name: 'Ed25519'}, false, ['verify']);
+          ok = await crypto.subtle.verify({name: 'Ed25519'}, key, ub64u(sg), te.encode(h + '.' + p));
+        } else {
+          const key = await crypto.subtle.importKey('jwk', {kty: 'RSA', n: jwk.n, e: jwk.e, ext: true}, {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
+          ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, ub64u(sg), te.encode(h + '.' + p));
+        }
+        if (!ok) { why.parou = 'assinatura não confere'; return null; }
+      }
+      const aud = Array.isArray(c.aud) ? c.aud : [c.aud]; if (!aud.map(String).includes(CLIENT)) { why.parou = 'aud diferente'; return null; }
+      if (c.nonce !== await nonceOf(pub)) { why.parou = c.nonce ? 'nonce diferente' : 'Discord não devolveu o nonce'; return null; }
+      why.parou = 'ok'; return c;
+    } catch (e) { why.parou = 'erro: ' + (e && e.message || e); return null; }
   }
   async function login() {
     if (!window.moonDesk?.discordLogin) { toast('Entrar com Discord precisa do programa atualizado. Clique em Atualizar e reinicie.'); return; }
@@ -1457,15 +1478,15 @@ const ID = (() => {
     if (!r || r.error) { toast('Não deu para entrar com o Discord: ' + ((r && r.error) || 'erro')); return; }
     const claims = r.id_token ? await verifyJwt(r.id_token, k.pub) : null;
     store.set('mr-id', {jwt: r.id_token || null, user: r.user, pub: k.pub, claims: claims || null});
-    if (label(r.user)) SYN.setNick(label(r.user));
+    if (label(r.user)) SYN.setNick(label(r.user).slice(0, 24), true);
     VER[SYN.uid] = null; await seen(SYN.uid, pubObj()); try { PRES.hbNow(); } catch (e) {}
     openModal(`<div style="padding:48px 24px 24px;max-width:520px"><h2 style="color:var(--moon);margin:0 0 8px">${claims ? '✔ Conta verificada' : 'Conectado ao Discord'}</h2>
       <p>Você entrou como <b>${esc(label(r.user))}</b> (@${esc(r.user.username || '')}).</p>
       <p class="small muted">${claims ? 'O Discord assinou a sua identidade. Suas mensagens no chat saem com o selo ✔ e ninguém consegue se passar por você.' : 'O Discord não entregou a identidade assinada, então o selo ✔ ainda não fica ativo. O seu nome do Discord foi colocado no nick.'}</p>
-      <details class="small muted"><summary>Detalhes técnicos</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify({id_token: !!r.id_token, scope: r.scope, claims: claims ? Object.keys(claims) : null, nome_na_assinatura: claims ? (claims.preferred_username || claims.name || claims.global_name || claims.username || null) : null}, null, 1))}</pre></details></div>`);
+      <details class="small muted"><summary>Detalhes técnicos</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify({id_token: !!r.id_token, scope: r.scope, verificacao: LASTWHY, nome_na_assinatura: claims ? (claims.preferred_username || claims.name || claims.global_name || claims.username || null) : null}, null, 1))}</pre></details></div>`);
     paintBtn();
   }
-  function logout() { store.set('mr-id', null); delete VER[SYN.uid]; paintBtn(); toast('Você saiu da conta do Discord.'); try { PRES.hbNow(); } catch (e) {} }
+  function logout() { store.set('mr-id', null); lockInputs(); delete VER[SYN.uid]; paintBtn(); toast('Você saiu da conta do Discord.'); try { PRES.hbNow(); } catch (e) {} }
   const pubObj = () => { const m = me(); return m && m.jwt ? {jwt: m.jwt, pub: m.pub, user: m.user} : null; };
   async function seen(u, o) {
     if (!u || !o || !o.jwt || !o.pub) return; if (VER[u] && VER[u].jwt === o.jwt) return;
@@ -1479,7 +1500,17 @@ const ID = (() => {
     const v = VER[u]; if (!sig) return false; if (!v) return null; if (!v.ok) return false;
     try { const key = await crypto.subtle.importKey('raw', ub64(v.pub), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']); return await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, key, ub64(sig), te.encode(str)); } catch (e) { return false; }
   }
+  const NICKIDS = ['synnick', 'chatnick', 'hnick', 'knick', 'beby'];
+  function lockInputs() {
+    const lk = SYN.nickLocked(), n = SYN.nick() || '';
+    for (const id of NICKIDS) { const el = document.getElementById(id); if (!el) continue; el.readOnly = lk; el.classList.toggle('nlock', lk); if (lk) { el.value = n; el.title = 'Nick do Discord. Para trocar, saia da conta pelo botão do Discord no topo.'; } }
+    const hn = $('#hnick'); if (hn) hn.parentElement.classList.toggle('need', !n);
+    if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n, lock: lk});
+  }
+  document.addEventListener('focusin', e => { if (SYN.nickLocked() && NICKIDS.includes(e.target.id)) lockInputs(); });
+  new MutationObserver(() => { if (SYN.nickLocked() && NICKIDS.some(id => { const el = document.getElementById(id); return el && !el.readOnly; })) lockInputs(); }).observe(document.body, {childList: true, subtree: true});
   function paintBtn() {
+    lockInputs();
     const b = $('#hdisc'); if (!b) return; const m = me();
     b.classList.toggle('on', !!m); b.innerHTML = m ? `<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M20 4.5A18 18 0 0 0 15.6 3l-.2.4a16 16 0 0 1 4 1.6 14 14 0 0 0-11-.1 15 15 0 0 1 4.2-1.6L12.4 3A18 18 0 0 0 8 4.5C5 9 4.2 13.3 4.6 17.6a18 18 0 0 0 5.4 2.7l.7-1.1a11 11 0 0 1-1.8-.9l.4-.3a12.7 12.7 0 0 0 11 0l.4.3a11 11 0 0 1-1.8.9l.7 1.1a18 18 0 0 0 5.4-2.7c.5-5-.8-9.3-3.4-13.1zM9.7 15c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1zm4.6 0c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1z"/></svg>${m.jwt ? '✔' : ''}` : '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M20 4.5A18 18 0 0 0 15.6 3l-.2.4a16 16 0 0 1 4 1.6 14 14 0 0 0-11-.1 15 15 0 0 1 4.2-1.6L12.4 3A18 18 0 0 0 8 4.5C5 9 4.2 13.3 4.6 17.6a18 18 0 0 0 5.4 2.7l.7-1.1a11 11 0 0 1-1.8-.9l.4-.3a12.7 12.7 0 0 0 11 0l.4.3a11 11 0 0 1-1.8.9l.7 1.1a18 18 0 0 0 5.4-2.7c.5-5-.8-9.3-3.4-13.1zM9.7 15c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1zm4.6 0c-1 0-1.8-1-1.8-2.1s.8-2.1 1.8-2.1 1.8 1 1.8 2.1-.8 2.1-1.8 2.1z"/></svg>';
     b.title = m ? `Conectado ao Discord como ${label(m.user)}${m.jwt ? ' (verificado)' : ''}. Clique para sair.` : 'Entrar com Discord (verifica que você é você)';
