@@ -206,7 +206,7 @@ ipcMain.handle('shot', async () => {
   finally { if (ovV) ov.showInactive(); if (wV) win.restore(); }
 });
 ipcMain.handle('syn-post', async (e, url, body) => {
-  if (!SYN_OK.test(url) || typeof body !== 'string' || body.length > 2000) return false;
+  if (!SYN_OK.test(url) || typeof body !== 'string' || body.length > 3900) return false;
   try { const r = await net.fetch(url, { method: 'POST', body }); return r.ok; } catch (er) { return false; }
 });
 let synTimer = null, synSince = '12h', synUrl = null;

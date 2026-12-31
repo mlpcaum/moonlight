@@ -1077,12 +1077,19 @@ const BC = (() => {
   const SN = {Topo: 'Topo', Meio: 'Meio', Baixo: 'Baixo', Armadura: 'Armadura', Arma: 'Arma', Escudo: 'Escudo', Capa: 'Capa', Sapato: 'Sapato', Ac1: 'Acessório 1', Ac2: 'Acessório 2'};
   const REF = new Set(['Topo', 'Armadura', 'Arma', 'Escudo', 'Capa', 'Sapato']);
   const CARDLOC = {Topo: 'Topo', Meio: 'Topo', Baixo: 'Topo', Armadura: 'Armadura', Arma: 'Arma', Escudo: 'Escudo', Capa: 'Capa', Sapato: 'Sapato', Ac1: 'Acessório', Ac2: 'Acessório'};
+  const PH = [['early', 'Early'], ['mid', 'Mid'], ['late', 'Late']];
+  const BAT = {Staff: 'arma_magica', '2hStaff': 'arma_magica', Book: 'arma_magica', Dagger: 'arma_leve', '1hSword': 'arma_leve', Mace: 'arma_leve', Katar: 'arma_leve', Knuckle: 'arma_leve', Whip: 'arma_leve', Musical: 'arma_leve', '2hSword': 'arma_pesada', '2hAxe': 'arma_pesada', '2hSpear': 'arma_pesada', '1hSpear': 'arma_pesada', '1hAxe': 'arma_pesada', Bow: 'arco', Revolver: 'arma_disparo', Rifle: 'arma_disparo', Shotgun: 'arma_disparo', Gatling: 'arma_disparo', Grenade: 'arma_disparo', Huuma: 'arma_disparo'};
+  const baType = (slot, i) => slot === 'Arma' ? BAT[i.st] || 'arma_forjada' : slot === 'Armadura' ? 'armadura' : slot === 'Escudo' ? 'escudo' : slot === 'Capa' || slot === 'Sapato' ? 'sapato_capa' : slot === 'Ac1' || slot === 'Ac2' ? 'acessorio' : null;
+  const baProps = (slot, i) => { const t = baType(slot, i); return t && BA && BA.tipos[t] ? BA.tipos[t].props : []; };
+  const baTxt = (slot, i, k) => { const p = baProps(slot, i)[k]; return p ? p[1] + ' ' + p[2] : ''; };
+  const phEq = (b, ph) => { if (!b.ph) b.ph = {mid: b.eq || {}}; if (!b.ph[ph]) b.ph[ph] = {}; return b.ph[ph]; };
   const mine = () => store.get('mr-mybuilds', []), saveMine = l => store.set('mr-mybuilds', l);
   const guild = () => store.get('mr-gbuilds', []), saveGuild = l => store.set('mr-gbuilds', l);
   const cost = v => Math.floor((v - 1) / 10) + 2;
   const total = (lv, tr) => { let p = tr ? 100 : 48; for (let l = 1; l < lv; l++) p += Math.floor(l / 5) + 3; return p; };
   const spent = st => st.reduce((a, v) => { for (let x = 1; x < v; x++) a += cost(x); return a; }, 0);
   const cls = b => T.cls.find(c => c.n === b.cls) || T.cls[0];
+  const fixB = b => { if (!b.ph) { b.ph = {mid: b.eq || {}}; } delete b.eq; return b; };
   const skn = id => T.sk[id] || ('Habilidade ' + id);
   const uidb = () => Math.random().toString(36).slice(2, 10);
   async function load() { if (!T) T = await (await fetch('data/skilltree.json')).json(); }
@@ -1116,8 +1123,8 @@ const BC = (() => {
       $('#bimpgo').onclick = () => { try { const raw = $('#bimp').value.trim().replace(/^moonlight-build:/, ''); const b = unpack(JSON.parse(decodeURIComponent(escape(atob(raw))))); b.id = uidb(); b.sh = 0; b.u = SYN.uid; b.by = SYN.nick() || ''; const l = mine(); l.unshift(b); saveMine(l); toast('Build importada para Minhas builds.'); tab('mine'); } catch (e) { toast('Código inválido.'); } }; return; }
     list();
   }
-  function card(b) { const c = T.cls.find(x => x.n === b.cls); const wep = b.eq.Arma && IT.get(+b.eq.Arma.i);
-    return `<a class="bcard" href="#" data-b="${esc(b.id)}"><div class="bc1"><b>${esc(b.n || 'Sem nome')}</b><span class="chip">${esc(b.cls)}</span></div><div class="small muted">por ${esc(b.by || 'alguém')} · ${b.st.map((v, k) => STN[k] + ' ' + v).join(' · ')}</div>${wep ? `<div class="small" style="margin-top:4px">${itSp(wep, 18)} ${esc(wep.n)}${b.eq.Arma.r ? ' +' + b.eq.Arma.r : ''}</div>` : ''}</a>`; }
+  function card(b) { fixB(b); const c = T.cls.find(x => x.n === b.cls); const we = ['late', 'mid', 'early'].map(p => (b.ph[p] || {}).Arma).find(x => x && x.i); const wep = we && IT.get(+we.i);
+    return `<a class="bcard" href="#" data-b="${esc(b.id)}"><div class="bc1"><b>${esc(b.n || 'Sem nome')}</b><span class="chip">${esc(b.cls)}</span></div><div class="small muted">por ${esc(b.by || 'alguém')} · ${b.st.map((v, k) => STN[k] + ' ' + v).join(' · ')}</div>${wep ? `<div class="small" style="margin-top:4px">${itSp(wep, 18)} ${esc(wep.n)}${we.r ? ' +' + we.r : ''} <span class="muted">· ${PH.filter(([p]) => Object.keys(b.ph[p] || {}).length).map(x => x[1]).join(' / ')}</span></div>` : ''}</a>`; }
   function list() {
     const src = tabNow === 'mine' ? mine() : guild().concat(mine().filter(b => b.sh && !guild().some(g => g.id === b.id)));
     const fc = store.get('mr-bcf', ''), fq = store.get('mr-bcq', '');
@@ -1132,19 +1139,23 @@ const BC = (() => {
   function view(b) {
     const c = cls(b); const me = b.u === SYN.uid || mine().some(x => x.id === b.id);
     const tot = total(b.lv, c.tr), sp = spent(b.st);
-    const eqRows = SLOTS.filter(([k]) => b.eq[k] && b.eq[k].i).map(([k]) => { const e = b.eq[k];
-      return `<tr><td class="muted small">${SN[k]}</td><td>${e.r ? `<b class="rfn">+${e.r}</b> ` : ''}${iref(e.i)}<div class="small muted">${where(e.i)}</div>${(e.c || []).filter(Boolean).map(cid => `<div class="bcrd">${iref(cid, 18)} <span class="small muted">${where(cid)}</span></div>`).join('')}</td></tr>`; }).join('');
+    fixB(b);
+    const phs = PH.filter(([p]) => Object.values(b.ph[p] || {}).some(e => e && e.i));
+    const eqRows = ph => SLOTS.filter(([k]) => (b.ph[ph] || {})[k] && b.ph[ph][k].i).map(([k]) => { const e = b.ph[ph][k]; const it = IT.get(+e.i);
+      const bas = (e.ba || []).map(x => it && x >= 0 ? baTxt(k, it, x) : '').filter(Boolean);
+      return `<tr><td class="muted small">${SN[k]}</td><td>${e.r ? `<b class="rfn">+${e.r}</b> ` : ''}${iref(e.i)}<div class="small muted">${where(e.i)}</div>${(e.c || []).filter(Boolean).map(cid => `<div class="bcrd">${iref(cid, 18)} <span class="small muted">${where(cid)}</span></div>`).join('')}${bas.length ? `<div class="bba">✦ ${bas.map(esc).join(' · ')}</div>` : ''}${e.nt ? `<div class="bnt">✎ ${esc(e.nt)}</div>` : ''}</td></tr>`; }).join('');
     const skT = c.tiers.map(t => { const on = t[2].filter(x => b.sk[x[0]] > 0); if (!on.length) return ''; return `<div class="small" style="margin:8px 0 4px;color:var(--lav);font-weight:700">${esc(t[0])}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${on.map(x => `<span class="chip">${esc(skn(x[0]))} ${b.sk[x[0]]}</span>`).join('')}</div>`; }).join('');
     openModal(`<div class="bview"><div class="mhead" style="padding:22px 24px 10px"><h2 style="font-size:30px;color:var(--moon)">${esc(b.n || 'Sem nome')}</h2><div class="small muted">${esc(b.cls)}${c.tr ? ' (transclasse)' : ''} · nível ${b.lv} · por ${esc(b.by || 'alguém')}${b.t ? ' · ' + dayTxt(b.t) + ' ' + hhmm(b.t) : ''}</div></div>
       <div style="padding:0 24px 24px">
       ${b.nt ? `<div class="card" style="white-space:pre-wrap;margin-bottom:14px">${esc(b.nt)}</div>` : ''}
       <h3 class="bh">Atributos</h3><div class="stats6">${b.st.map((v, k) => `<div><b>${v}</b><span>${STN[k]}</span></div>`).join('')}</div><p class="small muted">${sp} de ${tot} pontos usados</p>
-      <h3 class="bh">Equipamentos</h3>${eqRows ? `<table class="btab">${eqRows}</table>` : '<p class="muted">Sem equipamentos.</p>'}
+      <h3 class="bh">Equipamentos</h3>${phs.length ? `<div class="bctabs bvph">${phs.map(([p, n], k) => `<button data-vp="${p}" class="${k === phs.length - 1 ? 'on' : ''}">${n}</button>`).join('')}</div>${phs.map(([p], k) => `<table class="btab" data-vt="${p}" ${k === phs.length - 1 ? '' : 'hidden'}>${eqRows(p)}</table>`).join('')}` : '<p class="muted">Sem equipamentos.</p>'}
       <h3 class="bh">Habilidades</h3>${skT || '<p class="muted">Sem habilidades marcadas.</p>'}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
         ${me ? '<button class="btn pri" id="bved">Editar</button>' : '<button class="btn pri" id="bvcp">Copiar para minhas builds</button>'}
         ${me ? (b.sh ? '<button class="btn" id="bvun">Tirar da guild</button>' : '<button class="btn" id="bvsh">Postar para a guild</button>') : ''}
         <button class="btn" id="bvcode">Copiar código</button>${me ? '<button class="btn" id="bvdel" style="color:var(--red)">Excluir</button>' : ''}</div></div></div>`);
+    document.querySelectorAll('.bvph [data-vp]').forEach(x => x.onclick = () => { document.querySelectorAll('.bvph [data-vp]').forEach(y => y.classList.toggle('on', y === x)); document.querySelectorAll('.bview [data-vt]').forEach(t => t.hidden = t.dataset.vt !== x.dataset.vp); });
     const q = id => document.getElementById(id);
     if (q('bved')) q('bved').onclick = () => { closeModal(); edit(b); };
     if (q('bvcp')) q('bvcp').onclick = () => { const nb = JSON.parse(JSON.stringify(b)); nb.id = uidb(); nb.u = SYN.uid; nb.sh = 0; nb.n = b.n + ' (cópia)'; nb.by = SYN.nick() || ''; const l = mine(); l.unshift(nb); saveMine(l); toast('Copiada para Minhas builds.'); closeModal(); tab('mine'); };
@@ -1156,18 +1167,19 @@ const BC = (() => {
   function confirmDel(b) { const del = $('#bvdel'); if (del.dataset.ok !== '1') { del.dataset.ok = '1'; del.textContent = 'Clique de novo para excluir'; return false; }
     saveMine(mine().filter(x => x.id !== b.id)); if (b.sh) unshare(b, true); toast('Build excluída.'); list(); return true; }
   // ----- compactar para enviar -----
-  const pack = b => ({i: b.id, n: b.n, c: b.cls, l: b.lv, s: b.st, k: Object.entries(b.sk).filter(([, v]) => v > 0).map(([id, v]) => [+id, v]), e: Object.entries(b.eq).filter(([, e]) => e && e.i).map(([k, e]) => [k, +e.i, e.r || 0, (e.c || []).map(x => +x || 0)]), t: b.nt || ''});
+  const pack = b => ({i: b.id, n: b.n, c: b.cls, l: b.lv, s: b.st, k: Object.entries(b.sk).filter(([, v]) => v > 0).map(([id, v]) => [+id, v]), e: (fixB(b), PH.flatMap(([p]) => Object.entries(b.ph[p] || {}).filter(([, e]) => e && e.i).map(([k, e]) => [k, +e.i, e.r || 0, (e.c || []).map(x => +x || 0), p[0], (e.ba || []).map(x => x >= 0 ? x : -1), (e.nt || '').slice(0, 80)]))), t: b.nt || ''});
   function unpack(p) {
-    const b = {id: String(p.i || uidb()).slice(0, 12), n: String(p.n || '').slice(0, 40), cls: String(p.c || ''), lv: Math.min(99, Math.max(1, +p.l || 99)), st: (p.s || []).slice(0, 6).map(v => Math.min(99, Math.max(1, +v || 1))), sk: {}, eq: {}, nt: String(p.t || '').slice(0, 500)};
+    const b = {id: String(p.i || uidb()).slice(0, 12), n: String(p.n || '').slice(0, 40), cls: String(p.c || ''), lv: Math.min(99, Math.max(1, +p.l || 99)), st: (p.s || []).slice(0, 6).map(v => Math.min(99, Math.max(1, +v || 1))), sk: {}, ph: {}, nt: String(p.t || '').slice(0, 500)};
     while (b.st.length < 6) b.st.push(1);
     if (!T.cls.some(c => c.n === b.cls)) throw new Error('classe');
     for (const [id, v] of p.k || []) if (T.sk[id]) b.sk[+id] = Math.min(10, Math.max(0, +v || 0));
-    for (const [k, i, r, c] of p.e || []) if (SN[k] && IT.has(+i)) b.eq[k] = {i: +i, r: Math.min(10, Math.max(0, +r || 0)), c: (c || []).slice(0, 4).map(x => IT.has(+x) ? +x : 0)};
+    b.ph = {}; delete b.eq;
+    for (const [k, i, r, c, ph, ba, nt] of p.e || []) { const P = {e: 'early', m: 'mid', l: 'late'}[ph] || 'mid'; if (SN[k] && IT.has(+i)) { b.ph[P] = b.ph[P] || {}; b.ph[P][k] = {i: +i, r: Math.min(10, Math.max(0, +r || 0)), c: (c || []).slice(0, 4).map(x => IT.has(+x) ? +x : 0), ba: (ba || []).slice(0, 3).map(x => Number.isInteger(+x) && +x >= 0 && +x < 30 ? +x : -1), nt: String(nt || '').slice(0, 80)}; } }
     return b;
   }
   async function share(b, quiet) {
     const body = JSON.stringify({k: 'build', u: SYN.uid, by: SYN.nick() || b.by || '', b: pack(b)});
-    if (body.length > 1990) { toast('A build ficou grande demais para enviar. Diminua o texto das notas.'); return; }
+    if (body.length > (window.moonDesk?.synImg ? 3700 : 1990)) { toast('A build ficou grande demais para enviar. Diminua os textos das notas.'); return; }
     const ok = await SYN.post(body);
     if (!ok) { if (!quiet) toast(window.moonDesk ? 'Não consegui postar agora. Confira a internet.' : 'Postar para a guild funciona no programa da Moonlight para PC.'); return; }
     const l = mine(); const x = l.find(y => y.id === b.id); if (x) { x.sh = 1; x.pt = Date.now(); saveMine(l); }
@@ -1192,13 +1204,14 @@ const BC = (() => {
   // ----- editor -----
   async function edit(b0) {
     await load();
-    const b = b0 ? JSON.parse(JSON.stringify(b0)) : {id: uidb(), n: '', cls: T.cls[13].n, lv: 99, st: [1, 1, 1, 1, 1, 1], sk: {}, eq: {}, nt: '', by: SYN.nick() || '', u: SYN.uid};
-    cur = b;
+    const b = b0 ? JSON.parse(JSON.stringify(b0)) : {id: uidb(), n: '', cls: T.cls[13].n, lv: 99, st: [1, 1, 1, 1, 1, 1], sk: {}, ph: {early: {}, mid: {}, late: {}}, nt: '', by: SYN.nick() || '', u: SYN.uid};
+    fixB(b); cur = b; curPh = b0 ? (PH.map(x => x[0]).reverse().find(p => Object.keys(b.ph[p] || {}).length) || 'mid') : 'early';
     $('#bmain').hidden = false; $('#brec').hidden = true; document.querySelectorAll('.bctabs button').forEach(x => x.classList.remove('on'));
     $('#bmain').innerHTML = `<div class="card bed">
       <div class="cg"><label>Nome da build<input id="ben" maxlength="40" value="${esc(b.n)}" placeholder="Ex.: Tyr de grind"></label><label>Classe<select id="becl">${T.cls.map(c => `<option ${c.n === b.cls ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label><label>Nível de base<input id="belv" type="number" min="1" max="99" value="${b.lv}"></label><label>Seu nick<input id="beby" maxlength="24" value="${esc(b.by || SYN.nick() || '')}"></label></div>
       <h3 class="bh">Atributos <span class="small muted" id="bpts"></span></h3><div class="srow" id="best"></div>
-      <h3 class="bh">Equipamentos</h3><p class="small muted" style="margin-top:-4px">Digite para buscar. Clique no nome do item para ver onde dropa ou onde fazer a quest.</p><div id="beeq"></div>
+      <h3 class="bh">Equipamentos</h3><p class="small muted" style="margin-top:-4px">Monte o equipamento de cada fase (early, mid e late) para mostrar as trocas. Digite para buscar; clique no nome do item para ver onde dropa ou onde fazer a quest.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><div class="bctabs" id="bephs">${PH.map(([p, n]) => `<button data-ph="${p}">${n}</button>`).join('')}</div><button class="btn sm" id="bephcp">Copiar da fase anterior</button></div><div id="beeq"></div>
       <h3 class="bh">Habilidades</h3><div id="besk"></div>
       <h3 class="bh">Como jogar (opcional)</h3><textarea id="bent" rows="4" maxlength="500" style="width:100%" placeholder="Onde upar, rotação de skills, dicas...">${esc(b.nt || '')}</textarea>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px"><button class="btn pri" id="besv">Salvar</button><button class="btn pri" id="besh">Salvar e postar para a guild</button><button class="btn" id="bex">Cancelar</button></div></div>`;
@@ -1209,7 +1222,10 @@ const BC = (() => {
     $('#besv').onclick = () => { saveB(); if (b.sh) share(b, true); toast('Build salva.'); tab('mine'); view(b); };
     $('#besh').onclick = async () => { saveB(); await share(b); tab('guild'); };
     $('#bex').onclick = () => tab(tabNow);
-    paintSt(); paintEq(); paintSk(); scrollTo(0, $('#bmain').offsetTop - 140);
+    const phUI = () => document.querySelectorAll('#bephs [data-ph]').forEach(x => x.classList.toggle('on', x.dataset.ph === curPh));
+    document.querySelectorAll('#bephs [data-ph]').forEach(x => x.onclick = () => { curPh = x.dataset.ph; const k = PH.findIndex(p => p[0] === curPh); if (k > 0 && !Object.keys(b.ph[curPh] || {}).length && Object.keys(b.ph[PH[k - 1][0]] || {}).length) { b.ph[curPh] = JSON.parse(JSON.stringify(b.ph[PH[k - 1][0]])); toast('Comecei com o equipamento do ' + PH[k - 1][1] + '. Troque só o que muda.'); } phUI(); paintEq(); });
+    $('#bephcp').onclick = () => { const k = PH.findIndex(p => p[0] === curPh); if (k <= 0) { toast('Early é a primeira fase.'); return; } b.ph[curPh] = JSON.parse(JSON.stringify(b.ph[PH[k - 1][0]] || {})); paintEq(); toast('Copiado do ' + PH[k - 1][1] + '. Agora troque só o que muda.'); };
+    phUI(); paintSt(); paintEq(); paintSk(); scrollTo(0, $('#bmain').offsetTop - 140);
   }
   function paintSt() {
     const b = cur, c = cls(b), tot = total(b.lv, c.tr), sp = spent(b.st), left = tot - sp;
@@ -1229,25 +1245,29 @@ const BC = (() => {
     inp.oninput = draw; inp.onfocus = draw; inp.onblur = () => setTimeout(() => box.hidden = true, 150);
     inp.onkeydown = e => { if (box.hidden || !L.length) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); k = (k + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; box.querySelectorAll('[data-j]').forEach((d, j) => d.classList.toggle('on', j === k)); } else if (e.key === 'Enter') { e.preventDefault(); onPick(L[k]); } };
   }
-  let EQL = null;
+  let EQL = null, curPh = 'early';
   const eqFor = slot => { if (!EQL) EQL = ITEMS.filter(i => (i.t === 'Equipamento' || i.t === 'Arma') && (i.loc || []).length);
     const loc = SLOTS.find(s => s[0] === slot)[1]; return EQL.filter(i => slot === 'Arma' ? i.loc.includes('Arma') || i.loc.includes('Duas mãos') : i.loc.includes(loc)); };
   const cardsFor = slot => ITEMS.filter(i => i.t === 'Carta' && (i.loc || []).includes(CARDLOC[slot]));
   function paintEq() {
-    const b = cur; const box = $('#beeq'); const two = isTwo(IT.get(+(b.eq.Arma || {}).i));
-    const top = IT.get(+(b.eq.Topo || {}).i), mid = IT.get(+(b.eq.Meio || {}).i);
+    const b = cur, E = phEq(b, curPh); const box = $('#beeq'); const two = isTwo(IT.get(+(E.Arma || {}).i));
+    const top = IT.get(+(E.Topo || {}).i), mid = IT.get(+(E.Meio || {}).i);
     const busy = {Escudo: two ? 'Arma de duas mãos' : '', Meio: top && top.loc.includes('Meio') ? 'Ocupado pelo item do topo' : '', Baixo: (top && top.loc.includes('Baixo')) || (mid && mid.loc.includes('Baixo')) ? 'Ocupado por outro chapéu' : ''};
-    box.innerHTML = SLOTS.map(([k]) => { const e = b.eq[k]; const i = e && IT.get(+e.i);
+    box.innerHTML = SLOTS.map(([k]) => { const e = E[k]; const i = e && IT.get(+e.i);
       if (busy[k]) return `<div class="eqr"><span class="eqs">${SN[k]}</span><span class="muted small">${busy[k]}</span></div>`;
       if (!i) return `<div class="eqr"><span class="eqs">${SN[k]}</span><div class="pick" data-pk="${k}"></div></div>`;
       return `<div class="eqr"><span class="eqs">${SN[k]}</span><div class="eqi">${REF.has(k) ? `<select data-rf="${k}">${Array.from({length: 11}, (_, r) => `<option value="${r}" ${r === (e.r || 0) ? 'selected' : ''}>+${r}</option>`).join('')}</select>` : ''}${iref(i.id)}<button class="btn sm" data-rm="${k}">Trocar</button>
         <div class="small muted" style="flex-basis:100%">${where(i.id)}</div>
+        ${baProps(k, i).length ? `<div class="crow"><span class="small" style="color:var(--lav);font-weight:700">Bônus aleatórios / encantamento:</span>${[0, 1, 2].map(n => `<select data-ba="${k}:${n}"><option value="-1">Slot ${n + 1}: nenhum</option>${baProps(k, i).map((p, pi) => p[0] === 'Slot ' + (n + 1) || !/^Slot \d/.test(p[0]) ? `<option value="${pi}" ${(e.ba || [])[n] === pi ? 'selected' : ''}>${esc(p[1] + ' ' + p[2])}</option>` : '').join('')}</select>`).join('')}</div>` : ''}
+        <div class="crow"><input data-nt="${k}" maxlength="80" placeholder="Nota: preferência de encantamento, troca, etc. (ex.: BG FOR +3)" value="${esc(e.nt || '')}" style="flex:1;max-width:520px"></div>
         ${Array.from({length: Math.min(4, +i.sl || 0)}, (_, s) => { const cid = (e.c || [])[s]; return `<div class="crow">${cid ? `${iref(cid, 18)} <button class="lnk" data-cr="${k}:${s}">remover</button> <span class="small muted">${where(cid)}</span>` : `<div class="pick" data-pc="${k}:${s}"></div>`}</div>`; }).join('')}</div></div>`; }).join('');
-    box.querySelectorAll('[data-pk]').forEach(el => { const k = el.dataset.pk; picker(el, () => eqFor(k), i => { b.eq[k] = {i: i.id, r: 0, c: []}; if (k === 'Arma' && isTwo(i)) delete b.eq.Escudo; paintEq(); }, 'Buscar item para ' + SN[k]); });
-    box.querySelectorAll('[data-pc]').forEach(el => { const [k, s] = el.dataset.pc.split(':'); picker(el, () => cardsFor(k), i => { const e = b.eq[k]; e.c = e.c || []; e.c[+s] = i.id; paintEq(); }, 'Carta (slot ' + (+s + 1) + ')'); });
-    box.querySelectorAll('[data-rf]').forEach(el => el.onchange = () => { b.eq[el.dataset.rf].r = +el.value; });
-    box.querySelectorAll('[data-rm]').forEach(el => el.onclick = () => { delete b.eq[el.dataset.rm]; paintEq(); });
-    box.querySelectorAll('[data-cr]').forEach(el => el.onclick = () => { const [k, s] = el.dataset.cr.split(':'); b.eq[k].c[+s] = 0; paintEq(); });
+    box.querySelectorAll('[data-pk]').forEach(el => { const k = el.dataset.pk; picker(el, () => eqFor(k), i => { E[k] = {i: i.id, r: 0, c: []}; if (k === 'Arma' && isTwo(i)) delete E.Escudo; paintEq(); }, 'Buscar item para ' + SN[k]); });
+    box.querySelectorAll('[data-pc]').forEach(el => { const [k, s] = el.dataset.pc.split(':'); picker(el, () => cardsFor(k), i => { const e = E[k]; e.c = e.c || []; e.c[+s] = i.id; paintEq(); }, 'Carta (slot ' + (+s + 1) + ')'); });
+    box.querySelectorAll('[data-rf]').forEach(el => el.onchange = () => { E[el.dataset.rf].r = +el.value; });
+    box.querySelectorAll('[data-ba]').forEach(el => el.onchange = () => { const [k, n] = el.dataset.ba.split(':'); const e = E[k]; e.ba = e.ba || [-1, -1, -1]; e.ba[+n] = +el.value; });
+    box.querySelectorAll('[data-nt]').forEach(el => el.oninput = () => { E[el.dataset.nt].nt = el.value.slice(0, 80); });
+    box.querySelectorAll('[data-rm]').forEach(el => el.onclick = () => { delete E[el.dataset.rm]; paintEq(); });
+    box.querySelectorAll('[data-cr]').forEach(el => el.onclick = () => { const [k, s] = el.dataset.cr.split(':'); E[k].c[+s] = 0; paintEq(); });
   }
   function paintSk() {
     const b = cur, c = cls(b); const all = c.tiers.flatMap(t => t[2]); const by = new Map(all.map(x => [x[0], x]));

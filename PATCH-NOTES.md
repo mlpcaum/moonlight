@@ -2,6 +2,11 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 37 · 31/12/2026
+- Builds com fases Early, Mid e Late: monte o equipamento de cada fase para mostrar as trocas. Ao abrir uma fase vazia ele já copia a anterior.
+- Em cada item: bônus aleatórios (encantamento) por slot, com as opções do tipo do item, e uma nota para a preferência de encantamento ou troca.
+- Builds maiores podem ser postadas (precisa reiniciar o programa quando aparecer o aviso).
+
 ## Versão 36 · 31/12/2026
 - Mini-chefes enxugados: só os importantes (Angeling, Deviling, Ghostring, ArchAngeling, Maya Macho, Valquíria, Ilusão das Trevas, Mastering, Eclipse, Lobo Errante, Libélula, Sapo-Cururu, Mysteltainn, Tirfing, Executor, Grifo e Dragão Mutante), só nos mapas com respawn de 10 minutos ou mais. Abas: só MVPs e Mini-chefes.
 - Chat com print: botão 📸 tira print da tela do jogo (o programa se esconde na hora), 🖼 manda imagem do computador, e dá para colar (Ctrl+V) ou arrastar imagem. Funciona também no chat por cima do jogo. Os prints ficam disponíveis por 3 horas.

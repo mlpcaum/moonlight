@@ -1,5 +1,14 @@
 [
  {
+  "v": 37,
+  "data": "31/12/2026",
+  "itens": [
+   "Builds com fases Early, Mid e Late: monte o equipamento de cada fase para mostrar as trocas. Ao abrir uma fase vazia ele já copia a anterior.",
+   "Em cada item: bônus aleatórios (encantamento) por slot, com as opções do tipo do item, e uma nota para a preferência de encantamento ou troca.",
+   "Builds maiores podem ser postadas (precisa reiniciar o programa quando aparecer o aviso)."
+  ]
+ },
+ {
   "v": 36,
   "data": "31/12/2026",
   "itens": [
