@@ -1456,10 +1456,16 @@ const RXN = (() => {
 const CHAT = (() => {
   let OVON = false; let pendImg = null;
   const saveL = () => store.set('mr-chat', L.filter(m => !m.pend).map(m => m.img && m.img.startsWith('data:') ? {...m, img: ''} : m));
+  const CHS = [['geral', 'geral'], ['mvp', 'mvp'], ['trocas', 'trocas'], ['ajuda', 'ajuda']];
+  let curCh = store.get('mr-chch', 'geral'); if (!CHS.some(c => c[0] === curCh)) curCh = 'geral';
+  const unr = {}; const chOf = m => CHS.some(c => c[0] === m.ch) ? m.ch : 'geral';
   let L = store.get('mr-chat', []); let unread = 0; let lastSend = 0; let refs = []; let sug = []; let sugK = 0;
   const now0 = Date.now();
   const clean = t => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 600);
-  const badge = () => { const b = $('#chatn'); if (!b) return; b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; };
+  const badge = () => { const b = $('#chatn'); if (b) { b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; } chTabs(); };
+  const chTabs = () => { const el = $('#chchs'); const html = CHS.map(([k, n]) => `<button data-ch="${k}" class="${k === curCh ? 'on' : ''}"># ${n}${unr[k] && k !== curCh ? `<i>${unr[k] > 99 ? '99+' : unr[k]}</i>` : ''}</button>`).join(''); if (el) el.innerHTML = html;
+    if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'chans', html}); };
+  const setCh = k => { if (!CHS.some(c => c[0] === k)) return; curCh = k; store.set('mr-chch', k); unr[k] = 0; badge(); paint(true); const i = $('#chattx'); if (i) i.placeholder = 'Mensagem em #' + k; };
   const fmt = ms => { const d = new Date(ms - BRT); return dayTxt(ms) === 'hoje' ? hhmm(ms) : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + ' ' + hhmm(ms); };
   const refName = (k, v) => k === 'i' ? IT.get(+v)?.n : k === 'm' ? MB.get(+v)?.n : k === 'p' ? (MAPS[v] ? MAPS[v] + ' (' + v + ')' : null) : null;
   const refLink = (k, v) => {
@@ -1474,8 +1480,8 @@ const CHAT = (() => {
       return `<button class="rx${mine ? ' me' : ''}" data-react="${esc(m.mid)}|${esc(k)}" data-who="${esc(RXN.name(k) + ': ' + names.join(', '))}">${RXN.icon(k)}<b>${names.length}</b></button>`; }).join('');
     const bar = `<div class="rhov">${['❤️', '🔥', '😂'].map(k => `<button data-react="${esc(m.mid)}|${k}" data-who="">${k}</button>`).join('')}<button data-rpick="${esc(m.mid)}" title="Mais reações">☺</button></div>`;
     return bar + (chips ? `<div class="rxs">${chips}</div>` : ''); };
-  const logHtml = () => L.length ? L.map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
-      : '<div class="cm sys">Ninguém falou nada nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
+  const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who">${esc(m.by || 'Sem nick')}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
+      : '<div class="cm sys">Ninguém falou nada neste canal nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';
   function paint(stick) {
     const html = logHtml();
     if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'log', html});
@@ -1487,7 +1493,7 @@ const CHAT = (() => {
   const isOpen = () => document.body.classList.contains('chaton');
   function open(on) {
     document.body.classList.toggle('chaton', on); $('#copen').classList.toggle('on', on);
-    if (on) { unread = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
+    if (on) { unread = 0; unr[curCh] = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
     store.set('mr-chatopen', on);
   }
   function showWho(el) { let t = $('#rwho'); if (!t) { t = document.createElement('div'); t.id = 'rwho'; document.body.append(t); } t.textContent = el.dataset.who; t.hidden = false; const r = el.getBoundingClientRect(); t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left)) + 'px'; t.style.top = (r.top - t.offsetHeight - 6) + 'px'; }
@@ -1523,9 +1529,10 @@ const CHAT = (() => {
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
     if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; if (img) { loc.img = img; loc.exp = msg.imgExp || 0; } saveL(); paint(); return; } }
-    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
+    const ch = CHS.some(c => c[0] === msg.ch) ? msg.ch : 'geral';
+    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0, ch}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
     if (!me && t > now0 - 5000) {
-      if (!isOpen()) { unread++; badge(); }
+      if (!isOpen()) unread++; if (!isOpen() || ch !== curCh) unr[ch] = (unr[ch] || 0) + 1; badge();
       if (store.get('mr-chatnot', true)) chime('msg');
       if (false) window.moonDesk.notify(`${by || 'Alguém'}: ${tx.replace(/\{([imp]):([^}]+)\}/g, (_, k, v) => refName(k, v) || v).slice(0, 120)}`);
     }
@@ -1588,8 +1595,8 @@ const CHAT = (() => {
     const tx = encode(raw); if (!fromOv) inp.value = ''; refs = []; $('#csug').hidden = true;
     const c = Math.random().toString(36).slice(2, 10);
     const im = pendImg; if (im) clearImg();
-    const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || ''}; L.push(loc); paint(true);
-    const body = JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c});
+    const loc = {mid: 'local-' + c, c, by: SYN.nick(), tx, t: Date.now(), me: true, pend: true, img: im || '', ch: curCh}; L.push(loc); paint(true);
+    const body = JSON.stringify({k: 'chat', u: SYN.uid, by: SYN.nick(), tx, c, ch: curCh});
     const ok = im ? await SYN.postImg(im.split(',')[1], body) : await SYN.post(body);
     if (ok) { loc.pend = false; saveL(); paint(); }
     else { L = L.filter(m => m !== loc); paint(); if (!fromOv) inp.value = raw; toast('Não consegui mandar a mensagem. Confira a internet.'); }
@@ -1621,6 +1628,7 @@ const CHAT = (() => {
   function build() {
     const w = document.createElement('div'); w.id = 'chatw';
     w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="cmemb" title="Quem está no chat">👥 <span id="cmemn">0</span></button><button id="chatx" title="Minimizar">–</button></div>
+      <div class="chchs" id="chchs"></div>
       <div class="cbody"><div class="chatlog" id="chatlog"></div><div class="cmem" id="cmem"></div></div><div id="csug" hidden></div><button id="ccite" hidden></button>
       <div id="cprev" hidden></div><div class="chatin">${window.moonDesk ? '<button class="ib cbt" id="cshot" title="Tirar print da tela (esconde o programa e fotografa o jogo)">📸</button><button class="ib cbt" id="cfile" title="Mandar imagem do computador">🖼</button><input type="file" id="cfin" accept="image/*" hidden>' : ''}<input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Escreva aqui...' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
     document.body.append(w);
@@ -1635,8 +1643,9 @@ const CHAT = (() => {
     if (window.moonDesk?.onOv) window.moonDesk.onOv(d => {
       if (d.t === 'state') { OVON = !!d.on; return; }
       if (d.t === 'key') { const sel = $('#chatkey'); if (sel) sel.value = d.key; return; }
-      if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'emotes', ro: RXN.RO.map(k => [k, RXN.icon(k), RXN.name(k)]), em: RXN.EM}); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); try { PRES.paint(); } catch (e) {} return; }
+      if (d.t === 'ready') { paint(); chTabs(); window.moonDesk.ovPush({t: 'emotes', ro: RXN.RO.map(k => [k, RXN.icon(k), RXN.name(k)]), em: RXN.EM}); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); try { PRES.paint(); } catch (e) {} return; }
       if (d.t === 'send') { if (!SYN.nick()) { window.moonDesk.ovPush({t: 'log', html: logHtml() + '<div class="cm sys" style="color:#ff7a8a">Coloque seu nick no campo do topo antes de mandar.</div>'}); return; } send({raw: String(d.raw || ''), refs: d.refs}); return; }
+      if (d.t === 'ch') { setCh(String(d.ch || '')); return; }
       if (d.t === 'shot') { shot(true); return; }
       if (d.t === 'react') { sendReact(String(d.mid || ''), String(d.k || '')); return; }
       if (d.t === 'img') { if (typeof d.data === 'string' && d.data.startsWith('data:image/')) setImg(d.data, true); return; }
@@ -1646,6 +1655,7 @@ const CHAT = (() => {
       if (d.t === 'sug') { const list = findRefs(String(d.term || '')).map(r => ({k: r[2], v: String(r[3]), lb: refName(r[2], r[3]), ty: sugType(r), ic: sugIcon(r)})); window.moonDesk.ovPush({t: 'sug', list}); }
     }); $('#copen').onclick = () => open(!isOpen());
     $('#chatgo').onclick = () => send();
+    $('#chchs').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) setCh(b.dataset.ch); }); chTabs(); $('#chattx').placeholder = 'Mensagem em #' + curCh;
     if ($('#cshot')) { $('#cshot').onclick = () => shot(); $('#cfile').onclick = () => $('#cfin').click(); $('#cfin').onchange = e => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); } e.target.value = ''; }; }
     const fromFiles = files => { const f = [...(files || [])].find(x => x.type.startsWith('image/')); if (!f) return false; const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); return true; };
     $('#chattx').addEventListener('paste', e => { if (fromFiles(e.clipboardData && e.clipboardData.files)) e.preventDefault(); });

@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 49 · 31/12/2026
+- Chat com canais: # geral, # mvp, # trocas e # ajuda. Cada canal tem a sua conversa e mostra quantas mensagens novas chegaram. Funciona também no chat por cima do jogo.
+
 ## Versão 48 · 31/12/2026
 - Reações no estilo do Discord: passando o mouse na mensagem aparece uma barrinha com ❤️ 🔥 😂 e ☺ para escolher outras. As reações ficam pequenas embaixo da mensagem e a mensagem não aumenta à toa.
 

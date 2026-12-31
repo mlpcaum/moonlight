@@ -1,5 +1,12 @@
 [
  {
+  "v": 49,
+  "data": "31/12/2026",
+  "itens": [
+   "Chat com canais: # geral, # mvp, # trocas e # ajuda. Cada canal tem a sua conversa e mostra quantas mensagens novas chegaram. Funciona também no chat por cima do jogo."
+  ]
+ },
+ {
   "v": 48,
   "data": "31/12/2026",
   "itens": [
