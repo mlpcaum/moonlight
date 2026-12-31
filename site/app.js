@@ -73,6 +73,7 @@ async function boot() {
   const tick = b => { got += b; $('#ltxt').textContent = fmt(Math.round(got / 1024)) + ' KB de cerca de 2.700 KB'; $('#lbar').style.width = Math.min(100, got / 27000) + '%'; };
   try {
     [MOBS, ITEMS, MAPS, BUILDS, BA, QUESTS, PETS, EXPT] = await Promise.all(['data/mobs.json', 'data/items.json', 'data/maps.json', 'data/builds.json', 'data/ba.json', 'data/quests.json', 'data/pets.json', 'data/exp.json'].map(u => getJSON(u, tick)));
+    { const fix = o => { if (typeof o === 'string') return o.replace(/\/navi que_temsky \d+\/\d+/g, '@vip'); if (Array.isArray(o)) { for (let i = 0; i < o.length; i++) o[i] = fix(o[i]); return o; } if (o && typeof o === 'object') { for (const k in o) o[k] = fix(o[k]); return o; } return o; }; fix(ITEMS); fix(QUESTS); }
   } catch (e) { $('#loading').innerHTML = '<h2>Não consegui carregar os dados.</h2><p class="muted">Recarregue a página.</p>'; return; }
   for (const m of MOBS) {
     MB.set(m.id, m);
@@ -88,6 +89,7 @@ async function boot() {
   buildIndex();
   route();
   setInterval(tickAll, 5000); tickAll();
+  try { SYN.connect(); } catch (e) {}
   loadGifs();
 }
 
@@ -308,7 +310,7 @@ function killPrompt(m) {
   $('#kok').onclick = () => {
     const x = spots[+$('#kmap').value], d = deathMs();
     TIMERS = TIMERS.filter(t => !(t.id === m.id && t.map === x[0]));
-    TIMERS.push({id: m.id, map: x[0], t: d, r: x[2]}); saveT();
+    const nt = {id: m.id, map: x[0], t: d, r: x[2], by: SYN.nick() || ''}; TIMERS.push(nt); saveT(); SYN.send('kill', nt);
     toast(`${m.n}: nasce entre ${hhmm(d + x[2] * 60000)} e ${hhmm(d + x[2] * 60000 + 600000)}.`);
     closeModal(); location.hash = 'mvp'; RENDERED.delete('mvp'); route();
   };
@@ -380,7 +382,17 @@ function nextEventText() {
   if (!o) return '';
   return now >= o.s ? `Agora: ${o.ev.t}` : `${o.ev.t} · ${dayTxt(o.s)} ${hhmm(o.s)}`;
 }
+function popPush() {
+  if (!window.moonDesk?.popState) return;
+  const now = Date.now();
+  const mvps = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m && x.s.k < 2).sort((a, b) => a.s.a - b.s.a).slice(0, 4)
+    .map(x => ({n: x.m.n, map: x.t.map, mapn: mapName(x.t.map), txt: x.s.txt, k: x.s.k, sp: mobSp({...x.m, g: null}, 40), when: hhmm(x.s.a)}));
+  const evs = occurrences(now, 7).slice(0, 3).map(o => ({t: o.ev.t, now: now >= o.s, txt: now >= o.s ? 'agora, até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}));
+  const au = $('#raud');
+  window.moonDesk.popState({mvps, evs, radio: {on: !!(au && au.src && !au.paused), has: !!(au && au.src), name: $('#rtitle')?.textContent || ''}, alarm: alarmCfg().on, rate: RATE});
+}
 function setTray() {
+  popPush();
   if (window.moonDesk) { window.moonDesk.setTray(nextEventText() || 'Moonlight'); return; }
   if (!DESK?.tray) return;
   const now = Date.now(); const o = occurrences(now, 7)[0];
@@ -538,6 +550,8 @@ RENDER.mvp = () => {
   <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px"><b style="font-family:var(--px);color:var(--moon)">Alarme</b><span class="muted small">Toca 5 minutos antes e quando o MVP pode ter nascido.</span>
    <label class="btn sm"><input type="checkbox" id="alon"> Som ligado</label><label class="btn sm">Volume <input type="range" id="alvol" min="0" max="1" step="0.05" style="width:100px;accent-color:var(--moon)"></label>
    <button class="btn sm" id="alt1">Testar 5 min</button><button class="btn sm" id="alt2">Testar nasceu</button></div>
+  <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px"><b style="font-family:var(--px);color:var(--moon)">Timers da guild</b><span class="muted small" id="synst">Quando alguém marca a morte de um MVP, aparece para todo mundo que usa o guia.</span>
+   <label class="btn sm"><input type="checkbox" id="synon"> Compartilhar</label><label class="btn sm">Seu nick <input id="synnick" maxlength="24" placeholder="nick no jogo" style="width:130px;margin-left:6px"></label></div>
   <div id="timers" class="tl"></div>
   <div class="filters"><input id="vq" type="search" placeholder="Nome ou mapa" aria-label="Buscar MVP"><select id="ve" aria-label="Fraqueza"><option value="">Qualquer fraqueza</option>${EL.map(x => `<option>${x}</option>`).join('')}</select>
   <select id="vt" aria-label="Tipo"><option value="2">MVPs</option><option value="1">Chefes (mini)</option></select><select id="vo" aria-label="Ordem"><option value="hp">Mais fácil primeiro</option><option value="rs">Respawn mais curto</option><option value="lv">Nível</option></select></div>
@@ -557,6 +571,7 @@ RENDER.mvp = () => {
   const ac = alarmCfg(); $('#alon').checked = ac.on; $('#alvol').value = ac.vol;
   const saveA = () => store.set('mr-alarm', {on: $('#alon').checked, vol: +$('#alvol').value});
   $('#alon').onchange = saveA; $('#alvol').oninput = saveA;
+  setTimeout(() => SYN.bindUI(), 0);
   $('#alt1').onclick = () => { const c = alarmCfg(); store.set('mr-alarm', {...c, on: true}); chime('aviso'); store.set('mr-alarm', c); };
   $('#alt2').onclick = () => { const c = alarmCfg(); store.set('mr-alarm', {...c, on: true}); chime('nasceu'); store.set('mr-alarm', c); };
   draw(); paintTimers();
@@ -564,9 +579,9 @@ RENDER.mvp = () => {
 function paintTimers() {
   const el = $('#timers'); if (!el) return;
   const L = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m).sort((a, b) => a.s.k - b.s.k || a.s.a - b.s.a);
-  el.innerHTML = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
-  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); });
-  el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; x.t = Date.now(); saveT(); paintTimers(); });
+  el.innerHTML = L.length ? L.map((x, k) => `<div class="tr k${x.s.k}">${mobSp(x.m, 48)}<div><b>${esc(x.m.n)}</b><div class="small muted">${esc(mapName(x.t.map))} (${esc(x.t.map)}) · morreu ${hhmm(x.t.t)}${x.t.by ? ' (' + esc(x.t.by) + ')' : ''} · nasce ${hhmm(x.s.a)} a ${hhmm(x.s.b)}</div></div><span class="big">${x.s.txt}</span><span class="act"><button class="btn sm" data-again="${k}">Morreu de novo</button> <button class="btn sm" data-del="${k}" aria-label="Remover timer">Remover</button></span></div>`).join('') : '<div class="tr"><span></span><span class="muted">Nenhum timer. Use "Morreu agora" em um MVP abaixo.</span></div>';
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = L[+b.dataset.del].t; TIMERS = TIMERS.filter(t => t !== x); saveT(); paintTimers(); SYN.send('del', x); });
+  el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = L[+b.dataset.again].t; SYN.send('del', {...x}); x.t = Date.now(); x.by = SYN.nick() || ''; saveT(); paintTimers(); SYN.send('kill', x); });
 }
 
 // Builds
@@ -634,7 +649,7 @@ RENDER.upar = () => {
   .rl{position:relative;overflow:hidden;background:#120c30;padding:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px}.rl::before{content:"";position:absolute;inset:-12px;background:url(img/ceu.png) center/cover;filter:blur(5px) brightness(.5)}.rl>*{position:relative}.rl b{font-family:var(--px);font-size:24px;color:var(--moon);text-shadow:3px 3px 0 #120a30}.rl span{font-size:14px;color:#fff;font-weight:700;background:rgba(10,8,32,.6);padding:2px 8px}
   .ri{padding:12px 14px;display:grid;gap:12px}.rit{display:grid;gap:8px}.rit .q{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none}.pr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .mw2 .mw{padding:2px 0}.tip{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin:16px 0 34px}.tip div{background:var(--card);border:2px solid var(--line);box-shadow:var(--sh);padding:14px}.tip b{font-family:var(--px);color:var(--moon)}
-  .cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.cg label{display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700}
+  .cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}@media(min-width:640px){.cg label:has(#c-it),.cg label:has(#c-ds){grid-column:span 2}}.cg select{width:100%;min-width:0;text-overflow:ellipsis}.cg label{display:grid;gap:4px;font-size:13px;color:var(--dim);font-weight:700}
   .cg input,.cg select{height:44px;border:2px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
   .co{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}.co div{background:var(--bg2);border:2px solid var(--line);padding:10px 12px}.co b{display:block;font-family:var(--px);font-size:24px;color:var(--moon)}.co span{font-size:13px;color:var(--dim)}
   @media(max-width:600px){.rs{grid-template-columns:1fr}}</style><div class="wrap">
@@ -648,7 +663,7 @@ RENDER.upar = () => {
     <label>% da barra<input id="c-pc" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
     <label>Até o nível<input id="c-ate" type="number" min="2" max="99" value="99" inputmode="numeric"></label>
     <label>Classe<select id="c-cl"><option value="n">Normal</option><option value="t">Transclasse</option></select></label>
-    <label>Item de EXP<select id="c-it"><option value="0">Nenhum</option><option value="50">Manual de Combate (+50%)</option><option value="100" selected>Grimório de Combate (+100%)</option><option value="200">Enciclopédia de Combate (+200%)</option></select></label>
+    <label>Item de EXP<select id="c-it"><option value="0">Nenhum</option><option value="50">Manual de Combate (+50%)</option><option value="100">Grimório de Combate (+100%)</option><option value="200">Enciclopédia de Combate (+200%)</option></select></label>
     <label>Desconto do Mercador<select id="c-ds"><option value="0">Sem desconto</option>${[7, 9, 11, 13, 15, 17, 19, 21, 23, 24].map((v, k) => `<option value="${v}" ${k === 9 ? 'selected' : ''}>Nível ${k + 1} (-${v}%)</option>`).join('')}</select></label>
     <label>Relíquias (% de EXP)<input id="c-rl" type="number" min="0" max="10" value="0" inputmode="numeric"></label>
    </div>
@@ -704,12 +719,12 @@ const CROTA = [
 ];
 function calcInit() {
   const ids = ['c-de', 'c-pc', 'c-ate', 'c-cl', 'c-it', 'c-ds', 'c-bq', 'c-rl', 'c-2x', 'c-rt', 'c-bio', 'c-ml'];
-  const saved = store.get('mr-calc2', {});
+  const saved = store.get('mr-calc3', null) || (o => { delete o['c-it']; return o; })(store.get('mr-calc2', {}));
   for (const id of ids) if (id in saved) { const e = $('#' + id); if (e.type === 'checkbox') e.checked = saved[id]; else e.value = saved[id]; }
   $('#c-tem').innerHTML = CROTA.map(r => { const i = IT.get(r.id); return `<label>Já tenho ${esc(i ? i.n.replace(/ \[Q\]$/, '') : '')}<input id="t-${r.id}" type="number" min="0" value="${(saved.tem || {})[r.id] || 0}" inputmode="numeric"></label>`; }).join('');
   const run = () => {
     const v = id => { const e = $('#' + id); return e.type === 'checkbox' ? e.checked : e.value; };
-    const st = {}; for (const id of ids) st[id] = v(id); st.tem = {}; for (const r of CROTA) st.tem[r.id] = +$('#t-' + r.id).value || 0; store.set('mr-calc2', st);
+    const st = {}; for (const id of ids) st[id] = v(id); st.tem = {}; for (const r of CROTA) st.tem[r.id] = +$('#t-' + r.id).value || 0; store.set('mr-calc3', st);
     let lv = Math.max(1, Math.min(98, +v('c-de') || 1)); const ate = Math.max(lv + 1, Math.min(99, +v('c-ate') || 99));
     const T = v('c-cl') === 't' ? EXPT.t : EXPT.n;
     const mult = (v('c-rt') ? RATE : 1) * (v('c-2x') ? 2 : 1) * (1 + ((+v('c-it')) + (v('c-bq') ? 80 : 0) + (+v('c-rl') || 0)) / 100);
@@ -1010,6 +1025,68 @@ if (window.moonDesk?.onGuideUpdate) {
   });
   let appShown = false;
   window.moonDesk.onAppUpdate(d => { if (appShown) return; appShown = true; showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).</span><a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a><button class="btn sm" id="updx2">Depois</button>`) || ($('#updx2').onclick = () => bar.style.display = 'none'); });
+}
+
+// ---------- timers compartilhados da guild (ntfy.sh, guarda 12h) ----------
+const SYN = (() => {
+  const TOPIC = 'moonlight-guild-d8340048c635e535', URL0 = 'https://ntfy.sh/' + TOPIC;
+  const uid = store.get('mr-uid', null) || (() => { const u = Math.random().toString(36).slice(2, 10); store.set('mr-uid', u); return u; })();
+  const cfg = () => store.get('mr-sync', {on: true, nick: ''});
+  const seen = new Set(store.get('mr-synseen', []));
+  const boot0 = Date.now();
+  let es = null, status = 'desligado';
+  const setSt = t => { status = t; const el = document.getElementById('synst'); if (el) el.textContent = t; };
+  const same = (a, b) => a.id === b.id && a.map === b.map;
+  function apply(msg) {
+    if (!msg || seen.has(msg.mid)) return; seen.add(msg.mid); store.set('mr-synseen', [...seen].slice(-300));
+    const d = msg.d; if (!d || !d.id || !d.map || !d.t) return;
+    const m = MB.get(d.id); if (!m) return;
+    if (msg.k === 'kill') {
+      const cur = TIMERS.find(t => same(t, d));
+      if (cur && cur.t >= d.t) return;
+      TIMERS = TIMERS.filter(t => !same(t, d)); TIMERS.push({id: d.id, map: d.map, t: d.t, r: d.r || 60, by: d.by || ''}); saveT();
+      if (msg.u !== uid && msg.time * 1000 > boot0 - 5000) {
+        const txt = `${d.by || 'Alguém da guild'} marcou ${m.n} em ${mapName(d.map)}: nasce às ${hhmm(d.t + (d.r || 60) * 60000)}.`;
+        toast(txt); if (window.moonDesk) window.moonDesk.notify(txt);
+      }
+    } else if (msg.k === 'del') {
+      const n = TIMERS.length; TIMERS = TIMERS.filter(t => !(same(t, d) && Math.abs(t.t - d.t) < 1000)); if (TIMERS.length !== n) saveT();
+    }
+    if (typeof paintTimers === 'function') paintTimers(); popPush();
+  }
+  function connect() {
+    if (es) { es.close(); es = null; }
+    if (!cfg().on) { setSt('Compartilhamento desligado. Seus timers ficam só neste computador.'); return; }
+    setSt('Conectando...');
+    es = new EventSource(URL0 + '/sse?since=12h');
+    es.onopen = () => setSt('Conectado: os timers que alguém da guild marcar aparecem aqui na hora.');
+    es.onerror = () => setSt('Sem conexão com a guild agora. Tentando de novo...');
+    es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); apply({...b, mid: x.id, time: x.time}); } catch (er) {} };
+  }
+  function send(k, t) {
+    if (!cfg().on) return;
+    const body = JSON.stringify({k, u: uid, d: {id: t.id, map: t.map, t: t.t, r: t.r, by: t.by || cfg().nick || ''}});
+    fetch(URL0, {method: 'POST', body}).catch(() => toast('Não consegui enviar o timer para a guild agora.'));
+  }
+  function bindUI() {
+    const on = document.getElementById('synon'), nk = document.getElementById('synnick'); if (!on || on.dataset.b) return; on.dataset.b = 1;
+    const c = cfg(); on.checked = c.on; nk.value = c.nick || '';
+    on.onchange = () => { const c = cfg(); c.on = on.checked; store.set('mr-sync', c); connect(); };
+    nk.oninput = () => { const c = cfg(); c.nick = nk.value.trim().slice(0, 24); store.set('mr-sync', c); };
+    if (status !== 'desligado') setSt(status);
+  }
+  return {connect, send, bindUI, nick: () => cfg().nick};
+})();
+
+// comandos do menu da bandeja
+if (window.moonDesk?.onPopCmd) {
+  window.moonDesk.onPopCmd((cmd, arg) => {
+    if (cmd === 'open') { if (arg) location.hash = arg; }
+    else if (cmd === 'radio') { if (!$('#radio').classList.contains('on')) $('#ropen').click(); $('#rplay').click(); setTimeout(popPush, 300); }
+    else if (cmd === 'rnext') { $('#rnext').click(); setTimeout(popPush, 300); }
+    else if (cmd === 'alarm') { const c = alarmCfg(); c.on = !c.on; store.set('mr-alarm', c); const el = $('#alon'); if (el) el.checked = c.on; popPush(); }
+  });
+  const au = $('#raud'); if (au) for (const ev of ['play', 'pause']) au.addEventListener(ev, () => setTimeout(popPush, 50));
 }
 
 // checagem automática enquanto o programa está aberto

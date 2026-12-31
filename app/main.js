@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, protocol, net, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, protocol, net, shell, nativeImage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -74,14 +74,9 @@ app.whenReady().then(() => {
   createWindow();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
   tray.setToolTip('Moonlight · Guia do MoonRO');
-  const menu = () => Menu.buildFromTemplate([
-    { label: 'Abrir o guia', click: showWin },
-    { label: 'Abrir junto com o Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: i => app.setLoginItemSettings({ openAtLogin: i.checked }) },
-    { type: 'separator' },
-    { label: 'Sair', click: () => { quitting = true; app.quit(); } }
-  ]);
-  tray.setContextMenu(menu());
-  tray.on('click', showWin);
+  tray.on('click', () => { hidePop(); showWin(); });
+  tray.on('right-click', () => togglePop());
+  tray.on('double-click', showWin);
 
   ipcMain.on('notify', (e, body) => {
     if (!Notification.isSupported()) return;
@@ -90,7 +85,7 @@ app.whenReady().then(() => {
   });
   ipcMain.on('tray', (e, text) => { if (tray) tray.setToolTip(('Moonlight · ' + String(text)).slice(0, 120)); });
   ipcMain.handle('getStartup', () => app.getLoginItemSettings().openAtLogin);
-  ipcMain.handle('setStartup', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); tray.setContextMenu(menu()); return !!on; });
+  ipcMain.handle('setStartup', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); return !!on; });
   ipcMain.handle('listBgm', () => listBgm());
   ipcMain.handle('pickBgm', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Escolha a pasta BGM do MoonRO', properties: ['openDirectory'] });
@@ -101,6 +96,43 @@ app.whenReady().then(() => {
     const c = readCfg(); c.bgm = d; writeCfg(c);
     return listBgm();
   });
+});
+
+// ---------- menu da bandeja (janela própria) ----------
+let pop = null, popState = {}, popHiddenAt = 0;
+const PW = 320, PH = 470;
+function makePop() {
+  pop = new BrowserWindow({ width: PW, height: PH, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, devTools: false } });
+  pop.loadURL('app://moon/tray.html');
+  pop.on('blur', hidePop);
+  pop.on('close', e => { if (!quitting) { e.preventDefault(); hidePop(); } });
+}
+function hidePop() { if (pop && pop.isVisible()) { pop.hide(); popHiddenAt = Date.now(); } }
+function togglePop() {
+  if (!pop) makePop();
+  if (pop.isVisible()) { hidePop(); return; }
+  if (Date.now() - popHiddenAt < 250) return;
+  const tb = tray.getBounds(); const pt = screen.getCursorScreenPoint();
+  const ref = tb && tb.width ? { x: tb.x + tb.width / 2, y: tb.y + tb.height / 2 } : pt;
+  const wa = screen.getDisplayNearestPoint(ref).workArea;
+  let x = Math.round(ref.x - PW / 2), y = Math.round(ref.y - PH - 12);
+  if (ref.y < wa.y + wa.height / 2) y = Math.round(ref.y + 16);
+  x = Math.min(Math.max(x, wa.x + 8), wa.x + wa.width - PW - 8);
+  y = Math.min(Math.max(y, wa.y + 8), wa.y + wa.height - PH - 8);
+  pop.setBounds({ x, y, width: PW, height: PH });
+  pop.webContents.send('pop-state', { ...popState, startup: app.getLoginItemSettings().openAtLogin, app: app.getVersion(), guia: readVer(SITE) });
+  pop.show(); pop.focus();
+}
+ipcMain.on('pop-state', (e, d) => { popState = d || {}; if (pop && pop.isVisible()) pop.webContents.send('pop-state', { ...popState, startup: app.getLoginItemSettings().openAtLogin, app: app.getVersion(), guia: readVer(SITE) }); });
+ipcMain.on('pop-size', (e, h) => { if (pop) { const b = pop.getBounds(); const nh = Math.max(200, Math.min(700, Math.round(h))); if (nh !== b.height) pop.setBounds({ x: b.x, y: b.y + b.height - nh, width: PW, height: nh }); } });
+ipcMain.on('pop-cmd', (e, cmd, arg) => {
+  if (cmd === 'quit') { quitting = true; app.quit(); return; }
+  if (cmd === 'hide') { hidePop(); return; }
+  if (cmd === 'startup') { app.setLoginItemSettings({ openAtLogin: !!arg }); return; }
+  if (cmd === 'update') { checkUpdate(true); hidePop(); showWin(); return; }
+  if (cmd === 'open') { hidePop(); showWin(); }
+  if (win && !win.isDestroyed()) win.webContents.send('pop-cmd', cmd, arg);
 });
 
 // ---------- atualização automática do guia ----------

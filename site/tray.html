@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Moonlight</title>
+<style>
+@font-face{font-family:Galmuri;src:url(fonts/Galmuri11.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Galmuri;src:url(fonts/Galmuri11-Bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:Galmuri9;src:url(fonts/Galmuri9.woff2) format("woff2")}
+:root{--bg:#0a0820;--card:#17123a;--line:#3a2d78;--ink:#f1ecff;--dim:#b3a9d9;--lav:#b9a6ff;--lav2:#6a4bd8;--moon:#ffe8a0;--red:#ff7a8a;--green:#8ef0b8;--px:Galmuri,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;overflow:hidden;user-select:none;-webkit-user-drag:none}
+body{padding:6px 10px 10px 6px;color:var(--ink);font:13px/1.4 "Nunito Sans",system-ui,sans-serif}
+#p{position:relative;background:var(--bg) url(img/estrelas.png);box-shadow:0 0 0 2px #05030f,0 0 0 4px var(--lav2),0 0 0 5px #05030f,inset 0 0 0 1px var(--moon),4px 4px 0 3px #05030f;padding:12px 12px 10px}
+#p::before,#p::after,#p>i.c1,#p>i.c2{content:"";position:absolute;width:9px;height:9px;background:var(--moon);box-shadow:0 0 0 2px #05030f;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+#p::before{left:-8px;top:-8px}#p::after{right:-8px;top:-8px}#p>i.c1{left:-8px;bottom:-8px}#p>i.c2{right:-8px;bottom:-8px}
+.hd{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:2px solid var(--line);margin-bottom:10px}
+.hd img{width:38px;height:38px;image-rendering:pixelated}
+.hd b{display:block;font-family:var(--px);font-size:19px;color:var(--moon);line-height:1;text-shadow:2px 2px 0 #120a30}
+.hd small{font-family:Galmuri9,var(--px);font-size:10px;color:var(--dim)}
+.hd .rt{margin-left:auto;font-family:var(--px);font-size:11px;color:var(--bg);background:var(--moon);padding:2px 6px;box-shadow:2px 2px 0 #05030f}
+h4{margin:10px 0 6px;font-family:var(--px);font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--lav);text-transform:uppercase;display:flex;align-items:center;gap:6px}
+h4::after{content:"";flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 6px)}
+.mv{display:flex;align-items:center;gap:8px;padding:4px 6px;background:var(--card);border:1px solid var(--line);margin-bottom:4px;cursor:pointer}
+.mv:hover{border-color:var(--moon)}
+.mv .spb{flex:0 0 40px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mv .sp{display:block;image-rendering:pixelated;background-repeat:no-repeat}
+.mv .n{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv .s{font-size:11px;color:var(--dim)}.mv .s.on{color:var(--green);font-weight:700}
+.mv .t{margin-left:auto;font-family:var(--px);font-size:12px;color:var(--moon);white-space:nowrap}
+.mv>div{min-width:0}
+.empty{font-size:12px;color:var(--dim);padding:6px;border:1px dashed var(--line);cursor:pointer}
+.empty:hover{color:var(--ink);border-color:var(--lav)}
+.ev{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0}
+.ev span:last-child{color:var(--dim);white-space:nowrap}.ev.now span:first-child{color:var(--green);font-weight:700}
+.rd{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);padding:5px 6px}
+.rd .nm{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.rd .nm.on{color:var(--ink)}
+button{font-family:var(--px);font-size:12px;color:var(--ink);background:var(--card);border:1px solid var(--line);box-shadow:2px 2px 0 #05030f;padding:5px 6px;cursor:pointer}
+button:hover{border-color:var(--moon);color:var(--moon)}
+button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #05030f}
+.rd button{width:30px;padding:2px 0;font:16px/1 system-ui,sans-serif}
+.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.gr button{padding:7px 2px}
+.tg{display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;cursor:pointer}
+.sw{width:30px;height:14px;background:#05030f;border:1px solid var(--line);position:relative}
+.sw::after{content:"";position:absolute;top:1px;left:1px;width:10px;height:10px;background:var(--dim);transition:left .15s}
+.tg.on .sw{border-color:var(--moon)}.tg.on .sw::after{left:17px;background:var(--moon)}
+.ft{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:2px solid var(--line)}
+.ft button{flex:1}
+#quit{flex:0 0 auto;color:var(--red)}#quit:hover{border-color:var(--red)}
+.ver{margin-top:6px;text-align:center;font-family:Galmuri9,var(--px);font-size:10px;color:var(--dim);opacity:.8}
+</style></head><body>
+<div id="p"><i class="c1"></i><i class="c2"></i>
+ <div class="hd"><img src="img/emblema.gif" alt=""><div><b>moonlight</b><small>por Sleep Token · guild Moonlight</small></div><span class="rt" id="rate">50x</span></div>
+ <h4>Próximos MVPs</h4><div id="mvps"></div>
+ <h4>Agenda</h4><div id="evs"></div>
+ <h4>Rádio</h4><div class="rd"><button id="rplay" title="Tocar ou pausar">▶</button><span class="nm" id="rname">Rádio Moonlight</span><button id="rnext" title="Próxima">⏭</button></div>
+ <h4>Abrir</h4>
+ <div class="gr">
+  <button data-go="inicio">Início</button><button data-go="mvp">MVPs</button><button data-go="agenda">Agenda</button>
+  <button data-go="upar">Upar</button><button data-go="quests">Quests</button><button data-go="monstros">Monstros</button>
+ </div>
+ <h4>Ajustes</h4>
+ <div class="tg" id="talarm"><span>Alarme de MVP</span><span class="sw"></span></div>
+ <div class="tg" id="tstart"><span>Abrir junto com o Windows</span><span class="sw"></span></div>
+ <div class="ft"><button id="upd">Procurar atualização</button><button id="quit">Sair</button></div>
+ <div class="ver" id="ver"></div>
+</div>
+<script>
+const D = window.moonDesk, $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+let S = {};
+function paint() {
+  $('#rate').textContent = (S.rate || 50) + 'x';
+  const m = S.mvps || [];
+  $('#mvps').innerHTML = m.length ? m.map(x => `<div class="mv" data-go="mvp">${x.sp || ''}<div><div class="n">${esc(x.n)}</div><div class="s${x.k === 1 ? ' on' : ''}">${esc(x.txt)}</div></div><span class="t">${x.k === 1 ? 'AGORA' : esc(x.when)}</span></div>`).join('')
+    : '<div class="empty" data-go="mvp">Nenhum timer rodando. Clique para marcar a morte de um MVP.</div>';
+  const e = S.evs || [];
+  $('#evs').innerHTML = e.length ? e.map(x => `<div class="ev${x.now ? ' now' : ''}"><span>${esc(x.t)}</span><span>${esc(x.txt)}</span></div>`).join('') : '<div class="ev"><span>Sem eventos nos próximos dias</span></div>';
+  const r = S.radio || {};
+  $('#rplay').textContent = r.on ? '⏸' : '▶';
+  $('#rname').textContent = r.has ? r.name : 'Rádio Moonlight';
+  $('#rname').classList.toggle('on', !!r.on);
+  $('#talarm').classList.toggle('on', S.alarm !== false);
+  $('#tstart').classList.toggle('on', !!S.startup);
+  $('#ver').textContent = `guia v${S.guia || '?'} · programa ${S.app || '?'}`;
+  requestAnimationFrame(() => D && D.popSize(document.body.scrollHeight));
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) return D.popCmd('open', g.dataset.go);
+});
+$('#rplay').onclick = () => D.popCmd('radio');
+$('#rnext').onclick = () => D.popCmd('rnext');
+$('#talarm').onclick = () => { S.alarm = S.alarm === false; paint(); D.popCmd('alarm'); };
+$('#tstart').onclick = () => { S.startup = !S.startup; paint(); D.popCmd('startup', S.startup); };
+$('#upd').onclick = () => D.popCmd('update');
+$('#quit').onclick = () => D.popCmd('quit');
+addEventListener('keydown', e => { if (e.key === 'Escape') D.popCmd('hide'); });
+addEventListener('contextmenu', e => e.preventDefault());
+if (D && D.onPopState) D.onPopState(d => { S = d || {}; paint(); });
+paint();
+</script>
+</body></html>

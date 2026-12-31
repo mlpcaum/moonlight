@@ -2,6 +2,13 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 17 · 31/12/2026
+- Timers da guild: quando alguém marca a morte de um MVP, aparece na hora para todo mundo que usa o guia, com o nick de quem marcou e notificação. Coloque seu nick na aba MVPs e timers.
+- Programa 1.7: botão direito no ícone da lua perto do relógio abre o menu da Moonlight, com próximos MVPs, agenda, rádio, atalhos, alarme, abrir com o Windows, procurar atualização e sair.
+- Borda em pixel removida; barra de rolagem nas cores da Moonlight.
+- Calculadora de up: o item de EXP começa em Nenhum e as opções aparecem inteiras.
+- Trocas em que_temsky mostram @vip no lugar do /navi.
+
 ## Versão 15 · 31/12/2026
 - Com o programa aberto, ele procura atualização a cada 3 minutos e sempre que você volta para a janela.
 
