@@ -241,9 +241,9 @@ function unpack(buf, dest) {
 }
 async function checkUpdate(manual) {
   try {
-    const r = await net.fetch(`${RAW}/versao.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const info = await r.json();
+    let info = null;
+    try { const ra = await net.fetch(`https://api.github.com/repos/${REPO}/contents/versao.json?ref=atualizacao`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw' } }); if (ra.ok) info = await ra.json(); } catch (er) {}
+    if (!info || !info.v) { const r = await net.fetch(`${RAW}/versao.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); info = await r.json(); }
     const cur = pending ? pending.v : readVer(SITE);
     if (info.app && cmpVer(info.app, app.getVersion()) > 0) send('app-update', { app: info.app, url: `https://github.com/${REPO}/raw/atualizacao/Moonlight-Setup.exe` });
     if (!(info.v > cur)) { if (manual) send('guide-update', { state: 'ok', v: cur }); return; }

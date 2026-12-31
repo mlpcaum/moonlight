@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 40 · 31/12/2026
+- Atualizações chegam mais rápido: o programa consulta a versão direto no GitHub, sem esperar os 5 minutos do cache (vale depois de reiniciar).
+
 ## Versão 39 · 31/12/2026
 - Botão verde "⟳ Atualizar" no topo, que aparece sozinho quando tem versão nova pronta. Um clique e atualiza.
 

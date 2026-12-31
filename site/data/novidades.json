@@ -1,5 +1,12 @@
 [
  {
+  "v": 40,
+  "data": "31/12/2026",
+  "itens": [
+   "Atualizações chegam mais rápido: o programa consulta a versão direto no GitHub, sem esperar os 5 minutos do cache (vale depois de reiniciar)."
+  ]
+ },
+ {
   "v": 39,
   "data": "31/12/2026",
   "itens": [
