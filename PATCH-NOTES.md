@@ -2,6 +2,9 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 38 · 31/12/2026
+- Builds: a descrição de como jogar agora é separada por fase (Early, Mid e Late). Fica também um resumo geral da build.
+
 ## Versão 37 · 31/12/2026
 - Builds com fases Early, Mid e Late: monte o equipamento de cada fase para mostrar as trocas. Ao abrir uma fase vazia ele já copia a anterior.
 - Em cada item: bônus aleatórios (encantamento) por slot, com as opções do tipo do item, e uma nota para a preferência de encantamento ou troca.

@@ -1,5 +1,12 @@
 [
  {
+  "v": 38,
+  "data": "31/12/2026",
+  "itens": [
+   "Builds: a descrição de como jogar agora é separada por fase (Early, Mid e Late). Fica também um resumo geral da build."
+  ]
+ },
+ {
   "v": 37,
   "data": "31/12/2026",
   "itens": [

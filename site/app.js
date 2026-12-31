@@ -1140,16 +1140,16 @@ const BC = (() => {
     const c = cls(b); const me = b.u === SYN.uid || mine().some(x => x.id === b.id);
     const tot = total(b.lv, c.tr), sp = spent(b.st);
     fixB(b);
-    const phs = PH.filter(([p]) => Object.values(b.ph[p] || {}).some(e => e && e.i));
+    const phs = PH.filter(([p]) => Object.values(b.ph[p] || {}).some(e => e && e.i) || ((b.pn || {})[p] || '').trim());
     const eqRows = ph => SLOTS.filter(([k]) => (b.ph[ph] || {})[k] && b.ph[ph][k].i).map(([k]) => { const e = b.ph[ph][k]; const it = IT.get(+e.i);
       const bas = (e.ba || []).map(x => it && x >= 0 ? baTxt(k, it, x) : '').filter(Boolean);
       return `<tr><td class="muted small">${SN[k]}</td><td>${e.r ? `<b class="rfn">+${e.r}</b> ` : ''}${iref(e.i)}<div class="small muted">${where(e.i)}</div>${(e.c || []).filter(Boolean).map(cid => `<div class="bcrd">${iref(cid, 18)} <span class="small muted">${where(cid)}</span></div>`).join('')}${bas.length ? `<div class="bba">✦ ${bas.map(esc).join(' · ')}</div>` : ''}${e.nt ? `<div class="bnt">✎ ${esc(e.nt)}</div>` : ''}</td></tr>`; }).join('');
     const skT = c.tiers.map(t => { const on = t[2].filter(x => b.sk[x[0]] > 0); if (!on.length) return ''; return `<div class="small" style="margin:8px 0 4px;color:var(--lav);font-weight:700">${esc(t[0])}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${on.map(x => `<span class="chip">${esc(skn(x[0]))} ${b.sk[x[0]]}</span>`).join('')}</div>`; }).join('');
     openModal(`<div class="bview"><div class="mhead" style="padding:22px 24px 10px"><h2 style="font-size:30px;color:var(--moon)">${esc(b.n || 'Sem nome')}</h2><div class="small muted">${esc(b.cls)}${c.tr ? ' (transclasse)' : ''} · nível ${b.lv} · por ${esc(b.by || 'alguém')}${b.t ? ' · ' + dayTxt(b.t) + ' ' + hhmm(b.t) : ''}</div></div>
       <div style="padding:0 24px 24px">
-      ${b.nt ? `<div class="card" style="white-space:pre-wrap;margin-bottom:14px">${esc(b.nt)}</div>` : ''}
+      ${b.nt ? `<div class="card" style="white-space:pre-wrap;margin-bottom:14px"><b style="color:var(--lav)">Resumo</b><br>${esc(b.nt)}</div>` : ''}
       <h3 class="bh">Atributos</h3><div class="stats6">${b.st.map((v, k) => `<div><b>${v}</b><span>${STN[k]}</span></div>`).join('')}</div><p class="small muted">${sp} de ${tot} pontos usados</p>
-      <h3 class="bh">Equipamentos</h3>${phs.length ? `<div class="bctabs bvph">${phs.map(([p, n], k) => `<button data-vp="${p}" class="${k === phs.length - 1 ? 'on' : ''}">${n}</button>`).join('')}</div>${phs.map(([p], k) => `<table class="btab" data-vt="${p}" ${k === phs.length - 1 ? '' : 'hidden'}>${eqRows(p)}</table>`).join('')}` : '<p class="muted">Sem equipamentos.</p>'}
+      <h3 class="bh">Equipamentos</h3>${phs.length ? `<div class="bctabs bvph">${phs.map(([p, n], k) => `<button data-vp="${p}" class="${k === phs.length - 1 ? 'on' : ''}">${n}</button>`).join('')}</div>${phs.map(([p, n], k) => `<div data-vt="${p}" ${k === phs.length - 1 ? '' : 'hidden'}>${((b.pn || {})[p] || '').trim() ? `<div class="card bpn"><b>Como jogar no ${n}</b><div>${esc(b.pn[p])}</div></div>` : ''}<table class="btab">${eqRows(p)}</table></div>`).join('')}` : '<p class="muted">Sem equipamentos.</p>'}
       <h3 class="bh">Habilidades</h3>${skT || '<p class="muted">Sem habilidades marcadas.</p>'}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
         ${me ? '<button class="btn pri" id="bved">Editar</button>' : '<button class="btn pri" id="bvcp">Copiar para minhas builds</button>'}
@@ -1167,13 +1167,13 @@ const BC = (() => {
   function confirmDel(b) { const del = $('#bvdel'); if (del.dataset.ok !== '1') { del.dataset.ok = '1'; del.textContent = 'Clique de novo para excluir'; return false; }
     saveMine(mine().filter(x => x.id !== b.id)); if (b.sh) unshare(b, true); toast('Build excluída.'); list(); return true; }
   // ----- compactar para enviar -----
-  const pack = b => ({i: b.id, n: b.n, c: b.cls, l: b.lv, s: b.st, k: Object.entries(b.sk).filter(([, v]) => v > 0).map(([id, v]) => [+id, v]), e: (fixB(b), PH.flatMap(([p]) => Object.entries(b.ph[p] || {}).filter(([, e]) => e && e.i).map(([k, e]) => [k, +e.i, e.r || 0, (e.c || []).map(x => +x || 0), p[0], (e.ba || []).map(x => x >= 0 ? x : -1), (e.nt || '').slice(0, 80)]))), t: b.nt || ''});
+  const pack = b => ({i: b.id, n: b.n, c: b.cls, l: b.lv, s: b.st, k: Object.entries(b.sk).filter(([, v]) => v > 0).map(([id, v]) => [+id, v]), e: (fixB(b), PH.flatMap(([p]) => Object.entries(b.ph[p] || {}).filter(([, e]) => e && e.i).map(([k, e]) => [k, +e.i, e.r || 0, (e.c || []).map(x => +x || 0), p[0], (e.ba || []).map(x => x >= 0 ? x : -1), (e.nt || '').slice(0, 80)]))), t: b.nt || '', pn: {e: ((b.pn || {}).early || '').slice(0, 400), m: ((b.pn || {}).mid || '').slice(0, 400), l: ((b.pn || {}).late || '').slice(0, 400)}});
   function unpack(p) {
     const b = {id: String(p.i || uidb()).slice(0, 12), n: String(p.n || '').slice(0, 40), cls: String(p.c || ''), lv: Math.min(99, Math.max(1, +p.l || 99)), st: (p.s || []).slice(0, 6).map(v => Math.min(99, Math.max(1, +v || 1))), sk: {}, ph: {}, nt: String(p.t || '').slice(0, 500)};
     while (b.st.length < 6) b.st.push(1);
     if (!T.cls.some(c => c.n === b.cls)) throw new Error('classe');
     for (const [id, v] of p.k || []) if (T.sk[id]) b.sk[+id] = Math.min(10, Math.max(0, +v || 0));
-    b.ph = {}; delete b.eq;
+    b.ph = {}; delete b.eq; b.pn = {early: String((p.pn || {}).e || '').slice(0, 400), mid: String((p.pn || {}).m || '').slice(0, 400), late: String((p.pn || {}).l || '').slice(0, 400)};
     for (const [k, i, r, c, ph, ba, nt] of p.e || []) { const P = {e: 'early', m: 'mid', l: 'late'}[ph] || 'mid'; if (SN[k] && IT.has(+i)) { b.ph[P] = b.ph[P] || {}; b.ph[P][k] = {i: +i, r: Math.min(10, Math.max(0, +r || 0)), c: (c || []).slice(0, 4).map(x => IT.has(+x) ? +x : 0), ba: (ba || []).slice(0, 3).map(x => Number.isInteger(+x) && +x >= 0 && +x < 30 ? +x : -1), nt: String(nt || '').slice(0, 80)}; } }
     return b;
   }
@@ -1211,9 +1211,10 @@ const BC = (() => {
       <div class="cg"><label>Nome da build<input id="ben" maxlength="40" value="${esc(b.n)}" placeholder="Ex.: Tyr de grind"></label><label>Classe<select id="becl">${T.cls.map(c => `<option ${c.n === b.cls ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label><label>Nível de base<input id="belv" type="number" min="1" max="99" value="${b.lv}"></label><label>Seu nick<input id="beby" maxlength="24" value="${esc(b.by || SYN.nick() || '')}"></label></div>
       <h3 class="bh">Atributos <span class="small muted" id="bpts"></span></h3><div class="srow" id="best"></div>
       <h3 class="bh">Equipamentos</h3><p class="small muted" style="margin-top:-4px">Monte o equipamento de cada fase (early, mid e late) para mostrar as trocas. Digite para buscar; clique no nome do item para ver onde dropa ou onde fazer a quest.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><div class="bctabs" id="bephs">${PH.map(([p, n]) => `<button data-ph="${p}">${n}</button>`).join('')}</div><button class="btn sm" id="bephcp">Copiar da fase anterior</button></div><div id="beeq"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><div class="bctabs" id="bephs">${PH.map(([p, n]) => `<button data-ph="${p}">${n}</button>`).join('')}</div><button class="btn sm" id="bephcp">Copiar da fase anterior</button></div>
+      <label class="small" style="display:grid;gap:4px;font-weight:700;color:var(--dim);margin-bottom:10px"><span id="bepnl">Como jogar nesta fase</span><textarea id="bepn" rows="3" maxlength="400" placeholder="Onde upar, rotação de skills, o que trocar..."></textarea></label><div id="beeq"></div>
       <h3 class="bh">Habilidades</h3><div id="besk"></div>
-      <h3 class="bh">Como jogar (opcional)</h3><textarea id="bent" rows="4" maxlength="500" style="width:100%" placeholder="Onde upar, rotação de skills, dicas...">${esc(b.nt || '')}</textarea>
+      <h3 class="bh">Resumo da build (opcional)</h3><textarea id="bent" rows="3" maxlength="500" style="width:100%" placeholder="Para que serve a build, ideia geral...">${esc(b.nt || '')}</textarea>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px"><button class="btn pri" id="besv">Salvar</button><button class="btn pri" id="besh">Salvar e postar para a guild</button><button class="btn" id="bex">Cancelar</button></div></div>`;
     $('#ben').oninput = e => b.n = e.target.value; $('#bent').oninput = e => b.nt = e.target.value; $('#beby').oninput = e => { b.by = e.target.value.trim(); SYN.setNick(b.by); };
     $('#belv').oninput = e => { b.lv = Math.min(99, Math.max(1, +e.target.value || 1)); paintSt(); };
@@ -1222,7 +1223,9 @@ const BC = (() => {
     $('#besv').onclick = () => { saveB(); if (b.sh) share(b, true); toast('Build salva.'); tab('mine'); view(b); };
     $('#besh').onclick = async () => { saveB(); await share(b); tab('guild'); };
     $('#bex').onclick = () => tab(tabNow);
-    const phUI = () => document.querySelectorAll('#bephs [data-ph]').forEach(x => x.classList.toggle('on', x.dataset.ph === curPh));
+    b.pn = b.pn || {early: '', mid: '', late: ''};
+    const phUI = () => { document.querySelectorAll('#bephs [data-ph]').forEach(x => x.classList.toggle('on', x.dataset.ph === curPh)); $('#bepnl').textContent = 'Como jogar no ' + PH.find(p => p[0] === curPh)[1]; $('#bepn').value = b.pn[curPh] || ''; };
+    $('#bepn').oninput = e => { b.pn[curPh] = e.target.value.slice(0, 400); };
     document.querySelectorAll('#bephs [data-ph]').forEach(x => x.onclick = () => { curPh = x.dataset.ph; const k = PH.findIndex(p => p[0] === curPh); if (k > 0 && !Object.keys(b.ph[curPh] || {}).length && Object.keys(b.ph[PH[k - 1][0]] || {}).length) { b.ph[curPh] = JSON.parse(JSON.stringify(b.ph[PH[k - 1][0]])); toast('Comecei com o equipamento do ' + PH[k - 1][1] + '. Troque só o que muda.'); } phUI(); paintEq(); });
     $('#bephcp').onclick = () => { const k = PH.findIndex(p => p[0] === curPh); if (k <= 0) { toast('Early é a primeira fase.'); return; } b.ph[curPh] = JSON.parse(JSON.stringify(b.ph[PH[k - 1][0]] || {})); paintEq(); toast('Copiado do ' + PH[k - 1][1] + '. Agora troque só o que muda.'); };
     phUI(); paintSt(); paintEq(); paintSk(); scrollTo(0, $('#bmain').offsetTop - 140);
