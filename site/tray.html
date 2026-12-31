@@ -82,7 +82,7 @@ function paint() {
   $('#rname').classList.toggle('on', !!r.on);
   $('#talarm').classList.toggle('on', S.alarm !== false);
   $('#tstart').classList.toggle('on', !!S.startup);
-  $('#ver').textContent = `guia v${S.guia || '?'} · programa ${S.app || '?'}`;
+  $('#ver').textContent = `Moonlight versão ${S.rot || '?'}`;
   requestAnimationFrame(() => D && D.popSize(Math.min(document.body.scrollHeight, 640)));
 }
 document.addEventListener('click', e => {

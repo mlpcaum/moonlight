@@ -392,6 +392,7 @@ function nextEventText() {
   if (!o) return '';
   return now >= o.s ? `Agora: ${o.ev.t}` : `${o.ev.t} · ${dayTxt(o.s)} ${hhmm(o.s)}`;
 }
+fetch('data/novidades.json').then(r => r.json()).then(L => { window._rot = L[0].rot || ''; }).catch(() => {});
 function popPush() {
   if (!window.moonDesk?.popState) return;
   const now = Date.now();
@@ -399,7 +400,7 @@ function popPush() {
     .map(x => ({n: x.m.n, map: x.t.map, mapn: mapName(x.t.map), txt: x.s.txt, k: x.s.k, sp: mobSp({...x.m, g: null}, 40), when: hhmm(x.s.a), by: x.t.by || ''}));
   const evs = occurrences(now, 7).slice(0, 3).map(o => ({t: o.ev.t, now: now >= o.s, txt: now >= o.s ? 'agora, até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}));
   const au = $('#raud');
-  window.moonDesk.popState({mvps, evs, radio: {on: !!(au && au.src && !au.paused), has: !!(au && au.src), name: $('#rtitle')?.textContent || ''}, alarm: alarmCfg().on, rate: RATE});
+  window.moonDesk.popState({rot: window._rot || '', mvps, evs, radio: {on: !!(au && au.src && !au.paused), has: !!(au && au.src), name: $('#rtitle')?.textContent || ''}, alarm: alarmCfg().on, rate: RATE});
 }
 function setTray() {
   popPush();
@@ -482,7 +483,7 @@ RENDER.inicio = () => {
   $('#hol').onclick = e => { e.preventDefault(); CHAT.open(true); CHAT.members(true); };
   $('#hnov').onclick = e => { e.preventDefault(); openNovidades(); };
   $('#hnewb').onclick = e => { e.preventDefault(); location.hash = '#builds'; setTimeout(() => window.BC && BC.edit(null), 300); };
-  fetch('data/novidades.json').then(r => r.json()).then(L => { const el = $('#hnovl'); if (el) el.innerHTML = L.slice(0, 4).map(n => `<li><b>Versão ${n.v} · ${esc(n.data)}</b>${esc(n.itens[0]).slice(0, 150)}${n.itens[0].length > 150 ? '…' : ''}</li>`).join(''); }).catch(() => {});
+  fetch('data/novidades.json').then(r => r.json()).then(L => { const el = $('#hnovl'); if (el) el.innerHTML = L.slice(0, 4).map(n => `<li><b>Versão ${esc(n.rot || n.v)} · ${esc(n.data)}</b>${esc(n.itens[0]).slice(0, 150)}${n.itens[0].length > 150 ? '…' : ''}</li>`).join(''); }).catch(() => {});
   // build em destaque: da guild (mais recentes) ou recomendada, troca todo dia
   const gb = store.get('mr-gbuilds', []).concat(store.get('mr-mybuilds', []).filter(x => x.sh));
   const rec = BUILDS.flatMap(c => c.builds.map(b => ({c, b})));
@@ -874,7 +875,7 @@ async function paintDesk() {
     el.innerHTML = `<div class="card"><b>Programa Moonlight instalado.</b> Os avisos chegam como notificação do Windows, e o programa continua na bandeja quando você fecha a janela. <label class="btn sm" style="margin-top:10px"><input type="checkbox" id="dstart" ${su ? 'checked' : ''}> Abrir junto com o Windows</label> <button class="btn sm" id="dupd" style="margin-top:10px">Procurar atualização</button> <span class="small muted" id="dver"></span>${toggles}</div>`;
     $('#dstart').onchange = e => window.moonDesk.setStartup(e.target.checked);
     $('#dupd').onclick = () => { window.moonDesk.checkUpdate(); toast('Procurando atualização...'); };
-    fetch('versao-app.json').then(r => r.json()).then(v => { $('#dver').textContent = `Programa ${v.app} · guia versão ${v.guia}. Atualiza sozinho ao abrir.`; }).catch(() => {});
+    fetch('data/novidades.json').then(r => r.json()).then(L => { $('#dver').textContent = `Moonlight versão ${L[0].rot || L[0].v}. Atualiza sozinho.`; }).catch(() => {});
   } else if (DESK?.notification) {
     let st = {};
     try { st = await DESK.permissions.state(); } catch (e) {}
@@ -1864,7 +1865,7 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u
 async function openNovidades() {
   try {
     const L = await fetch('data/novidades.json').then(r => r.json());
-    openModal(MCSS + `<div class="mh"><img src="img/emblema.gif" width="72" height="72" alt="" style="image-rendering:pixelated"><div><h2>Notas de atualização</h2><p class="muted" style="margin:6px 0 0">Guia Moonlight · por caum</p></div></div><div class="mb">${L.map(n => `<div class="card"><b style="font-family:var(--px);color:var(--moon)">Versão ${n.v}</b> <span class="small muted">${esc(n.data)}</span><ul style="margin:8px 0 0;padding-left:20px">${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>`);
+    openModal(MCSS + `<div class="mh"><img src="img/emblema.gif" width="72" height="72" alt="" style="image-rendering:pixelated"><div><h2>Notas de atualização</h2><p class="muted" style="margin:6px 0 0">Guia Moonlight · por caum</p></div></div><div class="mb">${L.map(n => `<div class="card"><b style="font-family:var(--px);color:var(--moon)">Versão ${esc(n.rot || n.v)}</b> <span class="small muted">${esc(n.data)}</span><ul style="margin:8px 0 0;padding-left:20px">${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>`);
     store.set('mr-novid', L[0].v);
   } catch (e) {}
 }

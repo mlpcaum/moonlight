@@ -1,45 +1,59 @@
 [
  {
+  "v": 52,
+  "data": "31/12/2026",
+  "itens": [
+   "Versões com número de verdade: as grandes sobem o segundo número (0.4, 0.5) e as pequenas o terceiro (0.5.1, 0.5.2). Esta é a 0.5.7."
+  ],
+  "rot": "0.5.7"
+ },
+ {
   "v": 51,
   "data": "31/12/2026",
   "itens": [
    "Entrar com Discord (botão com o logo do Discord no topo): conecta a sua conta e coloca o seu nome do Discord no nick. Se o Discord assinar a identidade, suas mensagens no chat saem com o selo ✔ e ninguém consegue se passar por você. Precisa clicar em Reiniciar e atualizar."
-  ]
+  ],
+  "rot": "0.5.6"
  },
  {
   "v": 50,
   "data": "31/12/2026",
   "itens": [
    "Salas com senha no chat: clique em + sala, escolha um nome e uma senha e passe para quem você quiser (no Discord, por exemplo). As mensagens saem embaralhadas e só quem tem a senha lê. Botão direito na aba da sala para sair."
-  ]
+  ],
+  "rot": "0.5.5"
  },
  {
   "v": 49,
   "data": "31/12/2026",
   "itens": [
    "Chat com canais: # geral, # mvp, # trocas e # ajuda. Cada canal tem a sua conversa e mostra quantas mensagens novas chegaram. Funciona também no chat por cima do jogo."
-  ]
+  ],
+  "rot": "0.5.4"
  },
  {
   "v": 48,
   "data": "31/12/2026",
   "itens": [
    "Reações no estilo do Discord: passando o mouse na mensagem aparece uma barrinha com ❤️ 🔥 😂 e ☺ para escolher outras. As reações ficam pequenas embaixo da mensagem e a mensagem não aumenta à toa."
-  ]
+  ],
+  "rot": "0.5.3"
  },
  {
   "v": 47,
   "data": "31/12/2026",
   "itens": [
    "Chat com reações: passe o mouse na mensagem e clique em ☺+. Tem duas abas: Ragnarok (carinhas animadas em balão, estilo /heh /omg /lv /swt /gg) e Emojis. Clique numa reação para reagir também ou tirar a sua; passando o mouse (ou com o botão direito) aparece quem reagiu. Funciona também no chat por cima do jogo."
-  ]
+  ],
+  "rot": "0.5.2"
  },
  {
   "v": 46,
   "data": "31/12/2026",
   "itens": [
    "Itens: chapéu que ocupa mais de um espaço (como Chapéu de Munak e máscaras de rosto inteiro) aparece só no filtro Topo. Meio e Baixo mostram só o que é daquele espaço. Vale também no criador de builds."
-  ]
+  ],
+  "rot": "0.5.1"
  },
  {
   "v": 45,
@@ -48,28 +62,32 @@
    "Página inicial nova: build do dia em destaque (da guild ou recomendada), Agora (eventos e timers), Novidades, Online agora e atalhos, com textos em painéis para ler melhor.",
    "Rádio nova em janela estilo Spotify: lista das músicas da pasta com busca, clique para tocar, aleatório, repetir e volume. Ela não abre mais sozinha, só pelo botão Rádio.",
    "Topo arrumado: o indicador de online foi para a linha das abas e o botão de atualizar ficou mais curto."
-  ]
+  ],
+  "rot": "0.5"
  },
  {
   "v": 44,
   "data": "31/12/2026",
   "itens": [
    "Quests: busca pelo ID do item (ex.: 5137 ou #5137), procurando em todas as categorias. O ID também aparece em cada card."
-  ]
+  ],
+  "rot": "0.3.13"
  },
  {
   "v": 43,
   "data": "31/12/2026",
   "itens": [
    "Chat por cima do jogo com a lista de quem está online. Clique no ● com o número para mostrar ou esconder."
-  ]
+  ],
+  "rot": "0.3.12"
  },
  {
   "v": 42,
   "data": "31/12/2026",
   "itens": [
    "Créditos agora como caum, líder da guild Moonlight."
-  ]
+  ],
+  "rot": "0.3.11"
  },
  {
   "v": 41,
@@ -77,28 +95,32 @@
   "itens": [
    "Indicador de quantas pessoas estão com o programa aberto, no topo (clique para ver quem é).",
    "Chat com coluna de membros: quem está online (bolinha verde) e quando os outros foram vistos pela última vez. O botão 👥 mostra ou esconde a coluna. O chat por cima do jogo mostra quantos estão online."
-  ]
+  ],
+  "rot": "0.3.10"
  },
  {
   "v": 40,
   "data": "31/12/2026",
   "itens": [
    "Atualizações chegam mais rápido: o programa consulta a versão direto no GitHub, sem esperar os 5 minutos do cache (vale depois de reiniciar)."
-  ]
+  ],
+  "rot": "0.3.9"
  },
  {
   "v": 39,
   "data": "31/12/2026",
   "itens": [
    "Botão verde \"⟳ Atualizar\" no topo, que aparece sozinho quando tem versão nova pronta. Um clique e atualiza."
-  ]
+  ],
+  "rot": "0.3.8"
  },
  {
   "v": 38,
   "data": "31/12/2026",
   "itens": [
    "Builds: a descrição de como jogar agora é separada por fase (Early, Mid e Late). Fica também um resumo geral da build."
-  ]
+  ],
+  "rot": "0.3.7"
  },
  {
   "v": 37,
@@ -107,7 +129,8 @@
    "Builds com fases Early, Mid e Late: monte o equipamento de cada fase para mostrar as trocas. Ao abrir uma fase vazia ele já copia a anterior.",
    "Em cada item: bônus aleatórios (encantamento) por slot, com as opções do tipo do item, e uma nota para a preferência de encantamento ou troca.",
    "Builds maiores podem ser postadas (precisa reiniciar o programa quando aparecer o aviso)."
-  ]
+  ],
+  "rot": "0.3.6"
  },
  {
   "v": 36,
@@ -116,14 +139,16 @@
    "Mini-chefes enxugados: só os importantes (Angeling, Deviling, Ghostring, ArchAngeling, Maya Macho, Valquíria, Ilusão das Trevas, Mastering, Eclipse, Lobo Errante, Libélula, Sapo-Cururu, Mysteltainn, Tirfing, Executor, Grifo e Dragão Mutante), só nos mapas com respawn de 10 minutos ou mais. Abas: só MVPs e Mini-chefes.",
    "Chat com print: botão 📸 tira print da tela do jogo (o programa se esconde na hora), 🖼 manda imagem do computador, e dá para colar (Ctrl+V) ou arrastar imagem. Funciona também no chat por cima do jogo. Os prints ficam disponíveis por 3 horas.",
    "Para o print funcionar, clique em \"Reiniciar e atualizar\" quando aparecer o aviso."
-  ]
+  ],
+  "rot": "0.3.5"
  },
  {
   "v": 35,
   "data": "31/12/2026",
   "itens": [
    "Mini-chefes: tirei os que são monstro comum de calabouço (Lorde Seyren e o Bio Lab, Skeggiold, Sombras, Necromante, Salamandra, Thanatos e parecidos). Ficaram os 20 que valem timer."
-  ]
+  ],
+  "rot": "0.3.4"
  },
  {
   "v": 34,
@@ -134,7 +159,8 @@
    "Se uma atualização do programa der problema ao abrir, ele volta sozinho para a versão anterior.",
    "Mini-chefes sem respawn fixo (como Barão Coruja e Duque Coruja) agora podem ser marcados: você escolhe o tempo de respawn e ele fica salvo.",
    "Chat: tirei a notificação do Windows a cada mensagem. Fica só o som e o contador."
-  ]
+  ],
+  "rot": "0.3.3"
  },
  {
   "v": 32,
@@ -143,14 +169,16 @@
    "Programa 1.9.1: o atalho do chat por cima do jogo agora é Alt+Ç. Dá para trocar no chat (seletor ao lado do ⧉) por Alt+~, Alt+Z, F12 ou Ctrl+Shift+M.",
    "MVPs e timers em 3 colunas: Mortos, Podem ter nascido e Vivos, mais compactas. Ctrl + rodinha do mouse muda o tamanho.",
    "Chat mais rápido: a mensagem aparece na hora e dá para mandar várias seguidas."
-  ]
+  ],
+  "rot": "0.3.2"
  },
  {
   "v": 30,
   "data": "31/12/2026",
   "itens": [
    "MVPs e timers: abas MVPs, Mini-chefes, Mini-chefes importantes e Todos. Os mini-chefes também têm timer e botão \"Morreu agora\"; os importantes (cartas e itens usados nas builds, como Angeling, Ghostring, Eclipse, Mastering e Mysteltainn) ganham ★ e aparecem primeiro."
-  ]
+  ],
+  "rot": "0.3.1"
  },
  {
   "v": 29,
@@ -161,21 +189,24 @@
    "Programa 1.9: chat por cima do jogo (Ctrl+Shift+M ou o botão ⧉ no chat). Dá para mexer a transparência e usar o modo fantasma, em que os cliques passam para o jogo.",
    "Campo de nick no topo do guia (fica piscando até você preencher).",
    "Som de mensagem nova no chat."
-  ]
+  ],
+  "rot": "0.3"
  },
  {
   "v": 28,
   "data": "31/12/2026",
   "itens": [
    "Programa mais leve: os timers, a agenda e o início só redesenham quando algo muda de verdade (antes refaziam os sprites a cada 5 segundos), e a área de arrastar a janela ficou mais simples."
-  ]
+  ],
+  "rot": "0.2.11"
  },
  {
   "v": 27,
   "data": "31/12/2026",
   "itens": [
    "Botão de fechar (×) das janelas arrumado no programa: responde sempre e fica visível mesmo rolando a página. Esc e clique fora também fecham."
-  ]
+  ],
+  "rot": "0.2.10"
  },
  {
   "v": 26,
@@ -185,42 +216,48 @@
    "Marcar no chat: digite \" e o nome de um item, monstro ou mapa e escolha na lista. Passando o mouse na marcação aparece a info; clicando, abre.",
    "Com um item, monstro ou mapa aberto, o chat mostra \"Citar no chat\" para mandar com um clique.",
    "Menu de abas arrumado: \"Bônus aleatórios\" não corta mais."
-  ]
+  ],
+  "rot": "0.2.9"
  },
  {
   "v": 25,
   "data": "31/12/2026",
   "itens": [
    "Menu da bandeja mais compacto, com botão Sair no topo e rolagem quando não couber na tela."
-  ]
+  ],
+  "rot": "0.2.8"
  },
  {
   "v": 24,
   "data": "31/12/2026",
   "itens": [
    "Aba nova: Chat da guild. Conversa direto no programa, com nick, notificação de mensagem nova e contador na aba. As mensagens ficam 12 horas."
-  ]
+  ],
+  "rot": "0.2.7"
  },
  {
   "v": 23,
   "data": "31/12/2026",
   "itens": [
    "Timers de MVP mostram \"morto por\" com o nick de quem matou. Ao marcar a morte, tem um campo para o seu nick, que fica salvo."
-  ]
+  ],
+  "rot": "0.2.6"
  },
  {
   "v": 22,
   "data": "31/12/2026",
   "itens": [
    "Programa 1.8.1: corrigido o erro \"Object has been destroyed\" que aparecia ao sair pelo menu da bandeja."
-  ]
+  ],
+  "rot": "0.2.5"
  },
  {
   "v": 21,
   "data": "31/12/2026",
   "itens": [
    "Nomes dos monstros nos cards sem o sublinhado; ficam dourados ao passar o mouse."
-  ]
+  ],
+  "rot": "0.2.4"
  },
  {
   "v": 20,
@@ -228,21 +265,24 @@
   "itens": [
    "Programa 1.8: arrumado o envio dos timers da guild (\"Não consegui enviar o timer\"). Agora o envio e o recebimento passam pelo próprio programa.",
    "No navegador, o guia avisa que os timers da guild funcionam só no programa do PC."
-  ]
+  ],
+  "rot": "0.2.3"
  },
  {
   "v": 19,
   "data": "31/12/2026",
   "itens": [
    "MVPs e timers: o botão do MVP com timer rodando fica cinza e mostra \"Morto · nasce em X\". Quando a janela abre, mostra \"Pode ter nascido\"."
-  ]
+  ],
+  "rot": "0.2.2"
  },
  {
   "v": 18,
   "data": "31/12/2026",
   "itens": [
    "Timers da guild mais seguros: só entram MVPs e chefes reais, no mapa certo e com o respawn da database; horário fora do normal, nick estranho e excesso de mensagens são ignorados."
-  ]
+  ],
+  "rot": "0.2.1"
  },
  {
   "v": 17,
@@ -253,21 +293,24 @@
    "Borda em pixel removida; barra de rolagem nas cores da Moonlight.",
    "Calculadora de up: o item de EXP começa em Nenhum e as opções aparecem inteiras.",
    "Trocas em que_temsky mostram @vip no lugar do /navi."
-  ]
+  ],
+  "rot": "0.2"
  },
  {
   "v": 15,
   "data": "31/12/2026",
   "itens": [
    "Com o programa aberto, ele procura atualização a cada 3 minutos e sempre que você volta para a janela."
-  ]
+  ],
+  "rot": "0.1.8"
  },
  {
   "v": 12,
   "data": "31/12/2026",
   "itens": [
    "Itens e Quests: Ctrl + rodinha do mouse aumenta ou diminui a lista (40% a 150%). Ctrl + 0 volta ao normal. O zoom fica salvo."
-  ]
+  ],
+  "rot": "0.1.7"
  },
  {
   "v": 11,
@@ -275,14 +318,16 @@
   "itens": [
    "Moldura pixel da Moonlight em volta da tela, com estrelinhas nos cantos.",
    "Aviso de atualização arrumado (botões na mesma linha)."
-  ]
+  ],
+  "rot": "0.1.6"
  },
  {
   "v": 10,
   "data": "31/12/2026",
   "itens": [
    "Marca d'água de fundo removida para a tela ficar limpa. Os créditos continuam no topo, no rodapé e no selo do canto."
-  ]
+  ],
+  "rot": "0.1.5"
  },
  {
   "v": 9,
@@ -292,7 +337,8 @@
    "Proteção contra cópia: texto e imagens não podem ser selecionados, copiados ou arrastados.",
    "Notas de atualização dentro do programa (este aviso).",
    "Programa 1.6: sem menu de desenvolvedor."
-  ]
+  ],
+  "rot": "0.1.4"
  },
  {
   "v": 8,
@@ -301,7 +347,8 @@
    "Calculadora de up respeita a faixa de nível de cada quest.",
    "Tabela nova: cada quest do começo ao fim dela.",
    "Banquete como opção (+80% de EXP)."
-  ]
+  ],
+  "rot": "0.1.3"
  },
  {
   "v": 7,
@@ -309,7 +356,8 @@
   "itens": [
    "Calculadora de up na aba Upar: entregas, itens, quanto comprar e zeny com Desconto.",
    "Campos de itens que você já tem."
-  ]
+  ],
+  "rot": "0.1.2"
  },
  {
   "v": 6,
@@ -319,7 +367,8 @@
    "Alarme de MVP com som 5 minutos antes e quando nasce.",
    "Busca e ordenação por ID em itens e monstros.",
    "Ícones dos itens nas quests, com janela de detalhe."
-  ]
+  ],
+  "rot": "0.1.1"
  },
  {
   "v": 5,
@@ -328,6 +377,7 @@
    "Atualização automática: o programa baixa as novidades sozinho ao abrir.",
    "Abas Quests, Quests de acesso e Pets.",
    "Sprites animados dos monstros."
-  ]
+  ],
+  "rot": "0.1"
  }
 ]
