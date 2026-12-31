@@ -1,16 +1,9 @@
 [
  {
-  "v": 14,
+  "v": 15,
   "data": "31/12/2026",
   "itens": [
-   "Com o programa aberto, ele procura atualização a cada 10 minutos e sempre que você volta para a janela."
-  ]
- },
- {
-  "v": 13,
-  "data": "31/12/2026",
-  "itens": [
-   "Calculadora de up: tirada a opção da modalidade. A EXP das entregas já usa a modalidade escolhida no topo (1x, 25x ou 50x)."
+   "Com o programa aberto, ele procura atualização a cada 3 minutos e sempre que você volta para a janela."
   ]
  },
  {
