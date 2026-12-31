@@ -2,6 +2,10 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 11 · 31/12/2026
+- Moldura pixel da Moonlight em volta da tela, com estrelinhas nos cantos.
+- Aviso de atualização arrumado (botões na mesma linha).
+
 ## Versão 10 · 31/12/2026
 - Marca d'água de fundo removida para a tela ficar limpa. Os créditos continuam no topo, no rodapé e no selo do canto.
 

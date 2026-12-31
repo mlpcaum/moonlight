@@ -999,7 +999,7 @@ RENDER.pets = () => {
 // ---------- atualização automática (programa) ----------
 if (window.moonDesk?.onGuideUpdate) {
   const bar = document.createElement('div'); bar.id = 'upd';
-  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:120px;z-index:45;background:var(--card);border:2px solid var(--moon);box-shadow:var(--sh);padding:10px 14px;display:none;gap:12px;align-items:center;max-width:94vw;flex-wrap:wrap';
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:120px;z-index:45;background:var(--card);border:2px solid var(--moon);box-shadow:var(--sh);padding:10px 14px;display:none;gap:12px;align-items:center;max-width:94vw;flex-wrap:nowrap;white-space:nowrap';
   document.body.append(bar);
   const showBar = html => { bar.innerHTML = html; bar.style.display = 'flex'; };
   window.moonDesk.onGuideUpdate(d => {

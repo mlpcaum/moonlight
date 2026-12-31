@@ -143,10 +143,17 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);fon
 <div id="toast" aria-live="polite"></div>
 <style>
 body{-webkit-user-select:none;user-select:none}input,textarea,select{-webkit-user-select:text;user-select:text}img,.sp,.ic{-webkit-user-drag:none;user-drag:none;pointer-events:auto}
+#frame{position:fixed;inset:0;z-index:60;pointer-events:none;box-shadow:inset 0 0 0 2px #05030f,inset 0 0 0 4px #6a4bd8,inset 0 0 0 5px #05030f,inset 0 0 0 6px #ffe8a0,inset 0 0 0 8px #05030f,inset 0 0 24px 10px rgba(5,3,15,.55)}
+#frame i{position:absolute;width:22px;height:22px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2013%2013%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%229%22%20height%3D%229%22%20fill%3D%22%2305030f%22/%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%227%22%20height%3D%227%22%20fill%3D%22%2317123a%22/%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%227%22%20fill%3D%22%23ffe8a0%22/%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%227%22%20height%3D%221%22%20fill%3D%22%23ffe8a0%22/%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%223%22%20height%3D%223%22%20fill%3D%22%23ffe8a0%22/%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%229%22%20height%3D%221%22%20fill%3D%22%236a4bd8%22/%3E%3Crect%20x%3D%222%22%20y%3D%2210%22%20width%3D%229%22%20height%3D%221%22%20fill%3D%22%236a4bd8%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%229%22%20fill%3D%22%236a4bd8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%222%22%20width%3D%221%22%20height%3D%229%22%20fill%3D%22%236a4bd8%22/%3E%3C/svg%3E") center/22px 22px no-repeat;image-rendering:pixelated}
+#frame i:nth-child(1){left:-1px;top:-1px}#frame i:nth-child(2){right:-1px;top:-1px}#frame i:nth-child(3){left:-1px;bottom:-1px}#frame i:nth-child(4){right:-1px;bottom:-1px}
+#frame b{position:absolute;left:50%;transform:translateX(-50%);bottom:-1px;width:120px;height:9px;background:linear-gradient(#05030f,#05030f) center/100% 2px no-repeat,linear-gradient(90deg,transparent,#ffe8a0 20%,#ffe8a0 80%,transparent) center/100% 4px no-repeat}
+html.desk #frame i:nth-child(2){display:none}
+#wm2{left:22px!important;bottom:16px!important}
+body.radio #wm2{bottom:96px!important}
 #wm2{position:fixed;left:12px;bottom:10px;z-index:36;pointer-events:none;font-family:Galmuri9,var(--px);font-size:11px;color:var(--moon);opacity:.55;text-shadow:1px 1px 0 #05030f}
 body.radio #wm2{bottom:92px}
 </style>
-<div id="wm2" aria-hidden="true">moonlight · por Sleep Token</div>
+<div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><div id="wm2" aria-hidden="true">moonlight · por Sleep Token</div>
 <style>
 #radio{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#100d22;border-top:1px solid var(--line);display:none}
 #radio.on{display:block}body.radio{padding-bottom:84px}
