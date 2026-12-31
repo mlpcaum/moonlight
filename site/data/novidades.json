@@ -1,5 +1,13 @@
 [
  {
+  "v": 55,
+  "rot": "0.6.1",
+  "data": "31/12/2026",
+  "itens": [
+   "Tirado o triângulo vermelho que aparecia no nome das pessoas no chat. Ele só deve aparecer quando alguém tenta se passar por outra conta verificada."
+  ]
+ },
+ {
   "v": 54,
   "rot": "0.6",
   "data": "31/12/2026",

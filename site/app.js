@@ -1500,7 +1500,7 @@ const ID = (() => {
   }
   async function sign(str) { const k = await keys(); if (!me() || !me().jwt) return ''; return b64(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, k.priv, te.encode(str))); }
   async function check(u, str, sig) {
-    const v = VER[u]; if (!sig) return false; if (!v) return null; if (!v.ok) return false;
+    const v = VER[u]; if (!sig || !v || !v.ok) return null;
     try { const key = await crypto.subtle.importKey('raw', ub64(v.pub), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']); return await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, key, ub64(sig), te.encode(str)); } catch (e) { return false; }
   }
   const NICKIDS = ['synnick', 'chatnick', 'hnick', 'knick', 'beby'];
@@ -1609,9 +1609,9 @@ const CHAT = (() => {
       return `<button class="rx${mine ? ' me' : ''}" data-react="${esc(m.mid)}|${esc(k)}" data-who="${esc(RXN.name(k) + ': ' + names.join(', '))}">${RXN.icon(k)}<b>${names.length}</b></button>`; }).join('');
     const bar = `<div class="rhov">${['❤️', '🔥', '😂'].map(k => `<button data-react="${esc(m.mid)}|${k}" data-who="">${k}</button>`).join('')}<button data-rpick="${esc(m.mid)}" title="Mais reações">☺</button></div>`;
     return bar + (chips ? `<div class="rxs">${chips}</div>` : ''); };
-  const whoHtml = m => { const inf = m.v && m.u ? ID.info(m.u) : null;
+  const whoHtml = m => { const inf = m.u ? ID.info(m.u) : null;
     if (m.v && inf && inf.ok) return `<span class="vok" title="Verificado pelo Discord${inf.nameSigned ? '' : ' (ID ' + esc(inf.sub) + ')'}">${esc(inf.name || m.by || 'Sem nick')} <i>✔</i></span>`;
-    return `${esc(m.by || 'Sem nick')}${m.sg && m.v === false ? ' <i class="vbad" title="Assinatura não confere">⚠</i>' : ''}`; };
+    return `${esc(m.by || 'Sem nick')}${m.sg && m.v === false && inf && inf.ok ? ' <i class="vbad" title="Assinatura não confere">⚠</i>' : ''}`; };
   ID.onVerified(async u => { let ch = false; for (const m of L) if (m.u === u && m.sg && m.v !== true) { m.v = await ID.check(u, m.cn, m.sg); ch = true; } if (ch) { saveL(); paint(); } });
   const logHtml = () => L.filter(m => chOf(m) === curCh).length ? L.filter(m => chOf(m) === curCh).map(m => `<div class="cm${m.me ? ' me' : ''}${m.pend ? ' pend' : ''}"><div class="who" data-pu="${esc(m.u || '')}" data-pn="${esc(m.by || '')}">${m.u ? `<img class="cav" src="${esc(PROF.avSrc(m.u))}" alt="" onerror="this.remove()">` : ''}${whoHtml(m)}<span>${fmt(m.t)}</span></div>${m.img ? `<a class="cimg" href="#" data-img="${esc(m.img)}"><img src="${esc(m.img)}" alt="print" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>print expirou (ficam 3 horas)</span>'"></a>` : ''}${m.tx ? `<div class="tx">${render(m.tx)}</div>` : ''}${rxHtml(m)}</div>`).join('')
       : '<div class="cm sys">Ninguém falou nada neste canal nas últimas 12 horas. Manda o primeiro oi.<br>Dica: digite " e o nome de um item, monstro ou mapa para marcar.</div>';

@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 0.6.1 · 31/12/2026
+- Tirado o triângulo vermelho que aparecia no nome das pessoas no chat. Ele só deve aparecer quando alguém tenta se passar por outra conta verificada.
+
 ## Versão 0.6 · 31/12/2026
 - Perfil: o campo de nick saiu. No lugar, tem o seu card de perfil no canto de cima, com a foto e o nome do Discord. Clique nele para ver e editar.
 - O programa agora só funciona entrando com o Discord. Assim todo mundo é quem diz ser no chat, nos timers e nas builds.
