@@ -1,7 +1,7 @@
 # Converte a database do MoonRO para o formato do moonbot.
 import json, re, sys
-src = json.load(open('sys.argv[2] if len(sys.argv)>2 else 'raw/moonro-database.json''))
-old = json.load(open('__import__('os').path.join(__import__('os').path.dirname(__file__),'ref/moonbot-db.json')'))
+src = json.load(open(sys.argv[2] if len(sys.argv)>2 else 'raw/moonro-database.json'))
+import os; old = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'ref/moonbot-db.json')))
 RACE = {'Demihuman':'Humanoide','Formless':'Amorfo','Brute':'Bruto','Demon':'Demônio','Plant':'Planta','Insect':'Inseto','Undead':'Morto-Vivo','Fish':'Peixe','Angel':'Anjo','Dragon':'Dragão'}
 ELE = {'Earth':'Terra','Neutral':'Neutro','Dark':'Sombrio','Fire':'Fogo','Wind':'Vento','Water':'Água','Undead':'Morto-Vivo','Ghost':'Fantasma','Poison':'Veneno','Holy':'Sagrado'}
 SIZE = {'Medium':'Médio','Large':'Grande','Small':'Pequeno'}
