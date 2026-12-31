@@ -429,48 +429,90 @@ deskInit();
 const RENDER = {};
 
 RENDER.inicio = () => {
-  const crew = ['Orc Herói', 'Drácula', 'Bafomé', 'Flor do Luar', 'Doppelganger', 'Eddga', 'Maya', 'Faraó'].map(n => MOBS.find(m => m.n === n && m.g)).filter(Boolean);
-  const mvps = MOBS.filter(m => m.b === 2).length;
+  const crew = ['Flor do Luar', 'Eddga', 'Bafomé', 'Maya', 'Orc Herói'].map(n => MOBS.find(m => m.n === n && m.g)).filter(Boolean);
+  const day = Math.floor((Date.now() - BRT) / 86400e3);
   $('#v-inicio').innerHTML = `<style>
   #v-inicio{padding-top:0}
-  .hero{position:relative;background:#120c30 url(img/ceu.png) center bottom/cover;border-bottom:2px solid var(--line);overflow:hidden}
-  .hero .wrap{position:relative;min-height:min(560px,82vh);display:grid;grid-template-columns:1.2fr .8fr;align-items:center;gap:20px;padding-top:34px;padding-bottom:150px}
-  .hero h1{font-size:clamp(46px,8vw,92px);color:var(--moon);text-shadow:6px 6px 0 #1e1050;line-height:1}
-  .hero h1 small{display:block;font-size:clamp(16px,2.2vw,22px);color:#e3dbff;text-shadow:3px 3px 0 #1e1050;margin-top:14px;font-weight:400}
-  .hero p{color:#e3dbff;font-size:18px;max-width:46ch;margin:18px 0 0;text-shadow:2px 2px 0 #120a30}
-  .hero .emb{justify-self:center;image-rendering:pixelated;width:min(300px,60vw);height:auto;filter:drop-shadow(0 0 40px #ffd27a55)}
-  .crew{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;align-items:flex-end;gap:clamp(4px,2vw,26px);padding:0 10px}
-  .crew a{display:block;transition:transform .2s}.crew a:hover{transform:translateY(-6px)}
-  .now{margin:24px auto 0;display:grid;gap:8px}
-  .now a,.now div{display:flex;gap:10px;align-items:center;padding:12px 14px;background:var(--card);border:2px solid var(--line);color:var(--ink);text-decoration:none;flex-wrap:wrap}
-  .now .live{border-color:var(--green)}.now b{color:var(--green);font-family:var(--px)}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px;margin-top:30px}
-  .tile{display:block;padding:18px;background:var(--card);border:2px solid var(--line);text-decoration:none;color:var(--ink)}
-  .tile:hover{border-color:var(--moon)}.tile b{display:block;font-size:30px;color:var(--moon);text-shadow:3px 3px 0 #120a30}.tile span{color:var(--dim)}
-  @media(max-width:820px){.hero .wrap{grid-template-columns:1fr;text-align:center}.hero .emb{order:-1;width:170px}.hero p{margin-inline:auto}}
+  .hh{position:relative;background:#120c30 url(img/ceu.png) right bottom/cover;border-bottom:2px solid var(--line);overflow:hidden}
+  .hh::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a0820 0%,#0a0820ee 38%,#0a082088 62%,transparent 85%)}
+  .hh .wrap{position:relative;min-height:300px;display:flex;align-items:center;padding-top:28px;padding-bottom:28px}
+  .hcard{max-width:560px}
+  .hk{display:inline-block;font:13px var(--px);letter-spacing:1px;color:#1a1040;background:var(--moon);padding:4px 10px;box-shadow:3px 3px 0 #05030f}
+  .hh h1{font-size:clamp(52px,7vw,84px);line-height:1;color:var(--moon);text-shadow:5px 5px 0 #1e1050;margin:14px 0 8px}
+  .hh p{font-size:18px;line-height:1.5;color:#f1ecff;margin:0 0 18px;max-width:44ch}
+  .hcta{display:flex;flex-wrap:wrap;gap:10px}.hcta a{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 18px;font:700 16px var(--px);text-decoration:none;border:2px solid var(--line);background:var(--card);color:var(--ink);box-shadow:4px 4px 0 #05030f}.hcta a:hover{border-color:var(--moon);color:var(--moon)}.hcta a.p{background:var(--moon);color:#1a1040;border-color:#c9a64e}.hcta a.p:hover{color:#1a1040;filter:brightness(1.06)}
+  .hcrew{position:absolute;right:3%;bottom:10px;display:flex;align-items:flex-end;gap:14px}.hcrew a{transition:transform .2s}.hcrew a:hover{transform:translateY(-6px)}
+  @media(max-width:1000px){.hcrew{display:none}.hh::before{background:#0a0820dd}}
+  .dash{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+  @media(max-width:1100px){.dash{grid-template-columns:1fr 1fr}}@media(max-width:720px){.dash{grid-template-columns:1fr}}
+  .dc{background:#141034;border:2px solid var(--line);box-shadow:5px 5px 0 #05030f;padding:16px 18px;min-width:0;display:flex;flex-direction:column}
+  .dc.w2{grid-column:span 2}@media(max-width:720px){.dc.w2{grid-column:auto}}
+  .dh{display:flex;align-items:center;gap:10px;margin:-16px -18px 14px;padding:10px 18px;background:#1d1748;border-bottom:2px solid var(--line)}
+  .dh h3{font:700 17px var(--px);color:var(--moon);margin:0;letter-spacing:.3px}.dh a{margin-left:auto;font-size:13px;color:var(--lav)}
+  .dc p,.dc li{font-size:15px;line-height:1.5;color:#e9e4ff}
+  .fb{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+  .fb .cls{font:700 13px var(--px);color:var(--lav);text-transform:uppercase;letter-spacing:1px}.fb h4{font:700 26px var(--px);color:var(--ink);margin:2px 0 6px}
+  .fb .tag{display:inline-block;font-size:13px;background:#2a2160;border:1px solid var(--lav2);color:var(--moon);padding:2px 8px;margin-bottom:8px}
+  .fbst{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0}.fbst div{background:#0d0a26;border:1px solid var(--line);text-align:center;padding:6px 2px}.fbst b{display:block;font:700 18px var(--px);color:var(--moon)}.fbst span{font-size:11px;color:var(--dim)}
+  .fbic{width:96px;height:96px;display:flex;align-items:center;justify-content:center;background:#0d0a26;border:2px solid var(--line)}.fbic .spb{transform:scale(1.8)}
+  .fbb{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px}
+  .nv{list-style:none;padding:0;margin:0;display:grid;gap:10px}.nv li{padding-left:12px;border-left:3px solid var(--lav2)}.nv b{font:700 13px var(--px);color:var(--lav);display:block}
+  .nw{display:grid;gap:6px}.nw a,.nw div{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#0d0a26;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px}.nw a:hover{border-color:var(--moon)}.nw .live{border-color:var(--green)}.nw b{color:var(--green);font-family:var(--px)}
+  .ol{display:flex;flex-wrap:wrap;gap:6px}.ol span{display:inline-flex;align-items:center;gap:6px;font-size:14px;background:#0d0a26;border:1px solid var(--line);padding:4px 10px}.ol i{width:8px;height:8px;border-radius:50%;background:var(--green)}
+  .olc{font:700 40px var(--px);color:var(--green);line-height:1}.olc small{font-size:14px;color:var(--dim);margin-left:6px}
+  .sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sc a{display:flex;flex-direction:column;gap:2px;padding:12px;background:#0d0a26;border:1px solid var(--line);text-decoration:none;color:var(--ink)}.sc a:hover{border-color:var(--moon)}.sc b{font:700 20px var(--px);color:var(--moon)}.sc span{font-size:13px;color:var(--dim)}
   </style>
-  <div class="hero"><div class="wrap"><div>
-   <h1>moonlight<small>o guia da guild no MoonRO</small></h1>
-   <p>Database com sprites, timer de MVP, builds, onde upar, agenda de WoE e BG e a rádio do jogo.</p>
-  </div><img class="emb" src="img/emblema.gif" width="192" height="192" alt="Emblema da Moonlight"></div>
-  <div class="crew">${crew.map(m => `<a href="#mob-${m.id}" title="${esc(m.n)}">${mobSp(m, 120)}</a>`).join('')}</div></div>
-  <div class="wrap"><div class="now" id="now"></div>
-  <div class="tiles">
-   <a class="tile" href="#monstros"><b>${fmt(MOBS.length)}</b><span>monstros com drops, mapas e fraquezas</span></a>
-   <a class="tile" href="#itens"><b>${fmt(ITEMS.length)}</b><span>itens e cartas com quem dropa e onde trocar</span></a>
-   <a class="tile" href="#mvp"><b>${mvps}</b><span>MVPs com respawn e timer da guild</span></a>
-   <a class="tile" href="#builds"><b>${BUILDS.length}</b><span>classes com build, skills e equipamento</span></a>
-   <a class="tile" href="#upar"><b>1 a 99</b><span>onde upar no seu nível e as Quests de LVL</span></a>
-   <a class="tile" href="#sistemas"><b>${window.WIKI.length}</b><span>sistemas do servidor explicados</span></a>
+  <section class="hh"><div class="wrap"><div class="hcard">
+   <span class="hk">GUILD MOONLIGHT · MoonRO</span>
+   <h1>moonlight</h1>
+   <p>O guia da guild: timers de MVP com a guild toda, builds, quests de up, agenda de WoE e BG e chat.</p>
+   <div class="hcta"><a class="p" href="#mvp">☠ Timers de MVP</a><a href="#builds" id="hnewb">+ Criar build</a><a href="#" id="hchat">💬 Abrir chat</a></div>
+  </div></div><div class="hcrew">${crew.map(m => `<a href="#mob-${m.id}" title="${esc(m.n)}">${mobSp(m, 110)}</a>`).join('')}</div></section>
+  <div class="wrap"><div class="dash">
+   <div class="dc w2" id="hfeat"></div>
+   <div class="dc"><div class="dh"><h3>⏰ Agora</h3><a href="#agenda">Agenda</a></div><div class="nw" id="now"></div></div>
+   <div class="dc"><div class="dh"><h3>✦ Novidades</h3><a href="#" id="hnov">Ver todas</a></div><ul class="nv" id="hnovl"><li>Carregando...</li></ul></div>
+   <div class="dc"><div class="dh"><h3>● Online agora</h3><a href="#" id="hol">Abrir chat</a></div><div id="honl"></div></div>
+   <div class="dc"><div class="dh"><h3>⌘ Atalhos</h3></div><div class="sc">
+    <a href="#monstros"><b>${fmt(MOBS.length)}</b><span>Monstros</span></a><a href="#itens"><b>${fmt(ITEMS.length)}</b><span>Itens</span></a><a href="#quests"><b>${QUESTS.cats.reduce((a, c) => a + c.q.length, 0)}</b><span>Quests</span></a>
+    <a href="#upar"><b>1-99</b><span>Upar</span></a><a href="#pets"><b>${PETS.length}</b><span>Pets</span></a><a href="#sistemas"><b>${window.WIKI.length}</b><span>Sistemas</span></a></div></div>
   </div></div>`;
-  paintNow();
+  $('#hchat').onclick = e => { e.preventDefault(); CHAT.open(true); };
+  $('#hol').onclick = e => { e.preventDefault(); CHAT.open(true); CHAT.members(true); };
+  $('#hnov').onclick = e => { e.preventDefault(); openNovidades(); };
+  $('#hnewb').onclick = e => { e.preventDefault(); location.hash = '#builds'; setTimeout(() => window.BC && BC.edit(null), 300); };
+  fetch('data/novidades.json').then(r => r.json()).then(L => { const el = $('#hnovl'); if (el) el.innerHTML = L.slice(0, 4).map(n => `<li><b>Versão ${n.v} · ${esc(n.data)}</b>${esc(n.itens[0]).slice(0, 150)}${n.itens[0].length > 150 ? '…' : ''}</li>`).join(''); }).catch(() => {});
+  // build em destaque: da guild (mais recentes) ou recomendada, troca todo dia
+  const gb = store.get('mr-gbuilds', []).concat(store.get('mr-mybuilds', []).filter(x => x.sh));
+  const rec = BUILDS.flatMap(c => c.builds.map(b => ({c, b})));
+  const useG = gb.length && day % 2 === 0;
+  const fe = $('#hfeat');
+  if (useG) {
+    const b = gb.sort((x, y) => (y.t || 0) - (x.t || 0))[day % Math.min(gb.length, 5)];
+    const ph = b.ph || {mid: b.eq || {}}; const we = ['late', 'mid', 'early'].map(p => (ph[p] || {}).Arma).find(x => x && x.i); const w = we && IT.get(+we.i);
+    fe.innerHTML = `<div class="dh"><h3>★ Build da guild em destaque</h3><a href="#builds">Todas as builds</a></div><div class="fb"><div class="fbic">${w ? itSp(w, 72) : ''}</div><div><div class="cls">${esc(b.cls)}</div><h4>${esc(b.n || 'Build')}</h4><span class="tag">por ${esc(b.by || 'alguém da guild')}</span>
+      <div class="fbst">${['FOR', 'AGI', 'VIT', 'INT', 'DES', 'SOR'].map((n, k) => `<div><b>${b.st[k]}</b><span>${n}</span></div>`).join('')}</div>
+      ${w ? `<p>Arma: <a class="ref" href="#item-${w.id}" data-ref="i:${w.id}">${itSp(w, 18)}${esc(w.n)}</a>${we.r ? ' +' + we.r : ''}</p>` : ''}</div></div>
+      <div class="fbb"><a class="btn pri" href="#builds" id="hfv">Ver build completa</a></div>`;
+    $('#hfv').onclick = e => { e.preventDefault(); location.hash = '#builds'; setTimeout(() => { const el = [...document.querySelectorAll('.bcard')].find(a => a.dataset.b === b.id); if (el) el.click(); }, 400); };
+  } else {
+    const {c, b} = rec[day % rec.length]; const w = IT.get(+(b.weapon || [])[0]?.i);
+    const st = b.stats || {};
+    fe.innerHTML = `<div class="dh"><h3>★ Build do dia para testar</h3><a href="#builds">Todas as builds</a></div><div class="fb"><div class="fbic">${w ? itSp(w, 72) : ''}</div><div><div class="cls">${esc(c.cls)}</div><h4>${esc(b.name)}</h4><span class="tag">${esc(b.tag || '')}</span>
+      <p>${esc(b.why || '')}</p>
+      <div class="fbst">${['FOR', 'AGI', 'VIT', 'INT', 'DES', 'SOR'].map(n => `<div><b>${st[n] ?? '-'}</b><span>${n}</span></div>`).join('')}</div>
+      ${w ? `<p>Arma: <a class="ref" href="#item-${w.id}" data-ref="i:${w.id}">${itSp(w, 18)}${esc(w.n)}</a></p>` : ''}</div></div>
+      <div class="fbb"><a class="btn pri" href="#build-${c.key}">Ver build completa</a><a class="btn" href="#builds" id="hfn">Montar a minha</a></div>`;
+    $('#hfn').onclick = e => { e.preventDefault(); location.hash = '#builds'; setTimeout(() => window.BC && BC.edit(null), 300); };
+  }
+  paintNow(); try { PRES.paint(); } catch (e) {}
 };
 function paintNow() {
   const el = $('#now'); if (!el) return;
   const now = Date.now();
   const ev = occurrences(now, 7).slice(0, 3).map(o => `<a href="#agenda" class="${now >= o.s ? 'live' : ''}"><span>${now >= o.s ? '<b>Agora</b> · ' : ''}${esc(o.ev.t)}</span><span class="muted" style="margin-left:auto">${now >= o.s ? 'até ' + hhmm(o.f) : dayTxt(o.s) + ' ' + hhmm(o.s) + ' · em ' + dur(o.s - now)}</span></a>`).join('');
   const tm = TIMERS.map(t => ({t, s: timerState(t), m: MB.get(t.id)})).filter(x => x.m && x.s.k < 2).sort((a, b) => a.s.a - b.s.a).slice(0, 3).map(x => `<a href="#mvp">${mobSp(x.m, 32)}<span>${esc(x.m.n)} <span class="muted small">${esc(x.t.map)}</span></span><span class="muted" style="margin-left:auto">${x.s.txt}</span></a>`).join('');
-  const html = ev + tm; if (el._h !== html) { el.innerHTML = html; el._h = html; }
+  const html = (ev + tm) || '<div class="muted">Nada agora.</div>'; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 
 // Monstros
@@ -1058,7 +1100,7 @@ if (window.moonDesk?.onGuideUpdate) {
   window.moonDesk.onGuideUpdate(d => {
     if (d.state === 'baixando') hupd('⟳ Baixando...', null, 'Baixando a versão nova do guia');
     if (d.state === 'baixando') showBar(`<span>Baixando a versão ${d.v} do guia...</span>`);
-    else if (d.state === 'pronto') { hupd(d.restart ? '⟳ Reiniciar e atualizar' : '⟳ Atualizar', () => window.moonDesk.applyUpdate(), d.notes || 'Versão nova pronta'); showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">${d.restart ? 'Reiniciar e atualizar' : 'Recarregar agora'}</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
+    else if (d.state === 'pronto') { hupd('⟳ Atualizar', () => window.moonDesk.applyUpdate(), (d.restart ? 'Reinicia o programa e atualiza. ' : '') + (d.notes || 'Versão nova pronta')); showBar(`<span><b style="font-family:var(--px);color:var(--moon)">Guia atualizado</b> ${d.notes ? '· ' + esc(d.notes) : ''}</span><button class="btn sm pri" id="updgo">${d.restart ? 'Reiniciar e atualizar' : 'Recarregar agora'}</button><button class="btn sm" id="updx">Depois</button>`); $('#updgo').onclick = () => window.moonDesk.applyUpdate(); $('#updx').onclick = () => bar.style.display = 'none'; }
     else if (d.state === 'ok') { if (window._quietChk) { window._quietChk = false; return; } toast('O guia já está na versão mais nova.'); bar.style.display = 'none'; }
     else if (d.state === 'erro') { if (window._quietChk) { window._quietChk = false; return; } toast('Não consegui verificar atualização: ' + d.msg); bar.style.display = 'none'; }
   });
@@ -1068,7 +1110,7 @@ if (window.moonDesk?.onGuideUpdate) {
     showBar(`<span>Tem uma versão nova do programa (${esc(d.app)}).${auto ? ' Ele baixa e instala sozinho, leva uns segundos.' : ''}</span>${auto ? '<button class="btn sm pri" id="updapp">Atualizar agora</button>' : `<a class="btn sm pri" href="${esc(d.url)}">Baixar instalador</a>`}<button class="btn sm" id="updx2">Depois</button>`);
     $('#updx2').onclick = () => bar.style.display = 'none';
     if (auto) $('#updapp').onclick = () => { window.moonDesk.installApp(d.url); showBar('<span>Baixando a versão nova do programa...</span>'); };
-    hupd('⟳ Atualizar programa', () => { if (auto) { window.moonDesk.installApp(d.url); showBar('<span>Baixando a versão nova do programa...</span>'); hupd('⟳ Baixando...', null); } else location.href = d.url; }, 'Versão nova do programa: ' + d.app);
+    hupd('⟳ Atualizar', () => { if (auto) { window.moonDesk.installApp(d.url); showBar('<span>Baixando a versão nova do programa...</span>'); hupd('⟳ Baixando...', null); } else location.href = d.url; }, 'Versão nova do programa: ' + d.app);
   });
   if (window.moonDesk.onAppProgress) window.moonDesk.onAppProgress(d => { if (d.state === 'instalando') showBar('<span>Instalando... o programa fecha e abre de novo sozinho.</span>'); else if (d.state === 'erro') { showBar(`<span>Não consegui atualizar sozinho (${esc(d.msg || '')}).</span><a class="btn sm pri" href="https://github.com/mlpcaum/moonlight/raw/atualizacao/Moonlight-Setup.exe">Baixar instalador</a><button class="btn sm" id="updx3">Fechar</button>`); $('#updx3').onclick = () => bar.style.display = 'none'; } });
 }
@@ -1580,6 +1622,7 @@ const PRES = (() => {
     const on = online(); const n = on.length;
     const pill = $('#online'); if (pill) { pill.hidden = !window.moonDesk && !n; pill.innerHTML = `<i></i>${n} online`; pill.title = on.map(([, x]) => x.by || 'sem nick').join(', ') || 'Ninguém online agora'; }
     const cnt = $('#cmemn'); if (cnt) cnt.textContent = n;
+    const ho = $('#honl'); if (ho) ho.innerHTML = `<div class="olc">${n}<small>${n === 1 ? 'pessoa' : 'pessoas'} com o programa aberto</small></div><div class="ol" style="margin-top:12px">${on.slice(0, 12).map(([, x]) => `<span><i></i>${esc(x.by || 'sem nick')}</span>`).join('')}</div>${window.moonDesk ? '' : '<p class="small muted" style="margin-top:10px">Os online aparecem no programa da Moonlight para PC.</p>'}`;
     const box = $('#cmem'); if (box) {
       const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
       box.innerHTML = `<div class="cmh">Online · ${n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');

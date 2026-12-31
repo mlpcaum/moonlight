@@ -2,6 +2,11 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 45 · 31/12/2026
+- Página inicial nova: build do dia em destaque (da guild ou recomendada), Agora (eventos e timers), Novidades, Online agora e atalhos, com textos em painéis para ler melhor.
+- Rádio nova em janela estilo Spotify: lista das músicas da pasta com busca, clique para tocar, aleatório, repetir e volume. Ela não abre mais sozinha, só pelo botão Rádio.
+- Topo arrumado: o indicador de online foi para a linha das abas e o botão de atualizar ficou mais curto.
+
 ## Versão 44 · 31/12/2026
 - Quests: busca pelo ID do item (ex.: 5137 ou #5137), procurando em todas as categorias. O ID também aparece em cada card.
 
