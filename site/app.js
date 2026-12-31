@@ -1526,7 +1526,7 @@ const CHAT = (() => {
     if (window.moonDesk?.onOv) window.moonDesk.onOv(d => {
       if (d.t === 'state') { OVON = !!d.on; return; }
       if (d.t === 'key') { const sel = $('#chatkey'); if (sel) sel.value = d.key; return; }
-      if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); return; }
+      if (d.t === 'ready') { paint(); window.moonDesk.ovPush({t: 'nick', nick: SYN.nick() || ''}); try { PRES.paint(); } catch (e) {} return; }
       if (d.t === 'send') { if (!SYN.nick()) { window.moonDesk.ovPush({t: 'log', html: logHtml() + '<div class="cm sys" style="color:#ff7a8a">Coloque seu nick no campo do topo antes de mandar.</div>'}); return; } send({raw: String(d.raw || ''), refs: d.refs}); return; }
       if (d.t === 'shot') { shot(true); return; }
       if (d.t === 'img') { if (typeof d.data === 'string' && d.data.startsWith('data:image/')) setImg(d.data, true); return; }
@@ -1584,7 +1584,8 @@ const PRES = (() => {
       const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
       box.innerHTML = `<div class="cmh">Online · ${n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
     }
-    if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'online', n});
+    if (window.moonDesk?.ovPush) { const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by)).slice(0, 40);
+      window.moonDesk.ovPush({t: 'online', n, list: all.map(([u, x]) => ({by: x.by, on: Date.now() - x.t < ON, ago: ago(x.t), me: u === me}))}); }
   }
   async function hb(force) {
     if (!window.moonDesk || !SYN.uid) return; if (!force && Date.now() - lastHb < 100000) return; lastHb = Date.now();

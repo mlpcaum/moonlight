@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## Versão 43 · 31/12/2026
+- Chat por cima do jogo com a lista de quem está online. Clique no ● com o número para mostrar ou esconder.
+
 ## Versão 42 · 31/12/2026
 - Créditos agora como caum, líder da guild Moonlight.
 
