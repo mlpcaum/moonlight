@@ -92,6 +92,7 @@ async function boot() {
   try { CHAT.build(); } catch (e) { console.error(e); }
   { const hn = $('#hnick'); if (hn) { const upd = () => hn.parentElement.classList.toggle('need', !SYN.nick()); hn.value = SYN.nick() || ''; upd(); hn.oninput = () => { SYN.setNick(hn.value.trim().slice(0, 24)); upd(); }; } }
   try { SYN.connect(); } catch (e) {}
+  try { PRES.start(); } catch (e) { console.error(e); }
   loadGifs();
 }
 
@@ -1368,7 +1369,8 @@ const SYN = (() => {
     if (status !== 'desligado') setSt(status);
   }
   const postImg = async (b64, body) => { if (!DESK || !window.moonDesk.synImg) return false; return window.moonDesk.synImg(URL0, b64, 'mlimg:' + btoa(unescape(encodeURIComponent(body)))); };
-  return {uid, postImg, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); }};
+  const postTo = async (url, body) => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(url, body); try { return (await fetch(url, {method: 'POST', body})).ok; } catch (e) { return false; } };
+  return {uid, postImg, postTo, URL0, post: async body => { if (!DESK) return false; if (window.moonDesk.synPost) return window.moonDesk.synPost(URL0, body); try { return (await fetch(URL0, {method: 'POST', body})).ok; } catch (e) { return false; } }, connect, send, bindUI, nick: () => cfg().nick, setNick: n => { const c = cfg(); c.nick = n; store.set('mr-sync', c); for (const id of ['synnick', 'chatnick', 'hnick', 'knick']) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = n; } if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'nick', nick: n}); const hn = document.getElementById('hnick'); if (hn) hn.parentElement.classList.toggle('need', !n); clearTimeout(window._nkT); window._nkT = setTimeout(() => { try { PRES.hbNow(); PRES.paint(); } catch (e) {} }, 2500); }};
 })();
 
 // ---------- chat da guild (janela flutuante) ----------
@@ -1404,6 +1406,7 @@ const CHAT = (() => {
     if (on) { unread = 0; badge(); paint(true); setTimeout(() => $('#chattx').focus(), 0); }
     store.set('mr-chatopen', on);
   }
+  function members(on) { const w = $('#chatw'); if (!w) return; w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); }
   function recv(msg) {
     const tx = clean(msg.tx); const img = typeof msg.img === 'string' ? msg.img : ''; if (!tx.trim() && !img) return;
     const by = String(msg.by || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
@@ -1411,7 +1414,7 @@ const CHAT = (() => {
     if (L.some(m => m.mid === msg.mid)) return;
     const me = msg.u === SYN.uid;
     if (msg.c) { const loc = L.find(m => m.c === String(msg.c) && m.me); if (loc && me) { loc.mid = msg.mid; loc.pend = false; loc.t = t; if (img) { loc.img = img; loc.exp = msg.imgExp || 0; } saveL(); paint(); return; } }
-    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0}); L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
+    L.push({mid: msg.mid, by, tx, t, me, img, exp: msg.imgExp || 0}); try { PRES.seenMsg(msg.u, by, t); } catch (e) {} L.sort((a, b) => a.t - b.t); L = L.filter(m => Date.now() - m.t < 12 * 3600e3).slice(-300); saveL();
     if (!me && t > now0 - 5000) {
       if (!isOpen()) { unread++; badge(); }
       if (store.get('mr-chatnot', true)) chime('msg');
@@ -1508,13 +1511,15 @@ const CHAT = (() => {
   }
   function build() {
     const w = document.createElement('div'); w.id = 'chatw';
-    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="chatx" title="Minimizar">–</button></div>
-      <div class="chatlog" id="chatlog"></div><div id="csug" hidden></div><button id="ccite" hidden></button>
-      <div id="cprev" hidden></div><div class="chatin">${window.moonDesk ? '<button class="ib cbt" id="cshot" title="Tirar print da tela (esconde o programa e fotografa o jogo)">📸</button><button class="ib cbt" id="cfile" title="Mandar imagem do computador">🖼</button><input type="file" id="cfin" accept="image/*" hidden>' : ''}<input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Mensagem ( " marca item, bicho ou mapa)' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
+    w.innerHTML = `<div class="ch"><b>Chat da guild</b><input id="chatnick" maxlength="24" placeholder="seu nick" value="${esc(SYN.nick() || '')}" title="Seu nick"><label title="Som e notificação de mensagem nova"><input type="checkbox" id="chatnot"> 🔔</label>${window.moonDesk?.ovToggle ? '<button id="chatov" title="Chat por cima do jogo">⧉</button><select id="chatkey" title="Atalho do chat por cima do jogo" style="height:26px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:12px var(--px)"></select>' : ''}<button id="cmemb" title="Quem está no chat">👥 <span id="cmemn">0</span></button><button id="chatx" title="Minimizar">–</button></div>
+      <div class="cbody"><div class="chatlog" id="chatlog"></div><div class="cmem" id="cmem"></div></div><div id="csug" hidden></div><button id="ccite" hidden></button>
+      <div id="cprev" hidden></div><div class="chatin">${window.moonDesk ? '<button class="ib cbt" id="cshot" title="Tirar print da tela (esconde o programa e fotografa o jogo)">📸</button><button class="ib cbt" id="cfile" title="Mandar imagem do computador">🖼</button><input type="file" id="cfin" accept="image/*" hidden>' : ''}<input id="chattx" maxlength="600" placeholder="${window.moonDesk ? 'Escreva aqui...' : 'O chat funciona no programa da Moonlight para PC'}" autocomplete="off"><button class="btn sm pri" id="chatgo">Enviar</button></div>`;
     document.body.append(w);
     $('#chatnick').oninput = e => SYN.setNick(e.target.value.trim().slice(0, 24));
     $('#chatnot').checked = store.get('mr-chatnot', true); $('#chatnot').onchange = e => store.set('mr-chatnot', e.target.checked);
     $('#chatx').onclick = () => open(false);
+    $('#cmemb').onclick = () => members(!w.classList.contains('mem'));
+    if (store.get('mr-cmem', true)) w.classList.add('mem');
     if ($('#chatov')) $('#chatov').onclick = () => window.moonDesk.ovToggle();
     const keyUI = d => { const sel = $('#chatkey'); if (!sel || !d || !d.keys) return; sel.innerHTML = Object.entries(d.keys).map(([k, l]) => `<option value="${esc(k)}" ${k === d.key ? 'selected' : ''}>${esc(l)}</option>`).join(''); $('#chatov').title = 'Chat por cima do jogo (' + d.label + ')'; };
     if (window.moonDesk?.ovKey) { window.moonDesk.ovKey().then(keyUI).catch(() => {}); $('#chatkey').onchange = e => window.moonDesk.ovKey(e.target.value).then(d => { keyUI(d); toast('Atalho do chat: ' + d.label); }); }
@@ -1557,7 +1562,43 @@ const CHAT = (() => {
     addEventListener('hashchange', cite); cite(); window._cite = cite;
     bindTip(); paint(true); if (store.get('mr-chatopen', false)) open(true);
   }
-  return {recv, build, open};
+  return {recv, build, open, members: on => { const w = $('#chatw'); if (w) { w.classList.toggle('mem', on); store.set('mr-cmem', on); PRES.paint(); } }};
+})();
+
+// ---------- quem está online ----------
+const PRES = (() => {
+  const URLP = 'https://ntfy.sh/moonlight-guild-d8340048c635e535p', ON = 5.5 * 60000;
+  let seen = store.get('mr-seen', {}); let es = null, lastHb = 0;
+  const clean = n => String(n || '').replace(/[^\p{L}\p{N} ._\-\[\]()]/gu, '').slice(0, 24);
+  const prune = () => { const lim = Date.now() - 7 * 86400e3; for (const k in seen) if (seen[k].t < lim) delete seen[k]; };
+  const save = () => { prune(); store.set('mr-seen', seen); };
+  const mark = (u, by, t, off) => { if (!u) return; u = String(u).slice(0, 12); const cur = seen[u] || {}; if (t < (cur.t || 0) && !off) return; seen[u] = {by: clean(by) || cur.by || '', t: off ? Math.min(t, Date.now() - ON - 1000) : t}; };
+  const online = () => Object.entries(seen).filter(([, x]) => Date.now() - x.t < ON);
+  const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
+  function paint() {
+    const me = SYN.uid; if (window.moonDesk) mark(me, SYN.nick(), Date.now());
+    const on = online(); const n = on.length;
+    const pill = $('#online'); if (pill) { pill.hidden = !window.moonDesk && !n; pill.innerHTML = `<i></i>${n} online`; pill.title = on.map(([, x]) => x.by || 'sem nick').join(', ') || 'Ninguém online agora'; }
+    const cnt = $('#cmemn'); if (cnt) cnt.textContent = n;
+    const box = $('#cmem'); if (box) {
+      const all = Object.entries(seen).filter(([, x]) => x.by).sort((a, b) => (Date.now() - b[1].t < ON) - (Date.now() - a[1].t < ON) || a[1].by.localeCompare(b[1].by));
+      box.innerHTML = `<div class="cmh">Online · ${n}</div>` + (all.map(([u, x]) => { const o = Date.now() - x.t < ON; return `<div class="cmu${o ? ' on' : ''}" title="${o ? 'Online agora' : 'Visto ' + ago(x.t)}"><i></i><span>${esc(x.by)}${u === me ? ' <em>(você)</em>' : ''}</span>${o ? '' : `<small>${ago(x.t)}</small>`}</div>`; }).join('') || '<div class="muted small" style="padding:6px">Ninguém por aqui ainda.</div>');
+    }
+    if (window.moonDesk?.ovPush) window.moonDesk.ovPush({t: 'online', n});
+  }
+  async function hb(force) {
+    if (!window.moonDesk || !SYN.uid) return; if (!force && Date.now() - lastHb < 100000) return; lastHb = Date.now();
+    await SYN.postTo(URLP, JSON.stringify({k: 'hb', u: SYN.uid, by: SYN.nick() || ''}));
+  }
+  function connect() {
+    try { es = new EventSource(URLP + '/sse?since=6m'); es.onmessage = e => { try { const x = JSON.parse(e.data); if (x.event !== 'message') return; const b = JSON.parse(x.message); if (b.k === 'hb') mark(b.u, b.by, x.time * 1000); else if (b.k === 'bye') mark(b.u, b.by, x.time * 1000, true); save(); paint(); } catch (er) {} }; } catch (e) {}
+  }
+  function start() {
+    connect(); setTimeout(() => hb(true), 2500); setInterval(() => hb(), 120000); setInterval(paint, 30000); paint();
+    addEventListener('beforeunload', () => { if (window.moonDesk) SYN.postTo(URLP, JSON.stringify({k: 'bye', u: SYN.uid, by: SYN.nick() || ''})); });
+    $('#online')?.addEventListener('click', () => { CHAT.open(true); CHAT.members(true); });
+  }
+  return {start, paint, seenMsg: (u, by, t) => { mark(u, by, t); save(); }, hbNow: () => hb(true)};
 })();
 
 // comandos do menu da bandeja

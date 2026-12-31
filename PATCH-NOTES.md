@@ -2,6 +2,10 @@
 
 Feito por **Sleep Token**, líder da guild Moonlight.
 
+## Versão 41 · 31/12/2026
+- Indicador de quantas pessoas estão com o programa aberto, no topo (clique para ver quem é).
+- Chat com coluna de membros: quem está online (bolinha verde) e quando os outros foram vistos pela última vez. O botão 👥 mostra ou esconde a coluna. O chat por cima do jogo mostra quantos estão online.
+
 ## Versão 40 · 31/12/2026
 - Atualizações chegam mais rápido: o programa consulta a versão direto no GitHub, sem esperar os 5 minutos do cache (vale depois de reiniciar).
 

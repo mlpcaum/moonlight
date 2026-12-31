@@ -1,5 +1,13 @@
 [
  {
+  "v": 41,
+  "data": "31/12/2026",
+  "itens": [
+   "Indicador de quantas pessoas estão com o programa aberto, no topo (clique para ver quem é).",
+   "Chat com coluna de membros: quem está online (bolinha verde) e quando os outros foram vistos pela última vez. O botão 👥 mostra ou esconde a coluna. O chat por cima do jogo mostra quantos estão online."
+  ]
+ },
+ {
   "v": 40,
   "data": "31/12/2026",
   "itens": [

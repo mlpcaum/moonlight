@@ -42,7 +42,7 @@ a.ref:hover{border-color:var(--moon)}
 .ghost .hint{display:block}
 </style></head><body>
 <div id="w">
- <div class="hd"><b>☾ Chat</b><input id="nick" maxlength="24" placeholder="seu nick" title="Seu nick"><span class="sp"></span>
+ <div class="hd"><b>☾ Chat</b><input id="nick" maxlength="24" placeholder="seu nick" title="Seu nick"><span id="onl" style="font:11px var(--px);color:#8ef0b8;white-space:nowrap"></span><span class="sp"></span>
   <input type="range" id="op" min="0.3" max="1" step="0.05" title="Transparência">
   <button id="gh" title="Modo fantasma: os cliques passam para o jogo. O atalho volta.">👻</button>
   <button id="x" title="Fechar o chat (o atalho abre de novo)">×</button></div>
@@ -97,6 +97,7 @@ D.onOv(d => {
   else if (d.t === 'nick') { if (document.activeElement !== $('#nick')) $('#nick').value = d.nick || ''; }
   else if (d.t === 'sug') showSug(d.list);
   else if (d.t === 'preview') { hasImg = !!d.src; $('#pv').hidden = !d.src; $('#pvi').src = d.src || ''; if (d.src) tx.focus(); }
+  else if (d.t === 'online') { $('#onl').textContent = '● ' + d.n + ' online'; }
   else if (d.t === 'key') { $('#hint').textContent = 'Modo fantasma · ' + d.label + ' para voltar'; $('#gh').title = 'Modo fantasma: os cliques passam para o jogo. ' + d.label + ' volta.'; $('#x').title = 'Fechar o chat (' + d.label + ' abre de novo)'; }
   else if (d.t === 'focus') { if (ghost) setGhost(false); tx.focus(); }
 });
