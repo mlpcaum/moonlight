@@ -1,5 +1,20 @@
 [
  {
+  "v": 59,
+  "rot": "0.9.1",
+  "data": "02/01/2027",
+  "itens": [
+   "★ Favoritos: toda ficha (item, quest, monstro, MVP, mapa, quest de acesso e pet) tem o botão ☆ Favoritar. Tudo fica na aba ★ Favoritos e em \"Seus favoritos\" logo no Início. Pedido do jH0w.",
+   "Tecla V: vai direto para a busca com o texto já selecionado, é só digitar. Pedido do jH0w.",
+   "Calculadora de EXP corrigida: agora usa a entrega que mais dá EXP em cada nível (Brasão, Chifre de Dokebi, Pele de Anolian...), com os valores da wiki do MoonRO. Antes ficava presa na Avelã e dava umas 200 entregas à toa.",
+   "Nova opção na calculadora: Não quero farmar, comprar no NPC sempre que der (Bico de Ave, Avelã e Chifre de Bode).",
+   "Farmar zeny mostra as taxas reais de drop do servidor (comum 20x, cura e utilizável 10x, equipamento 30x).",
+   "Onde dropar: mostra quantos monstros tem no mapa. Jellopy do BioLab sugere o Ovo de Andre (87 no Formigueiro Infernal 1).",
+   "Hydrolancer entrou nos mini-chefes para marcar o timer.",
+   "Chat: cole ou arraste um GIF do navegador, Discord, Tenor ou Giphy e ele aparece animado na conversa. Links normais ficam clicáveis."
+  ]
+ },
+ {
   "v": 58,
   "rot": "0.9",
   "data": "31/12/2026",

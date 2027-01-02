@@ -104,7 +104,7 @@ document.querySelectorAll('.rate button').forEach(b => b.onclick = () => { RATE 
 paintRate();
 
 // ---------- rotas ----------
-const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'zeny', 'agenda', 'sistemas', 'bonus'];
+const VIEWS = ['inicio', 'monstros', 'itens', 'mvp', 'quests', 'acesso', 'pets', 'builds', 'upar', 'zeny', 'agenda', 'sistemas', 'bonus', 'favoritos'];
 const RENDERED = new Set();
 let lastView = 'inicio';
 function show(v) {
@@ -132,8 +132,59 @@ function route() {
 }
 addEventListener('hashchange', route);
 
+
+// ---------- favoritos (pedido do jH0w): itens, quests, monstros, MVPs, mapas, acessos e pets ----------
+const FAV = (() => {
+  const KEY = 'mr-fav';
+  const all = () => store.get(KEY, []);
+  const has = h => all().includes(h);
+  const cur = () => { const h = decodeURIComponent(location.hash.slice(1)); return /^(mob|item|mapa|quest|acesso|pet)-/.test(h) ? h : ''; };
+  const toggle = h => { let a = all(); a = a.includes(h) ? a.filter(x => x !== h) : [h, ...a]; store.set(KEY, a.slice(0, 200)); paint(); toast(a.includes(h) ? '★ Salvo nos favoritos' : 'Tirado dos favoritos'); };
+  function star() {
+    const h = cur(); const old = $('#fvstar'); if (old) old.remove(); if (!h) return;
+    const b = document.createElement('button'); b.id = 'fvstar'; b.className = 'fvstar' + (has(h) ? ' on' : ''); b.type = 'button';
+    b.innerHTML = has(h) ? '★ Nos favoritos' : '☆ Favoritar'; b.title = 'Salvar na aba Favoritos';
+    b.onclick = () => { toggle(h); b.classList.toggle('on', has(h)); b.innerHTML = has(h) ? '★ Nos favoritos' : '☆ Favoritar'; };
+    $('#mbody').prepend(b);
+  }
+  function info(h) {
+    let m;
+    if ((m = h.match(/^item-(\d+)$/)) && IT.has(+m[1])) { const i = IT.get(+m[1]); return {g: 'Itens', n: i.n, ic: itSp(i, 32)}; }
+    if ((m = h.match(/^quest-(\d+)$/)) && IT.has(+m[1])) { const i = IT.get(+m[1]); return {g: 'Quests que estou fazendo', n: i.n, ic: itSp(i, 32)}; }
+    if ((m = h.match(/^mob-(\d+)$/)) && MB.has(+m[1])) { const x = MB.get(+m[1]); return {g: x.b === 2 ? 'MVPs' : 'Monstros', n: x.n, ic: mobSp(x, 40), sub: 'nv ' + x.lv}; }
+    if ((m = h.match(/^mapa-(.+)$/))) return {g: 'Mapas', n: mapName(m[1]), ic: '<span class="fvi">🗺</span>', sub: m[1]};
+    if ((m = h.match(/^acesso-(.+)$/))) { const a = (QUESTS && QUESTS.acc || []).find(x => x.k === m[1]); return a ? {g: 'Quests de acesso', n: a.t, ic: '<span class="fvi">🗝</span>', sub: a.sub} : null; }
+    if ((m = h.match(/^pet-(\d+)$/)) && MB.has(+m[1])) { const x = MB.get(+m[1]); return {g: 'Pets', n: x.n, ic: mobSp(x, 40)}; }
+    return null;
+  }
+  const ORD = ['Quests que estou fazendo', 'Itens', 'MVPs', 'Monstros', 'Quests de acesso', 'Mapas', 'Pets'];
+  function cards(list, small) {
+    const by = {}; for (const h of list) { const x = info(h); if (x) (by[x.g] = by[x.g] || []).push([h, x]); }
+    const gs = ORD.filter(g => by[g]); if (!gs.length) return '';
+    return gs.map(g => `<div class="fvg"><h3>${esc(g)} <span class="muted small">${by[g].length}</span></h3><div class="fvl">${by[g].slice(0, small ? 6 : 999).map(([h, x]) => `<div class="fvc"><a href="#${esc(h)}">${x.ic}<span><b>${esc(x.n)}</b>${x.sub ? `<br><span class="small muted">${esc(x.sub)}</span>` : ''}</span></a>${small ? '' : `<button class="fvx" data-fvx="${esc(h)}" title="Tirar dos favoritos">✕</button>`}</div>`).join('')}</div></div>`).join('');
+  }
+  function paint() {
+    const list = all();
+    const v = $('#v-favoritos'); if (v && RENDERED.has('favoritos')) RENDER.favoritos();
+    const hf = $('#hfav'); if (hf) { const it = list.map(h => [h, info(h)]).filter(x => x[1]).slice(0, 8); hf.hidden = !it.length;
+      hf.querySelector('.fvb').innerHTML = `<div class="fvl">${it.map(([h, x]) => `<div class="fvc"><a href="#${esc(h)}">${x.ic}<span><b>${esc(x.n)}</b><br><span class="small muted">${esc({'Quests que estou fazendo': 'Quest', Itens: 'Item', MVPs: 'MVP', Monstros: 'Monstro', 'Quests de acesso': 'Quest de acesso', Mapas: 'Mapa', Pets: 'Pet'}[x.g] || x.g)}</span></span></a></div>`).join('')}</div>`; }
+  }
+  return {star, toggle, has, all, cards, paint};
+})();
+const FAV_CSS = `<style>
+#mbox{position:relative}
+.fvstar{position:absolute;top:14px;right:64px;z-index:5;font:15px var(--px);color:var(--moon);background:#1a1240;border:2px solid var(--line);padding:6px 12px;cursor:pointer;border-radius:10px}
+.fvstar.on{background:var(--moon);color:#1a1040;border-color:var(--moon)}
+.fvg{margin:0 0 18px}.fvg h3{margin:0 0 8px;color:var(--moon);font-family:var(--px)}
+.fvl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.fvc{display:flex;align-items:center;gap:6px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 8px}
+.fvc a{flex:1;display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none;min-width:0}.fvc a b{color:var(--ink)}
+.fvc:hover{border-color:var(--moon)}.fvi{font-size:26px;width:40px;text-align:center}
+.fvb{padding:10px 14px}.fvx{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:4px 6px}.fvx:hover{color:#ff8a8a}
+</style>`;
+document.head.insertAdjacentHTML('beforeend', FAV_CSS);
 // ---------- modal ----------
-function openModal(html) { $('#mbody').innerHTML = html; $('#modal').classList.add('on'); document.body.classList.add('mopen'); $('#modal').scrollTop = 0; document.body.style.overflow = 'hidden'; $('#mclose').focus(); }
+function openModal(html) { $('#mbody').innerHTML = html; FAV.star(); $('#modal').classList.add('on'); document.body.classList.add('mopen'); $('#modal').scrollTop = 0; document.body.style.overflow = 'hidden'; $('#mclose').focus(); }
 function closeModal(silent) {
   if (!$('#modal').classList.contains('on')) return;
   $('#modal').classList.remove('on'); document.body.classList.remove('mopen'); document.body.style.overflow = '';
@@ -143,6 +194,13 @@ function closeModal(silent) {
 $('#mclose').onclick = () => closeModal();
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); $('#sres').classList.remove('on'); } });
+// Tecla V: vai direto para a busca e já seleciona o que estava escrito (pedido do jH0w)
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 'v' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const a = document.activeElement; if (a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable)) return;
+  const q = $('#q'); if (!q || !q.offsetParent) return;
+  e.preventDefault(); q.focus(); q.select();
+});
 
 const MCSS = `<style>
 .mh{display:flex;gap:18px;align-items:flex-end;padding:22px 22px 16px;border-bottom:1px solid var(--line);background:var(--card);border-radius:18px 18px 0 0}
@@ -449,6 +507,12 @@ deskInit();
 // ---------- views ----------
 const RENDER = {};
 
+RENDER.favoritos = () => {
+  const c = FAV.cards(FAV.all(), false);
+  $('#v-favoritos').innerHTML = `<div class="wrap"><h2 class="h2">★ Favoritos</h2><p class="lead">O que você está fazendo, num lugar só. Abra qualquer item, quest, monstro, MVP, mapa, quest de acesso ou pet e clique em <b>☆ Favoritar</b> no canto da ficha.</p>
+   ${c || '<div class="card" style="padding:18px">Ainda não tem nada aqui. Abre a ficha de um chapéu que você está fazendo (por exemplo o Chapéu do Capitão) e clica em ☆ Favoritar.</div>'}</div>`;
+  $('#v-favoritos').querySelectorAll('[data-fvx]').forEach(b => b.onclick = () => FAV.toggle(b.dataset.fvx));
+};
 RENDER.inicio = () => {
   const crew = ['Flor do Luar', 'Eddga', 'Bafomé', 'Maya', 'Orc Herói'].map(n => MOBS.find(m => m.n === n && m.g)).filter(Boolean);
   const day = Math.floor((Date.now() - BRT) / 86400e3);
@@ -490,6 +554,7 @@ RENDER.inicio = () => {
    <div class="hcta"><a class="p" href="#mvp">☠ Timers de MVP</a><a href="#builds" id="hnewb">+ Criar build</a><a href="#" id="hchat">💬 Abrir chat</a></div>
   </div></div><div class="hcrew">${crew.map(m => `<a href="#mob-${m.id}" title="${esc(m.n)}">${mobSp(m, 110)}</a>`).join('')}</div></section>
   <div class="wrap"><div class="dash">
+   <div class="dc w2" id="hfav" hidden><div class="dh"><h3>★ Seus favoritos</h3><a href="#favoritos">Ver todos</a></div><div class="fvb"></div></div>
    <div class="dc w2" id="hfeat"></div>
    <div class="dc"><div class="dh"><h3>⏰ Agora</h3><a href="#agenda">Agenda</a></div><div class="nw" id="now"></div></div>
    <div class="dc"><div class="dh"><h3>✦ Novidades</h3><a href="#" id="hnov">Ver todas</a></div><ul class="nv" id="hnovl"><li>Carregando...</li></ul></div>
@@ -507,6 +572,7 @@ RENDER.inicio = () => {
   const gb = store.get('mr-gbuilds', []).concat(store.get('mr-mybuilds', []).filter(x => x.sh));
   const rec = BUILDS.flatMap(c => c.builds.map(b => ({c, b})));
   const useG = gb.length && day % 2 === 0;
+  FAV.paint();
   const fe = $('#hfeat');
   if (useG) {
     const b = gb.sort((x, y) => (y.t || 0) - (x.t || 0))[day % Math.min(gb.length, 5)];
@@ -725,9 +791,11 @@ function pickClass(key, bid) {
 RENDER.upar = () => {
   const f = store.get('mr-fu', {lv: 50, at: 'Neutro', r: '', p: false, d: true});
   const ROTA = [
-    {lv: '10 a 60', modo: 'Comprar com zeny', itens: [[925, 25, '10–30', 64], [1026, 25, '18–59', 132]], ent: [4000, 2000, 3600, 3905]},
-    {lv: '60 a 70', modo: 'Dropar folha', itens: [[7100, 50, '60–85', 0]], ent: [262485, 141835]},
-    {lv: '70 a 85', modo: 'Comprar com zeny', itens: [[7106, 50, '70–84', 672]], ent: [258490, 155155]},
+    {lv: '10 a 30', modo: 'Comprar com zeny', itens: [[925, 25, '10–30', 64]], ent: [4000, 2000]},
+    {lv: '30 a 45', modo: 'Dropar', itens: [[1012, 25, '30–65', 0], [1021, 50, '35–70', 0]], ent: [30000, 23000, 42000, 36000]},
+    {lv: '30 a 60', modo: 'Sem farmar: comprar', itens: [[1026, 25, '18–59', 132]], ent: [3600, 3905]},
+    {lv: '45 a 60', modo: 'Dropar pele', itens: [[7003, 20, '45–80', 0]], ent: [68950, 43300]},
+    {lv: '60 a 85', modo: 'Folha no 60, chifre no 70', itens: [[7100, 50, '60–85', 0], [7106, 50, '70–84', 672]], ent: [262485, 141835, 258490, 155155]},
     {lv: '85 a 96', modo: 'Dropar bijuterias', itens: [[7446, 50, '85–90', 0], [7448, 25, '91–95', 0]], ent: [750000, 250000, 1500000, 500000]},
     {lv: '96 a 99', modo: 'Dropar cristal', itens: [[7799, 50, '96–99', 0]], ent: [2500000, 4000000]}
   ];
@@ -765,6 +833,7 @@ RENDER.upar = () => {
     <label class="btn sm"><input type="checkbox" id="c-rt" checked> EXP da entrega multiplica pela modalidade (${RATE}x)</label>
     <label class="btn sm"><input type="checkbox" id="c-bio"> Sou Mestre: do 95 ao 99 pela caçada da Bio</label>
     <label class="btn sm"><input type="checkbox" id="c-ml" checked> Uma entrega pode passar mais de um nível</label>
+    <label class="btn sm"><input type="checkbox" id="c-cp"> Não quero farmar: comprar no NPC sempre que der (Bico de Ave, Avelã e Chifre de Bode)</label>
    </div>
    <div class="cg" id="c-tem" style="margin-top:12px"></div>
    <div id="c-out" style="margin-top:16px"></div>
@@ -800,17 +869,24 @@ RENDER.upar = () => {
   draw();
   calcInit();
 };
-const CROTA = [
+const CROTA = [ // wiki do MoonRO, NPC Quests de LVL: EXP base por entrega
   {id: 925, q: 25, de: 10, ate: 30, b: 4000, preco: 64},
-  {id: 1026, q: 25, de: 31, ate: 59, b: 3600, preco: 132, min: 18},
-  {id: 7100, q: 50, de: 60, ate: 69, b: 262485, preco: 0},
+  {id: 1026, q: 25, de: 18, ate: 59, b: 3600, preco: 132},
+  {id: 1012, q: 25, de: 30, ate: 65, b: 30000, preco: 0},
+  {id: 7198, q: 50, de: 36, ate: 65, b: 25740, preco: 0},
+  {id: 1021, q: 50, de: 35, ate: 70, b: 42000, preco: 0},
+  {id: 7003, q: 20, de: 45, ate: 80, b: 68950, preco: 0},
+  {id: 7119, q: 50, de: 60, ate: 74, b: 250266, preco: 0},
+  {id: 7100, q: 50, de: 60, ate: 85, b: 262485, preco: 0},
   {id: 7106, q: 50, de: 70, ate: 84, b: 258490, preco: 672},
   {id: 7446, q: 50, de: 85, ate: 90, b: 750000, preco: 0},
   {id: 7448, q: 25, de: 91, ate: 95, b: 1500000, preco: 0},
-  {id: 7799, q: 50, de: 96, ate: 98, b: 2500000, preco: 0}
+  {id: 7799, q: 50, de: 96, ate: 99, b: 2500000, preco: 0}
 ];
+// a entrega que mais dá EXP no nível; as que dá para comprar no NPC ganham até 5% de preferência
+const cbest = (lv, so) => { let best = null, bs = 0; for (const x of CROTA) if (lv >= x.de && lv <= x.ate && (!so || x.preco)) { const sc = x.b * (x.preco ? 1.05 : 1); if (sc > bs) { bs = sc; best = x; } } return best || (so ? cbest(lv, false) : null); };
 function calcInit() {
-  const ids = ['c-de', 'c-pc', 'c-ate', 'c-cl', 'c-it', 'c-ds', 'c-bq', 'c-rl', 'c-2x', 'c-rt', 'c-bio', 'c-ml'];
+  const ids = ['c-de', 'c-pc', 'c-ate', 'c-cl', 'c-it', 'c-ds', 'c-bq', 'c-rl', 'c-2x', 'c-rt', 'c-bio', 'c-ml', 'c-cp'];
   const saved = store.get('mr-calc3', null) || (o => { delete o['c-it']; return o; })(store.get('mr-calc2', {}));
   for (const id of ids) if (id in saved) { const e = $('#' + id); if (e.type === 'checkbox') e.checked = saved[id]; else e.value = saved[id]; }
   $('#c-tem').innerHTML = CROTA.map(r => { const i = IT.get(r.id); return `<label>Já tenho ${esc(i ? i.n.replace(/ \[Q\]$/, '') : '')}<input id="t-${r.id}" type="number" min="0" value="${(saved.tem || {})[r.id] || 0}" inputmode="numeric"></label>`; }).join('');
@@ -820,14 +896,14 @@ function calcInit() {
     let lv = Math.max(1, Math.min(98, +v('c-de') || 1)); const ate = Math.max(lv + 1, Math.min(99, +v('c-ate') || 99));
     const T = v('c-cl') === 't' ? EXPT.t : EXPT.n;
     const mult = (v('c-rt') ? RATE : 1) * (v('c-2x') ? 2 : 1) * (1 + ((+v('c-it')) + (v('c-bq') ? 80 : 0) + (+v('c-rl') || 0)) / 100);
-    const desc = (+v('c-ds') || 0) / 100, multi = v('c-ml'), bio = v('c-bio');
+    const desc = (+v('c-ds') || 0) / 100, multi = v('c-ml'), bio = v('c-bio'), comp = v('c-cp');
     let exp = Math.floor(T[lv - 1] * Math.min(99, +v('c-pc') || 0) / 100);
     const cnt = {}, bioN = {n: 0}; let guard = 0, start = lv;
     if (lv < 10) { $('#c-out').innerHTML = '<p class="muted">A rota começa no nível 10. Até lá, qualquer mapa inicial resolve em minutos.</p>'; return; }
     while (lv < ate && guard++ < 200000) {
       let gain;
       if (bio && lv >= 95) { gain = 10000000 * mult; bioN.n++; }
-      else { const r = CROTA.find(x => lv >= x.de && lv <= x.ate); if (!r) break; gain = r.b * mult; cnt[r.id] = (cnt[r.id] || 0) + 1; }
+      else { const r = cbest(lv, comp); if (!r) break; gain = r.b * mult; cnt[r.id] = (cnt[r.id] || 0) + 1; }
       exp += gain;
       if (multi) { while (lv < ate && exp >= T[lv - 1]) { exp -= T[lv - 1]; lv++; } }
       else if (exp >= T[lv - 1]) { exp = Math.min(exp - T[lv - 1], T[lv] - 1); lv++; }
@@ -835,12 +911,12 @@ function calcInit() {
     const faixa = {};
     { // simula de novo para guardar de que nível a que nível cada quest foi usada
       let l2 = Math.max(10, Math.min(98, +v('c-de') || 1)), e2 = Math.floor(T[l2 - 1] * Math.min(99, +v('c-pc') || 0) / 100), g2 = 0;
-      while (l2 < ate && g2++ < 200000) { if (bio && l2 >= 95) { e2 += 10000000 * mult; } else { const r = CROTA.find(x => l2 >= x.de && l2 <= x.ate); if (!r) break; const f = faixa[r.id] || (faixa[r.id] = [l2, l2]); e2 += r.b * mult; if (multi) { while (l2 < ate && e2 >= T[l2 - 1]) { e2 -= T[l2 - 1]; l2++; } } else if (e2 >= T[l2 - 1]) { e2 = Math.min(e2 - T[l2 - 1], T[l2] - 1); l2++; } f[1] = l2; continue; } if (multi) { while (l2 < ate && e2 >= T[l2 - 1]) { e2 -= T[l2 - 1]; l2++; } } else if (e2 >= T[l2 - 1]) { e2 = Math.min(e2 - T[l2 - 1], T[l2] - 1); l2++; } }
+      while (l2 < ate && g2++ < 200000) { if (bio && l2 >= 95) { e2 += 10000000 * mult; } else { const r = cbest(l2, comp); if (!r) break; const f = faixa[r.id] || (faixa[r.id] = [l2, l2]); e2 += r.b * mult; if (multi) { while (l2 < ate && e2 >= T[l2 - 1]) { e2 -= T[l2 - 1]; l2++; } } else if (e2 >= T[l2 - 1]) { e2 = Math.min(e2 - T[l2 - 1], T[l2] - 1); l2++; } f[1] = l2; continue; } if (multi) { while (l2 < ate && e2 >= T[l2 - 1]) { e2 -= T[l2 - 1]; l2++; } } else if (e2 >= T[l2 - 1]) { e2 = Math.min(e2 - T[l2 - 1], T[l2] - 1); l2++; } }
     }
     const solo = CROTA.map(r => { // cada quest sozinha, do nível mínimo ao máximo dela
-      let l = r.min || r.de, e = 0, n = 0; const fim = Math.min(99, r.ate + 1);
+      let l = r.de, e = 0, n = 0; const fim = Math.min(99, r.ate + 1);
       while (l < fim && n < 100000) { n++; e += r.b * mult; if (multi) { while (l < fim && e >= T[l - 1]) { e -= T[l - 1]; l++; } } else if (e >= T[l - 1]) { e = Math.min(e - T[l - 1], T[l] - 1); l++; } }
-      return {r, de: r.min || r.de, fim, n};
+      return {r, de: r.de, fim, n};
     });
     let zeny = 0, totalEnt = 0;
     const rows = CROTA.filter(r => cnt[r.id]).map(r => { const i = IT.get(r.id); const ent = cnt[r.id]; totalEnt += ent; const need = ent * r.q; const tem = st.tem[r.id] || 0; const falta = Math.max(0, need - tem);
@@ -892,7 +968,7 @@ RENDER.zeny = () => {
   .ztabs{display:flex;gap:6px;margin:8px 0 12px}.ztabs button{height:38px;padding:0 14px;border:2px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer;font-weight:700}.ztabs button.on{border-color:var(--moon);color:var(--moon)}
   .zgot{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;margin-top:6px}.zgot a{display:flex;align-items:center;gap:6px;font-size:13px}.zgot .ic{flex:none}.zgot span:not(.ic){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zgot em{font-style:normal;color:var(--moon);font-size:12px;white-space:nowrap}.zt tr.zdet td{background:#ffffff06}
   .zbest{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 18px}.zbest>div{border:2px solid var(--line);background:var(--card);padding:12px 14px}.zbest b{display:block;font-family:var(--px);color:var(--moon);font-size:22px}.zbest span{font-size:13px;color:var(--dim)}
-  </style><div class="wrap"><h2 class="h2">Farmar zeny</h2><p class="lead">Ranking de onde dá mais zeny vendendo TUDO o que cai para o NPC (etc, lixo, equipamentos, itens [Q]), com os drops do servidor (${RATE}x). Escolha a classe, a skill que vai usar e o seu dano, e veja quanto dá em 10 min, 30 min, 1 h e 2 h. Clique num mapa para ver o que pegar lá.</p>
+  </style><div class="wrap"><h2 class="h2">Farmar zeny</h2><p class="lead">Ranking de onde dá mais zeny vendendo TUDO o que cai para o NPC (etc, lixo, equipamentos, itens [Q]), com as taxas de drop do servidor (comum 20x, cura e utilizável 10x, equipamento 30x${RATE === 1 ? ', +20% do 1x' : RATE === 25 ? ', +5% do 25x' : ''}). Escolha a classe, a skill que vai usar e o seu dano, e veja quanto dá em 10 min, 30 min, 1 h e 2 h. Clique num mapa para ver o que pegar lá.</p>
   <div class="zf">
    <label>Classe que vai farmar<select id="zcls">${ZCLS.map(c => `<option value="${esc(c[0])}">${esc(c[1])}</option>`).join('')}</select></label>
    <label>Seu dano por segundo<select id="zdps"><option value="500">Iniciante (~500/s)</option><option value="3000">Médio (~3 mil/s)</option><option value="12000">Forte (~12 mil/s)</option><option value="40000">Muito forte (~40 mil/s)</option><option value="c">Outro valor</option></select></label>
@@ -1138,19 +1214,22 @@ const headMain = i => HEADS.find(h => (i.loc || []).includes(h));
 const locMatch = (i, l) => HEADS.includes(l) && i.t !== 'Carta' ? headMain(i) === l : (i.loc || []).includes(l);
 let IMPSET = null;
 const MINIHIDE = new Set([1320, 1700, 1701, 1702, 1703, 1709, 1710, 1711, 1712, 1720, 1783, 1833, 1870, 1918, 1919, 1920, 1921, 1932, 1933, 1640, 1641, 1642, 1643, 1644, 1645, 1681, 1704, 1705, 1706, 1707, 1754, 1755, 1765, 1829, 1830, 1831, 1839, 1990, 1991, 1626]);
-const IMPMOB = new Set([1096, 1582, 1120, 1388, 1289, 1765, 1302, 1090, 1093, 1092, 1091, 1089, 1203, 1204, 1205, 1259, 1262]);
+const IMPMOB = new Set([1720, 1096, 1582, 1120, 1388, 1289, 1765, 1302, 1090, 1093, 1092, 1091, 1089, 1203, 1204, 1205, 1259, 1262]);
 function mobImportant(m) {
   if (!IMPSET) { IMPSET = new Set(); for (const c of BUILDS) for (const b of c.builds || []) { for (const w of b.weapon || []) IMPSET.add(+w.i); for (const k in b.gear || {}) for (const g of b.gear[k] || []) { IMPSET.add(+g.i); for (const x of g.c || []) IMPSET.add(+x); } } }
   return IMPMOB.has(+m.id) || m.dr.some(([iid]) => IMPSET.has(+iid));
 }
+const PREFMOB = {909: 1097}; // Jellopy: Ovo de Andre (indicação do caum, fácil e muitos no Formigueiro)
 function matWhere(id) {
   const i = IT.get(id); if (!i) return '';
   const drops = (DROPS.get(id) || []).filter(([m]) => natural(m).length);
   const normal = drops.filter(([m]) => m.b === 0);
-  const pick = (normal.length ? normal : drops).slice(0, 3);
+  const spawn = m => Math.max(0, ...natural(m).map(x => x[1]));
+  // mais chance primeiro; empate, o que tem mais no mapa (ex.: Jellopy no Ovo de Andre, 87 no Formigueiro)
+  const pick = [...(normal.length ? normal : drops)].sort((a, b) => (PREFMOB[id] === b[0].id) - (PREFMOB[id] === a[0].id) || Math.min(100, b[1]) - Math.min(100, a[1]) || spawn(b[0]) - spawn(a[0])).slice(0, 3);
   const shop = i.src.filter(x => x[0] === 'Loja NPC').slice(0, 1);
   const parts = pick.map(([m, r]) => { const w = weak(m)[0]; const mp = natural(m).sort((a, b) => b[1] - a[1])[0];
-    return `<a class="mw" href="#mob-${m.id}">${mobSp(m, 40)}<span><b>${esc(m.n)}</b>${m.b ? ' ' + bossChip(m) : ''} <span class="rtx">${rateTxt(r)}</span><br><span class="small muted">${mp ? esc(mapName(mp[0])) + ' (' + esc(mp[0]) + ')' : ''}${w ? ' · fraco a ' + esc(w[0]) : ''}</span></span></a>`; });
+    return `<a class="mw" href="#mob-${m.id}">${mobSp(m, 40)}<span><b>${esc(m.n)}</b>${m.b ? ' ' + bossChip(m) : ''} <span class="rtx">${rateTxt(r)}</span><br><span class="small muted">${mp ? esc(mapName(mp[0])) + ' (' + esc(mp[0]) + ')' + (mp[1] ? ' · ' + mp[1] + ' no mapa' : '') : ''}${w ? ' · fraco a ' + esc(w[0]) : ''}</span></span></a>`; });
   for (const x of shop) parts.push(`<div class="mw"><span class="chip" style="flex:none">loja</span><span><b>Loja: ${esc(x[1])}</b><br><span class="small muted">${esc(x[2])}${i.buy ? ' · ' + fmt(i.buy) + 'z' : ''}</span></span></div>`);
   if (!parts.length) { const o = i.src[0]; parts.push(`<div class="mw"><span class="small muted">${o ? esc(o[0] + ': ' + o[1]) : i.box.length ? 'Sai de caixa: ' + esc(i.box[0]) : 'Sem fonte de drop registrada'}</span></div>`); }
   return parts.join('');
@@ -1841,7 +1920,9 @@ const CHAT = (() => {
     const ic = k === 'i' ? itSp(IT.get(+v), 18) : k === 'm' ? '<span class="rk">☠</span>' : '<span class="rk">⌖</span>';
     return `<a class="ref" href="${href}" data-ref="${k}:${esc(v)}">${ic}${esc(n)}</a>`;
   };
-  const render = tx => esc(tx).replace(/\{([impu]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v));
+  const isImgUrl = u => /^https:\/\/[^\s"'<>]+\.(gif|png|jpe?g|webp)(\?[^\s"'<>]*)?$/i.test(u) || /^https:\/\/(media\d*\.tenor\.com|c\.tenor\.com|media\d*\.giphy\.com|i\.giphy\.com|cdn\.discordapp\.com\/attachments|media\.discordapp\.net\/attachments)\/[^\s"'<>]+$/i.test(u);
+  const linkify = h => h.replace(/https:\/\/[^\s<"]+/g, m => { const u = m.replace(/&amp;/g, '&'); return isImgUrl(u) ? `<a class="cimg" href="#" data-img="${esc(u)}"><img src="${esc(u)}" alt="gif" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.outerHTML='<span class=&quot;muted small&quot;>imagem indisponível</span>'"></a>` : `<a href="${esc(u)}" target="_blank" rel="noopener">${m}</a>`; });
+  const render = tx => linkify(esc(tx).replace(/\{([impu]):([a-z0-9_@\-]{1,24})\}/gi, (_, k, v) => refLink(k.toLowerCase(), v)));
   const plain = tx => String(tx || '').replace(/\{([impu]):([^}]+)\}/g, (_, k, v) => (k === 'u' ? '@' : '') + (refName(k, v) || v));
   const rxHtml = m => { if (m.pend || !m.mid || String(m.mid).startsWith('local-')) return ''; const rx = m.rx || {};
     const chips = Object.entries(rx).filter(([, us]) => Object.keys(us).length).map(([k, us]) => { const names = Object.values(us).map(x => x || 'sem nick'); const mine = !!us[SYN.uid];
@@ -2084,8 +2165,10 @@ const CHAT = (() => {
     $('#chchs').addEventListener('contextmenu', e => { const b = e.target.closest('[data-ch^="r_"]'); if (!b) return; e.preventDefault(); const r = ROOMS.find(x => 'r_' + x.id === b.dataset.ch); if (r && confirm('Sair da sala ' + r.n + '? Para voltar, precisa do nome e da senha de novo.')) leaveRoom(r.id); }); chTabs(); $('#chattx').placeholder = 'Mensagem em #' + curCh;
     if ($('#cshot')) { $('#cshot').onclick = () => shot(); $('#cfile').onclick = () => $('#cfin').click(); $('#cfin').onchange = e => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); } e.target.value = ''; }; }
     const fromFiles = files => { const f = [...(files || [])].find(x => x.type.startsWith('image/')); if (!f) return false; const r = new FileReader(); r.onload = () => setImg(r.result); r.readAsDataURL(f); return true; };
-    $('#chattx').addEventListener('paste', e => { if (fromFiles(e.clipboardData && e.clipboardData.files)) e.preventDefault(); });
-    w.addEventListener('dragover', e => e.preventDefault()); w.addEventListener('drop', e => { e.preventDefault(); fromFiles(e.dataTransfer && e.dataTransfer.files); });
+    const gifFrom = dt => { if (!dt) return ''; const h = dt.getData('text/html') || ''; const m = h.match(/<img[^>]+src="(https:\/\/[^"]+)"/i); const u = (m && m[1].replace(/&amp;/g, '&')) || (dt.getData('text/uri-list') || dt.getData('text/plain') || '').trim().split(/\s/)[0]; return u && isImgUrl(u) && /\.gif|tenor|giphy/i.test(u) ? u : ''; };
+    const putUrl = u => { const i = $('#chattx'); i.value = (i.value && !/\s$/.test(i.value) ? i.value + ' ' : i.value) + u + ' '; i.focus(); toast('GIF colado como link: vai animado para todo mundo.'); };
+    $('#chattx').addEventListener('paste', e => { const g = gifFrom(e.clipboardData); if (g) { e.preventDefault(); putUrl(g); return; } if (fromFiles(e.clipboardData && e.clipboardData.files)) e.preventDefault(); });
+    w.addEventListener('dragover', e => e.preventDefault()); w.addEventListener('drop', e => { e.preventDefault(); const f = [...((e.dataTransfer && e.dataTransfer.files) || [])].find(x => x.type.startsWith('image/')); if (f && f.type === 'image/gif') { fromFiles(e.dataTransfer.files); return; } const g = gifFrom(e.dataTransfer); if (g) { putUrl(g); return; } fromFiles(e.dataTransfer && e.dataTransfer.files); });
     w.addEventListener('click', e => { const rp = e.target.closest('[data-rpick]'); if (rp) { picker(rp, rp.dataset.rpick); return; } const rc = e.target.closest('[data-react]'); if (rc) { const [mid, k] = rc.dataset.react.split('|'); sendReact(mid, k); } });
     w.addEventListener('contextmenu', e => { const rc = e.target.closest('[data-react]'); if (rc) { e.preventDefault(); e.stopPropagation(); showWho(rc); return; } if (e.target.closest('[data-pu]')) return; const cm = e.target.closest('.cm[data-mid]'); if (cm && cm.dataset.mid) msgMenu(e, cm); });
     w.addEventListener('click', e => { const rp = e.target.closest('[data-reply]'); if (rp) { setReply(rp.dataset.reply); return; } if (e.target.closest('[data-noreply]')) { setReply(null); return; }
