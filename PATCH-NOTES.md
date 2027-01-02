@@ -2,6 +2,9 @@
 
 Feito por **caum**, líder da guild Moonlight.
 
+## 0.9.2 · 02/01/2027
+- Favoritos: clicar num favorito (no Início ou na aba) abre a ficha por cima dos Favoritos e, ao fechar, volta para eles, não para Quests. Valeu, jH0w.
+
 ## 0.9.1 · 02/01/2027
 - ★ Favoritos: toda ficha (item, quest, monstro, MVP, mapa, quest de acesso e pet) tem o botão ☆ Favoritar. Tudo fica na aba ★ Favoritos e em "Seus favoritos" logo no Início. Pedido do jH0w.
 - Tecla V: vai direto para a busca com o texto já selecionado, é só digitar. Pedido do jH0w.

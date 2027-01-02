@@ -113,6 +113,7 @@ function show(v) {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + v));
   if (!RENDERED.has(v)) { RENDER[v](); RENDERED.add(v); }
 }
+const KEEPV = new Set(['favoritos']); // favoritos: abre a ficha por cima e volta para os favoritos
 function route() {
   if (!MOBS.length) return;
   const h = decodeURIComponent(location.hash.slice(1)) || 'inicio';
@@ -123,9 +124,9 @@ function route() {
   if ((m = h.match(/^mob-(\d+)$/)) && MB.has(+m[1])) { show(lastView); openMob(MB.get(+m[1])); return; }
   if ((m = h.match(/^item-(\d+)$/)) && IT.has(+m[1])) { show(lastView); openItem(IT.get(+m[1])); return; }
   if ((m = h.match(/^mapa-(.+)$/)) && ONMAP.has(m[1])) { show(lastView); openMap(m[1]); return; }
-  if ((m = h.match(/^quest-(\d+)$/)) && IT.has(+m[1])) { show(lastView === 'inicio' ? 'quests' : lastView); openQuest(+m[1]); return; }
-  if ((m = h.match(/^acesso-(.+)$/)) && QUESTS.acc.some(a => a.k === m[1])) { show('acesso'); openAccess(m[1]); return; }
-  if ((m = h.match(/^pet-(\d+)$/)) && PETS.some(p => p.mob === +m[1])) { show('pets'); openPet(+m[1]); return; }
+  if ((m = h.match(/^quest-(\d+)$/)) && IT.has(+m[1])) { show(KEEPV.has(lastView) ? lastView : lastView === 'inicio' ? 'quests' : lastView); openQuest(+m[1]); return; }
+  if ((m = h.match(/^acesso-(.+)$/)) && QUESTS.acc.some(a => a.k === m[1])) { show(KEEPV.has(lastView) ? lastView : 'acesso'); openAccess(m[1]); return; }
+  if ((m = h.match(/^pet-(\d+)$/)) && PETS.some(p => p.mob === +m[1])) { show(KEEPV.has(lastView) ? lastView : 'pets'); openPet(+m[1]); return; }
   if ((m = h.match(/^build-(.+)$/))) { show('builds'); pickClass(m[1]); scrollTo(0, 0); return; }
   if ((m = h.match(/^sis-(.+)$/))) { show('sistemas'); const el = document.getElementById('w-' + m[1]); if (el) el.scrollIntoView(); return; }
   show('inicio');
@@ -167,7 +168,7 @@ const FAV = (() => {
     const list = all();
     const v = $('#v-favoritos'); if (v && RENDERED.has('favoritos')) RENDER.favoritos();
     const hf = $('#hfav'); if (hf) { const it = list.map(h => [h, info(h)]).filter(x => x[1]).slice(0, 8); hf.hidden = !it.length;
-      hf.querySelector('.fvb').innerHTML = `<div class="fvl">${it.map(([h, x]) => `<div class="fvc"><a href="#${esc(h)}">${x.ic}<span><b>${esc(x.n)}</b><br><span class="small muted">${esc({'Quests que estou fazendo': 'Quest', Itens: 'Item', MVPs: 'MVP', Monstros: 'Monstro', 'Quests de acesso': 'Quest de acesso', Mapas: 'Mapa', Pets: 'Pet'}[x.g] || x.g)}</span></span></a></div>`).join('')}</div>`; }
+      hf.querySelector('.fvb').innerHTML = `<div class="fvl">${it.map(([h, x]) => `<div class="fvc"><a href="#${esc(h)}">${x.ic}<span><b>${esc(x.n)}</b><br><span class="small muted">${esc({'Quests que estou fazendo': 'Quest', Itens: 'Item', MVPs: 'MVP', Monstros: 'Monstro', 'Quests de acesso': 'Quest de acesso', Mapas: 'Mapa', Pets: 'Pet'}[x.g] || x.g)}</span></span></a></div>`).join('')}</div>`;  hf.querySelectorAll('a').forEach(a => a.addEventListener('click', () => show('favoritos'))); }
   }
   return {star, toggle, has, all, cards, paint};
 })();
